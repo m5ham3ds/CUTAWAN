@@ -436,6 +436,7 @@ class AiModelGateway {
   Future<AiModelChoice> findModelById(
     AiProviderId provider, {
     required String modelId,
+    String? baseUrlOverride,
   }) async {
     final id = modelId.trim();
     if (id.isEmpty ||
@@ -448,7 +449,7 @@ class AiModelGateway {
     if (definition.keyRequired && (key == null || key.isEmpty)) {
       throw StateError('احفظ مفتاح API لهذا المزوّد أولاً.');
     }
-    final base = await _resolveBase(provider, null);
+    final base = await _resolveBase(provider, baseUrlOverride);
     await _requireConsentForEndpoint(provider, base);
 
     late final Uri uri;
