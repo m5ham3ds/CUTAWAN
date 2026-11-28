@@ -572,7 +572,6 @@ class _ReviewPageState extends State<ReviewPage> {
       _lastError = null;
       _progress = null;
     });
-    var localModelUsed = false;
     try {
       final transcript = _transcripts[project.id] ??
           await widget.repository.loadTranscript(project.id);
@@ -639,8 +638,6 @@ class _ReviewPageState extends State<ReviewPage> {
             candidateSet,
             modelPath: modelFile.path,
           );
-          localModelUsed =
-              candidateSet.candidates.any((item) => item.modelAnnotated);
           if (localModelUsed) modelUsedLabel = 'Qwen المحلي';
         }
       } catch (error) {
