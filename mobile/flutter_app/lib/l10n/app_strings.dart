@@ -714,14 +714,14 @@ String? _translateDynamicEnglish(String source) {
     if (parts.length == 2) {
       final countAndTime = parts[1].split(' · ');
       if (countAndTime.length == 2) {
-        return 'Group \${parts[0]} of \${countAndTime[0]} · \${countAndTime[1]}';
+        return 'Group ${parts[0]} of ${countAndTime[0]} · ${countAndTime[1]}';
       }
     }
   }
 
   const singleGroupPrefix = 'مجموعة ';
   if (source.startsWith(singleGroupPrefix)) {
-    return 'Group \${source.substring(singleGroupPrefix.length)}';
+    return 'Group ${source.substring(singleGroupPrefix.length)}';
   }
 
   const loadedPrefix = 'تم تحميل ';
@@ -736,12 +736,12 @@ String? _translateDynamicEnglish(String source) {
 
   const framePrefix = 'إطار عند ';
   if (source.startsWith(framePrefix)) {
-    return 'Frame at \${source.substring(framePrefix.length)}';
+    return 'Frame at ${source.substring(framePrefix.length)}';
   }
 
   const colourPrefix = 'لون ';
   if (source.startsWith(colourPrefix)) {
-    return 'Colour \${source.substring(colourPrefix.length)}';
+    return 'Colour ${source.substring(colourPrefix.length)}';
   }
 
   const sourcePrefix = 'المصدر ';
@@ -749,7 +749,7 @@ String? _translateDynamicEnglish(String source) {
   if (source.startsWith(sourcePrefix) && source.contains(timelineSeparator)) {
     final parts = source.substring(sourcePrefix.length).split(timelineSeparator);
     if (parts.length == 2) {
-      return 'Source \${parts[0]} · Timeline \${parts[1]}';
+      return 'Source ${parts[0]} · Timeline ${parts[1]}';
     }
   }
 
@@ -768,7 +768,7 @@ String? _translateDynamicEnglish(String source) {
   if (source.startsWith(projectsPrefix)) {
     final parts = source.substring(projectsPrefix.length).split(projectsSeparator);
     if (parts.length == 2) {
-      return 'Projects \${parts[0]} of \${parts[1]}';
+      return 'Projects ${parts[0]} of ${parts[1]}';
     }
   }
 
@@ -776,7 +776,7 @@ String? _translateDynamicEnglish(String source) {
   if (source.contains(clipTrackSeparator)) {
     final parts = source.split(clipTrackSeparator);
     if (parts.length == 2) {
-      return '\${parts[0]} clips · Track \${parts[1]}';
+      return '${parts[0]} clips · Track ${parts[1]}';
     }
   }
 
@@ -792,12 +792,12 @@ String? _translateDynamicEnglish(String source) {
 
   const fadePrefix = 'انتقال تعتيم إلى المقطع التالي · ';
   if (source.startsWith(fadePrefix) && source.endsWith(' ms')) {
-    return 'Fade to black before next clip · \${source.substring(fadePrefix.length)}';
+    return 'Fade to black before next clip · ${source.substring(fadePrefix.length)}';
   }
 
   const fontSizePrefix = 'حجم الخط · ';
   if (source.startsWith(fontSizePrefix) && source.endsWith('%')) {
-    return 'Font size · \${source.substring(fontSizePrefix.length)}';
+    return 'Font size · ${source.substring(fontSizePrefix.length)}';
   }
 
   const textPositionPrefix = 'موضع النص · ';
@@ -812,7 +812,7 @@ String? _translateDynamicEnglish(String source) {
 
   const textSizePrefix = 'حجم النص · ';
   if (source.startsWith(textSizePrefix) && source.endsWith('%')) {
-    return 'Text size · \${source.substring(textSizePrefix.length)}';
+    return 'Text size · ${source.substring(textSizePrefix.length)}';
   }
 
   const captionPositionPrefix = 'موضع الترجمة · ';
@@ -835,37 +835,37 @@ String? _translateDynamicEnglish(String source) {
 
   const fadeInPrefix = 'تلاشي الدخول · ';
   if (source.startsWith(fadeInPrefix)) {
-    return 'Fade in · \${source.substring(fadeInPrefix.length)}';
+    return 'Fade in · ${source.substring(fadeInPrefix.length)}';
   }
 
   const fadeOutPrefix = 'تلاشي الخروج · ';
   if (source.startsWith(fadeOutPrefix)) {
-    return 'Fade out · \${source.substring(fadeOutPrefix.length)}';
+    return 'Fade out · ${source.substring(fadeOutPrefix.length)}';
   }
 
   const horizontalPrefix = 'مركز القص الأفقي · ';
   if (source.startsWith(horizontalPrefix)) {
-    return 'Horizontal crop center · \${source.substring(horizontalPrefix.length)}';
+    return 'Horizontal crop center · ${source.substring(horizontalPrefix.length)}';
   }
 
   const verticalPrefix = 'مركز القص العمودي · ';
   if (source.startsWith(verticalPrefix)) {
-    return 'Vertical crop center · \${source.substring(verticalPrefix.length)}';
+    return 'Vertical crop center · ${source.substring(verticalPrefix.length)}';
   }
 
   const focusPrefix = 'إضافة إطار تركيز عند ';
   if (source.startsWith(focusPrefix)) {
-    return 'Add focus keyframe at \${source.substring(focusPrefix.length)}';
+    return 'Add focus keyframe at ${source.substring(focusPrefix.length)}';
   }
 
   const focusCountPrefix = 'إطارات التركيز · ';
   if (source.startsWith(focusCountPrefix)) {
-    return 'Focus keyframes · \${source.substring(focusCountPrefix.length)}';
+    return 'Focus keyframes · ${source.substring(focusCountPrefix.length)}';
   }
 
   const progressPrefix = 'تقدم ';
   if (source.startsWith(progressPrefix)) {
-    return 'Progress: \${source.substring(progressPrefix.length)}';
+    return 'Progress: ${source.substring(progressPrefix.length)}';
   }
 
   const downloadPrefix = 'تم تنزيل ';
@@ -873,24 +873,24 @@ String? _translateDynamicEnglish(String source) {
     final value = source.substring(downloadPrefix.length);
     final parts = value.split(' من ');
     if (parts.length == 2) {
-      return 'Downloaded \${parts[0]} of \${parts[1]}';
+      return 'Downloaded ${parts[0]} of ${parts[1]}';
     }
     return 'Downloaded $value';
   }
 
   const selectedClipPrefix = 'المقطع المحدد · ';
   if (source.startsWith(selectedClipPrefix)) {
-    return 'Selected clip · \${source.substring(selectedClipPrefix.length)}';
+    return 'Selected clip · ${source.substring(selectedClipPrefix.length)}';
   }
 
   const addClipPrefix = 'إضافة مقطع إلى ';
   if (source.startsWith(addClipPrefix)) {
-    return 'Add clip to \${source.substring(addClipPrefix.length)}';
+    return 'Add clip to ${source.substring(addClipPrefix.length)}';
   }
 
   const historyErrorPrefix = 'تعذّر قراءة سجل المشاريع: ';
   if (source.startsWith(historyErrorPrefix)) {
-    return 'Could not read project history: \${source.substring(historyErrorPrefix.length)}';
+    return 'Could not read project history: ${source.substring(historyErrorPrefix.length)}';
   }
 
   const cleanupErrorPrefix = 'تعذّر تنظيف ';
@@ -916,12 +916,12 @@ String? _translateDynamicEnglish(String source) {
 
   const safeFramingPrefix = 'وضع آمن: إظهار المشهد كاملاً. ';
   if (source.startsWith(safeFramingPrefix)) {
-    return 'Safe fallback: show the full scene. \${source.substring(safeFramingPrefix.length)}';
+    return 'Safe fallback: show the full scene. ${source.substring(safeFramingPrefix.length)}';
   }
 
   const trackConfidencePrefix = 'مسار وجه أمامي · ثقة ';
   if (source.startsWith(trackConfidencePrefix)) {
-    return 'Front-facing face track · confidence \${source.substring(trackConfidencePrefix.length)}';
+    return 'Front-facing face track · confidence ${source.substring(trackConfidencePrefix.length)}';
   }
 
   const storagePrefix = 'المساحة الحرة غير كافية. المطلوب نحو ';
@@ -932,7 +932,7 @@ String? _translateDynamicEnglish(String source) {
       source.length - 1,
     ).split(storageSeparator);
     if (details.length == 2) {
-      return 'Not enough free storage. Required about \${details[0]}; available \${details[1]}.';
+      return 'Not enough free storage. Required about ${details[0]}; available ${details[1]}.';
     }
   }
 
@@ -944,7 +944,7 @@ String? _translateDynamicEnglish(String source) {
     final body = source.substring(providerResultsPrefix.length);
     final parts = body.split(providerResultsSeparator);
     if (parts.length == 2) {
-      return 'Fetched \${parts[0]} model results from the provider account. Not all results are necessarily chat models.';
+      return 'Fetched ${parts[0]} model results from the provider account. Not all results are necessarily chat models.';
     }
   }
 
@@ -972,7 +972,7 @@ String? _translateDynamicEnglish(String source) {
           0,
           counts[1].length - candidatesSuffix.length,
         );
-        return 'Processing completed: \${parts[0]} new MP4 files, \${counts[0]} recovered results, and $suggested suggested clips.';
+        return 'Processing completed: ${parts[0]} new MP4 files, ${counts[0]} recovered results, and $suggested suggested clips.';
       }
     }
   }
@@ -989,13 +989,13 @@ String? _translateDynamicEnglish(String source) {
         0,
         parts[1].length - selectedOldFilesSuffix.length,
       );
-      return 'Selected clip export completed: \${parts[0]} new files; retained $retained other verified outputs.';
+      return 'Selected clip export completed: ${parts[0]} new files; retained $retained other verified outputs.';
     }
   }
 
   const failedStagePrefix = 'تعذّر في ';
   if (source.startsWith(failedStagePrefix)) {
-    return 'Failed during \${source.substring(failedStagePrefix.length)}';
+    return 'Failed during ${source.substring(failedStagePrefix.length)}';
   }
 
   const enginePrefix = 'اكتمل التفريغ عبر ';
