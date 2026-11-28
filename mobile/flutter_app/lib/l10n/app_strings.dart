@@ -617,6 +617,14 @@ const Map<String, String> _dynamicPrefixes = {
 final Map<String, String> _arabicByEnglish = {
   for (final entry in _english.entries) entry.value: entry.key,
   for (final entry in _pageEnglish.entries) entry.value: entry.key,
+  'AI CREATOR STUDIO': 'استوديو إنشاء المحتوى بالذكاء الاصطناعي',
+  'Dashboard': 'الرئيسية',
+  'Create': 'إنشاء',
+  'Projects': 'المهام',
+  'Review': 'المراجعة',
+  'Captions': 'الاستوديو',
+  'Deepgram API token': 'رمز Deepgram API',
+  'Caption Studio': 'استوديو الترجمة',
 };
 
 String? _translateDynamicEnglish(String source) {
