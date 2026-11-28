@@ -28,6 +28,9 @@ import java.io.InputStream
 import java.security.MessageDigest
 import android.app.Activity
 import android.app.ActivityManager
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -72,6 +75,9 @@ import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 import java.util.concurrent.Executors
+import androidx.core.app.ActivityCompat
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.work.Data
@@ -87,6 +93,10 @@ class MainActivity : FlutterActivity() {
     companion object {
         const val EXTRA_NOTIFICATION_PROJECT_ID = "cutawan.notification.project_id"
         private const val NOTIFICATION_PERMISSION_REQUEST_CODE = 4111
+        private const val NOTIFICATION_LANGUAGE_PREFERENCES = "cutawan_notification_preferences"
+        private const val NOTIFICATION_LANGUAGE_KEY = "language"
+        private const val PROCESSING_NOTIFICATION_CHANNEL_ID = "cutawan_processing_status"
+        private const val PROCESSING_NOTIFICATION_ID = 4110
     }
 
     private val channelName = "com.cutawan.mobile/media"
@@ -167,6 +177,9 @@ class MainActivity : FlutterActivity() {
             .setMethodCallHandler { call, result ->
                 when (call.method) {
                     "requestNotificationPermission" -> requestNotificationPermission(result)
+                    "setNotificationLanguage" -> setNotificationLanguage(call, result)
+                    "showProcessingNotification" -> showProcessingNotification(call, result)
+                    "finishProcessingNotification" -> finishProcessingNotification(call, result)
                     "pickVideo" -> openVideoPicker(result)
                     "getAvailableStorageBytes" -> {
                         result.success(StatFs(filesDir.absolutePath).availableBytes)
@@ -2531,9 +2544,216 @@ class MainActivity : FlutterActivity() {
         return formatter.format(Date())
     }
 
+    private fun notificationLanguage(): String {
+        val saved = getSharedPreferences(
+            NOTIFICATION_LANGUAGE_PREFERENCES,
+            MODE_PRIVATE
+        ).getString(NOTIFICATION_LANGUAGE_KEY, null)
+        return when (saved) {
+            "ar" -> "ar"
+            "en" -> "en"
+            else -> if (Locale.getDefault().language == "ar") "ar" else "en"
+        }
+    }
+
+    private fun notificationText(arabic: String, english: String): String =
+        if (notificationLanguage() == "ar") arabic else english
+
+    private fun setNotificationLanguage(
+        call: io.flutter.plugin.common.MethodCall,
+        reply: MethodChannel.Result
+    ) {
+        val language = call.argument<String>("language")
+        if (language != "ar" && language != "en") {
+            reply.error("INVALID_NOTIFICATION_LANGUAGE", "Language must be ar or en.", null)
+            return
+        }
+        getSharedPreferences(NOTIFICATION_LANGUAGE_PREFERENCES, MODE_PRIVATE)
+            .edit()
+            .putString(NOTIFICATION_LANGUAGE_KEY, language)
+            .apply()
+        ensureProcessingNotificationChannel()
+        reply.success(true)
+    }
+
+    private fun notificationsEnabled(): Boolean {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            return false
+        }
+        return NotificationManagerCompat.from(this).areNotificationsEnabled()
+    }
+
+    private fun ensureProcessingNotificationChannel() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        val channel = NotificationChannel(
+            PROCESSING_NOTIFICATION_CHANNEL_ID,
+            notificationText("حالة المعالجة", "Processing status"),
+            NotificationManager.IMPORTANCE_LOW
+        ).apply {
+            description = notificationText(
+                "إشعارات تقدم المعالجة ومخرجات الفيديو في CUTAWAN",
+                "CUTAWAN processing progress and video export updates"
+            )
+            setShowBadge(false)
+        }
+        (getSystemService(NOTIFICATION_SERVICE) as NotificationManager)
+            .createNotificationChannel(channel)
+    }
+
+    private fun processingProjectIntent(projectId: String): PendingIntent {
+        val intent = Intent(this, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            putExtra(EXTRA_NOTIFICATION_PROJECT_ID, projectId)
+        }
+        val flags = PendingIntent.FLAG_UPDATE_CURRENT or
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                PendingIntent.FLAG_IMMUTABLE
+            } else {
+                0
+            }
+        val requestCode = PROCESSING_NOTIFICATION_ID +
+            (projectId.hashCode() and 0x7fffffff) % 100000
+        return PendingIntent.getActivity(this, requestCode, intent, flags)
+    }
+
+    private fun processingStageLabel(stage: String): String {
+        val normalized = stage.substringBefore('_')
+        return when (normalized) {
+            "queued" -> notificationText("في قائمة الانتظار", "Queued")
+            "inspecting" -> notificationText("فحص الفيديو", "Checking video")
+            "transcribing" -> notificationText("تفريغ الكلام", "Transcribing speech")
+            "discovering" -> notificationText("اكتشاف المقاطع", "Finding clips")
+            "reframing" -> notificationText("تحليل التأطير", "Analysing framing")
+            "captioning" -> notificationText("إعداد الترجمة", "Preparing captions")
+            "rendering" -> notificationText("تصدير الفيديو", "Exporting video")
+            "validating" -> notificationText("التحقق من النتائج", "Verifying results")
+            "complete" -> notificationText("اكتملت المعالجة", "Processing completed")
+            else -> notificationText("المعالجة", "Processing")
+        }
+    }
+
+    private fun showProcessingNotification(
+        call: io.flutter.plugin.common.MethodCall,
+        reply: MethodChannel.Result
+    ) {
+        val projectId = call.argument<String>("projectId")?.trim()
+        if (projectId.isNullOrEmpty()) {
+            reply.error("INVALID_NOTIFICATION_PROJECT", "A project ID is required.", null)
+            return
+        }
+        if (!notificationsEnabled()) {
+            reply.success(false)
+            return
+        }
+        val stage = call.argument<String>("stage") ?: "queued"
+        val progress = (call.argument<Number>("progress")?.toInt() ?: 0).coerceIn(0, 100)
+        try {
+            ensureProcessingNotificationChannel()
+            val notification = NotificationCompat.Builder(
+                this,
+                PROCESSING_NOTIFICATION_CHANNEL_ID
+            )
+                .setSmallIcon(android.R.drawable.stat_sys_upload)
+                .setContentTitle(notificationText("CUTAWAN — المعالجة", "CUTAWAN — Processing"))
+                .setContentText(processingStageLabel(stage) + " · " + progress + "%")
+                .setProgress(100, progress, false)
+                .setOngoing(true)
+                .setAutoCancel(false)
+                .setOnlyAlertOnce(true)
+                .setContentIntent(processingProjectIntent(projectId))
+                .setCategory(NotificationCompat.CATEGORY_PROGRESS)
+                .build()
+            NotificationManagerCompat.from(this)
+                .notify(PROCESSING_NOTIFICATION_ID, notification)
+            reply.success(true)
+        } catch (error: SecurityException) {
+            reply.success(false)
+        } catch (error: Exception) {
+            reply.error(
+                "PROCESSING_NOTIFICATION_FAILED",
+                error.message ?: "Could not update the processing notification.",
+                null
+            )
+        }
+    }
+
+    private fun finishProcessingNotification(
+        call: io.flutter.plugin.common.MethodCall,
+        reply: MethodChannel.Result
+    ) {
+        val projectId = call.argument<String>("projectId")?.trim()
+        if (projectId.isNullOrEmpty()) {
+            reply.error("INVALID_NOTIFICATION_PROJECT", "A project ID is required.", null)
+            return
+        }
+        if (!notificationsEnabled()) {
+            reply.success(false)
+            return
+        }
+        val status = call.argument<String>("status") ?: "completed"
+        val stage = call.argument<String>("stage") ?: ""
+        val title: String
+        val message: String
+        when (status) {
+            "failed" -> {
+                title = notificationText("توقفت المعالجة", "Processing stopped")
+                message = notificationText(
+                    "تعذّر إكمال المشروع عند مرحلة ",
+                    "The project stopped during "
+                ) + processingStageLabel(stage)
+            }
+            "cancelled" -> {
+                title = notificationText("أُلغيت المعالجة", "Processing cancelled")
+                message = notificationText(
+                    "تم إيقاف معالجة هذا المشروع.",
+                    "Processing for this project was cancelled."
+                )
+            }
+            else -> {
+                title = notificationText("اكتملت المعالجة", "Processing completed")
+                message = notificationText(
+                    "أصبحت نتائج الفيديو جاهزة. اضغط لفتح المراجعة.",
+                    "Your video results are ready. Tap to open Review."
+                )
+            }
+        }
+        try {
+            ensureProcessingNotificationChannel()
+            val notification = NotificationCompat.Builder(
+                this,
+                PROCESSING_NOTIFICATION_CHANNEL_ID
+            )
+                .setSmallIcon(android.R.drawable.stat_sys_upload)
+                .setContentTitle("CUTAWAN — " + title)
+                .setContentText(message)
+                .setOngoing(false)
+                .setAutoCancel(true)
+                .setOnlyAlertOnce(true)
+                .setContentIntent(processingProjectIntent(projectId))
+                .setCategory(NotificationCompat.CATEGORY_STATUS)
+                .build()
+            NotificationManagerCompat.from(this)
+                .notify(PROCESSING_NOTIFICATION_ID, notification)
+            reply.success(true)
+        } catch (error: SecurityException) {
+            reply.success(false)
+        } catch (error: Exception) {
+            reply.error(
+                "PROCESSING_NOTIFICATION_FAILED",
+                error.message ?: "Could not finish the processing notification.",
+                null
+            )
+        }
+    }
+
     private fun requestNotificationPermission(result: MethodChannel.Result) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-            result.success(true)
+            result.success(notificationsEnabled())
             return
         }
         if (ContextCompat.checkSelfPermission(
@@ -2541,7 +2761,7 @@ class MainActivity : FlutterActivity() {
                 Manifest.permission.POST_NOTIFICATIONS
             ) == PackageManager.PERMISSION_GRANTED
         ) {
-            result.success(true)
+            result.success(notificationsEnabled())
             return
         }
         if (pendingNotificationPermissionResult != null) {
@@ -2553,7 +2773,8 @@ class MainActivity : FlutterActivity() {
             return
         }
         pendingNotificationPermissionResult = result
-        requestPermissions(
+        ActivityCompat.requestPermissions(
+            this,
             arrayOf(Manifest.permission.POST_NOTIFICATIONS),
             NOTIFICATION_PERMISSION_REQUEST_CODE
         )
@@ -2567,7 +2788,8 @@ class MainActivity : FlutterActivity() {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode != NOTIFICATION_PERMISSION_REQUEST_CODE) return
         val granted = grantResults.isNotEmpty() &&
-            grantResults[0] == PackageManager.PERMISSION_GRANTED
+            grantResults[0] == PackageManager.PERMISSION_GRANTED &&
+            NotificationManagerCompat.from(this).areNotificationsEnabled()
         pendingNotificationPermissionResult?.success(granted)
         pendingNotificationPermissionResult = null
     }
