@@ -646,6 +646,14 @@ const Map<String, String> _dynamicPrefixes = {
   "تم تنزيل ": "Downloaded ",
   "المشاريع ": "Projects ",
   "إطار التركيز عند ": "Focus frame at ",
+  "فشل التفريغ: ": "Transcription failed: ",
+  "فشل تحليل التأطير: ": "Framing analysis failed: ",
+  "توقفت المعالجة عند ": "Processing stopped during ",
+  "تعذّر في ": "Failed during ",
+  "آخر تحديث ": "Last updated ",
+  "توقف بعد إغلاق التطبيق": "Stopped after the app was closed",
+  "المعالجة قيد التنفيذ": "Processing is running",
+  "جاهز للمراجعة": "Ready for review",
 };
 
 final Map<String, String> _arabicByEnglish = {
