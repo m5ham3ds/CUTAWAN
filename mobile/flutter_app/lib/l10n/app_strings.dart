@@ -619,1190 +619,212 @@ final Map<String, String> _arabicByEnglish = {
   for (final entry in _pageEnglish.entries) entry.value: entry.key,
 };
 
-
 String? _translateDynamicEnglish(String source) {
-  final patterns = <(RegExp, String)>[
-    (RegExp(r'^تم تحميل (\\d+) كلمة مؤقتة من التفريغ المحفوظ\\.
-  final locale = Localizations.localeOf(context);
-  // Standalone page hosts use Flutter's en_US fallback when they do not
-  // configure CUTAWAN's locale policy. Keep the source Arabic copy there;
-  // CutawanApp resolves the system language to the supported Locale('en').
-  if (locale.languageCode == 'ar') {
-    return _arabicByEnglish[arabic] ?? arabic;
-  }
-  // Standalone widget tests use Flutter's en_US default unless they opt into
-  // the app's explicit English locale. The real app resolves to Locale('en').
-  if (locale.languageCode != 'en' || locale.countryCode == 'US') return arabic;
-  final direct = _english[arabic] ?? _pageEnglish[arabic];
-  if (direct != null) return direct;
-  final dynamicTranslation = _translateDynamicEnglish(arabic);
-  if (dynamicTranslation != null) return dynamicTranslation;
-  for (final entry in _dynamicPrefixes.entries) {
-    if (arabic.startsWith(entry.key)) {
-      return entry.value + arabic.substring(entry.key.length);
+  const previewGroupPrefix = 'المجموعة ';
+  if (source.startsWith(previewGroupPrefix)) {
+    final parts = source.substring(previewGroupPrefix.length).split(' من ');
+    if (parts.length == 2) {
+      final countAndTime = parts[1].split(' · ');
+      if (countAndTime.length == 2) {
+        return 'Group ' + parts[0] + ' of ' + countAndTime[0] + ' · ' + countAndTime[1];
+      }
     }
   }
-  var translated = arabic;
-  const inlineEnglish = <String, String>{
-    ' ثانية': ' sec',
-    ' ثوانٍ': ' sec',
-    'مقطع': 'clip',
-    'مقاطع': 'clips',
-    'المسار رقم': 'track',
-    'المسارات': 'tracks',
-    'المصدر': 'Source',
-    'التسلسل': 'Timeline',
-    'معاينة الحركة': 'motion preview',
-    'تصدير MP4': 'MP4 export',
-  };
-  for (final entry in inlineEnglish.entries) {
-    translated = translated.replaceAll(entry.key, entry.value);
+
+  const singleGroupPrefix = 'مجموعة ';
+  if (source.startsWith(singleGroupPrefix)) {
+    return 'Group ' + source.substring(singleGroupPrefix.length);
   }
-  return translated;
-}
-), 'Loaded {1} temporary words from the saved transcript.'),
-    (RegExp(r'^المجموعة (\\d+) من (\\d+) · (.+)
-  final locale = Localizations.localeOf(context);
-  // Standalone page hosts use Flutter's en_US fallback when they do not
-  // configure CUTAWAN's locale policy. Keep the source Arabic copy there;
-  // CutawanApp resolves the system language to the supported Locale('en').
-  if (locale.languageCode == 'ar') {
-    return _arabicByEnglish[arabic] ?? arabic;
+
+  const loadedPrefix = 'تم تحميل ';
+  const loadedSuffix = ' كلمة مؤقتة من التفريغ المحفوظ.';
+  if (source.startsWith(loadedPrefix) && source.endsWith(loadedSuffix)) {
+    final count = source.substring(
+      loadedPrefix.length,
+      source.length - loadedSuffix.length,
+    );
+    return 'Loaded ' + count + ' temporary words from the saved transcript.';
   }
-  // Standalone widget tests use Flutter's en_US default unless they opt into
-  // the app's explicit English locale. The real app resolves to Locale('en').
-  if (locale.languageCode != 'en' || locale.countryCode == 'US') return arabic;
-  final direct = _english[arabic] ?? _pageEnglish[arabic];
-  if (direct != null) return direct;
-  for (final entry in _dynamicPrefixes.entries) {
-    if (arabic.startsWith(entry.key)) {
-      return entry.value + arabic.substring(entry.key.length);
+
+  const framePrefix = 'إطار عند ';
+  if (source.startsWith(framePrefix)) {
+    return 'Frame at ' + source.substring(framePrefix.length);
+  }
+
+  const colourPrefix = 'لون ';
+  if (source.startsWith(colourPrefix)) {
+    return 'Colour ' + source.substring(colourPrefix.length);
+  }
+
+  const sourcePrefix = 'المصدر ';
+  const timelineSeparator = '  ·  التسلسل ';
+  if (source.startsWith(sourcePrefix) && source.contains(timelineSeparator)) {
+    final parts = source.substring(sourcePrefix.length).split(timelineSeparator);
+    if (parts.length == 2) {
+      return 'Source ' + parts[0] + ' · Timeline ' + parts[1];
     }
   }
-  var translated = arabic;
-  const inlineEnglish = <String, String>{
-    ' ثانية': ' sec',
-    ' ثوانٍ': ' sec',
-    'مقطع': 'clip',
-    'مقاطع': 'clips',
-    'المسار رقم': 'track',
-    'المسارات': 'tracks',
-    'المصدر': 'Source',
-    'التسلسل': 'Timeline',
-    'معاينة الحركة': 'motion preview',
-    'تصدير MP4': 'MP4 export',
-  };
-  for (final entry in inlineEnglish.entries) {
-    translated = translated.replaceAll(entry.key, entry.value);
+
+  const transcriptPrefix = 'التفريغ الصوتي · ';
+  const wordSuffix = ' كلمة';
+  if (source.startsWith(transcriptPrefix) && source.endsWith(wordSuffix)) {
+    final count = source.substring(
+      transcriptPrefix.length,
+      source.length - wordSuffix.length,
+    );
+    return 'Transcription · ' + count + ' words';
   }
-  return translated;
-}
-), 'Group {1} of {2} · {3}'),
-    (RegExp(r'^مجموعة (\\d+)
-  final locale = Localizations.localeOf(context);
-  // Standalone page hosts use Flutter's en_US fallback when they do not
-  // configure CUTAWAN's locale policy. Keep the source Arabic copy there;
-  // CutawanApp resolves the system language to the supported Locale('en').
-  if (locale.languageCode == 'ar') {
-    return _arabicByEnglish[arabic] ?? arabic;
-  }
-  // Standalone widget tests use Flutter's en_US default unless they opt into
-  // the app's explicit English locale. The real app resolves to Locale('en').
-  if (locale.languageCode != 'en' || locale.countryCode == 'US') return arabic;
-  final direct = _english[arabic] ?? _pageEnglish[arabic];
-  if (direct != null) return direct;
-  for (final entry in _dynamicPrefixes.entries) {
-    if (arabic.startsWith(entry.key)) {
-      return entry.value + arabic.substring(entry.key.length);
+
+  const projectsPrefix = 'المشاريع ';
+  const projectsSeparator = ' من ';
+  if (source.startsWith(projectsPrefix)) {
+    final parts = source.substring(projectsPrefix.length).split(projectsSeparator);
+    if (parts.length == 2) {
+      return 'Projects ' + parts[0] + ' of ' + parts[1];
     }
   }
-  var translated = arabic;
-  const inlineEnglish = <String, String>{
-    ' ثانية': ' sec',
-    ' ثوانٍ': ' sec',
-    'مقطع': 'clip',
-    'مقاطع': 'clips',
-    'المسار رقم': 'track',
-    'المسارات': 'tracks',
-    'المصدر': 'Source',
-    'التسلسل': 'Timeline',
-    'معاينة الحركة': 'motion preview',
-    'تصدير MP4': 'MP4 export',
-  };
-  for (final entry in inlineEnglish.entries) {
-    translated = translated.replaceAll(entry.key, entry.value);
-  }
-  return translated;
-}
-), 'Group {1}'),
-    (RegExp(r'^إطار عند (.+)
-  final locale = Localizations.localeOf(context);
-  // Standalone page hosts use Flutter's en_US fallback when they do not
-  // configure CUTAWAN's locale policy. Keep the source Arabic copy there;
-  // CutawanApp resolves the system language to the supported Locale('en').
-  if (locale.languageCode == 'ar') {
-    return _arabicByEnglish[arabic] ?? arabic;
-  }
-  // Standalone widget tests use Flutter's en_US default unless they opt into
-  // the app's explicit English locale. The real app resolves to Locale('en').
-  if (locale.languageCode != 'en' || locale.countryCode == 'US') return arabic;
-  final direct = _english[arabic] ?? _pageEnglish[arabic];
-  if (direct != null) return direct;
-  for (final entry in _dynamicPrefixes.entries) {
-    if (arabic.startsWith(entry.key)) {
-      return entry.value + arabic.substring(entry.key.length);
+
+  const clipTrackSeparator = ' مقطع · المسار رقم ';
+  if (source.contains(clipTrackSeparator)) {
+    final parts = source.split(clipTrackSeparator);
+    if (parts.length == 2) {
+      return parts[0] + ' clips · Track ' + parts[1];
     }
   }
-  var translated = arabic;
-  const inlineEnglish = <String, String>{
-    ' ثانية': ' sec',
-    ' ثوانٍ': ' sec',
-    'مقطع': 'clip',
-    'مقاطع': 'clips',
-    'المسار رقم': 'track',
-    'المسارات': 'tracks',
-    'المصدر': 'Source',
-    'التسلسل': 'Timeline',
-    'معاينة الحركة': 'motion preview',
-    'تصدير MP4': 'MP4 export',
-  };
-  for (final entry in inlineEnglish.entries) {
-    translated = translated.replaceAll(entry.key, entry.value);
-  }
-  return translated;
-}
-), 'Frame at {1}'),
-    (RegExp(r'^لون (#[A-Fa-f0-9]{6})
-  final locale = Localizations.localeOf(context);
-  // Standalone page hosts use Flutter's en_US fallback when they do not
-  // configure CUTAWAN's locale policy. Keep the source Arabic copy there;
-  // CutawanApp resolves the system language to the supported Locale('en').
-  if (locale.languageCode == 'ar') {
-    return _arabicByEnglish[arabic] ?? arabic;
-  }
-  // Standalone widget tests use Flutter's en_US default unless they opt into
-  // the app's explicit English locale. The real app resolves to Locale('en').
-  if (locale.languageCode != 'en' || locale.countryCode == 'US') return arabic;
-  final direct = _english[arabic] ?? _pageEnglish[arabic];
-  if (direct != null) return direct;
-  for (final entry in _dynamicPrefixes.entries) {
-    if (arabic.startsWith(entry.key)) {
-      return entry.value + arabic.substring(entry.key.length);
-    }
-  }
-  var translated = arabic;
-  const inlineEnglish = <String, String>{
-    ' ثانية': ' sec',
-    ' ثوانٍ': ' sec',
-    'مقطع': 'clip',
-    'مقاطع': 'clips',
-    'المسار رقم': 'track',
-    'المسارات': 'tracks',
-    'المصدر': 'Source',
-    'التسلسل': 'Timeline',
-    'معاينة الحركة': 'motion preview',
-    'تصدير MP4': 'MP4 export',
-  };
-  for (final entry in inlineEnglish.entries) {
-    translated = translated.replaceAll(entry.key, entry.value);
-  }
-  return translated;
-}
-), 'Colour {1}'),
-    (RegExp(r'^حجم الخط · (.+)%
-  final locale = Localizations.localeOf(context);
-  // Standalone page hosts use Flutter's en_US fallback when they do not
-  // configure CUTAWAN's locale policy. Keep the source Arabic copy there;
-  // CutawanApp resolves the system language to the supported Locale('en').
-  if (locale.languageCode == 'ar') {
-    return _arabicByEnglish[arabic] ?? arabic;
-  }
-  // Standalone widget tests use Flutter's en_US default unless they opt into
-  // the app's explicit English locale. The real app resolves to Locale('en').
-  if (locale.languageCode != 'en' || locale.countryCode == 'US') return arabic;
-  final direct = _english[arabic] ?? _pageEnglish[arabic];
-  if (direct != null) return direct;
-  for (final entry in _dynamicPrefixes.entries) {
-    if (arabic.startsWith(entry.key)) {
-      return entry.value + arabic.substring(entry.key.length);
-    }
-  }
-  var translated = arabic;
-  const inlineEnglish = <String, String>{
-    ' ثانية': ' sec',
-    ' ثوانٍ': ' sec',
-    'مقطع': 'clip',
-    'مقاطع': 'clips',
-    'المسار رقم': 'track',
-    'المسارات': 'tracks',
-    'المصدر': 'Source',
-    'التسلسل': 'Timeline',
-    'معاينة الحركة': 'motion preview',
-    'تصدير MP4': 'MP4 export',
-  };
-  for (final entry in inlineEnglish.entries) {
-    translated = translated.replaceAll(entry.key, entry.value);
-  }
-  return translated;
-}
-), 'Font size · {1}%'),
-    (RegExp(r'^موضع النص · (.+)% من أعلى الإطار
-  final locale = Localizations.localeOf(context);
-  // Standalone page hosts use Flutter's en_US fallback when they do not
-  // configure CUTAWAN's locale policy. Keep the source Arabic copy there;
-  // CutawanApp resolves the system language to the supported Locale('en').
-  if (locale.languageCode == 'ar') {
-    return _arabicByEnglish[arabic] ?? arabic;
-  }
-  // Standalone widget tests use Flutter's en_US default unless they opt into
-  // the app's explicit English locale. The real app resolves to Locale('en').
-  if (locale.languageCode != 'en' || locale.countryCode == 'US') return arabic;
-  final direct = _english[arabic] ?? _pageEnglish[arabic];
-  if (direct != null) return direct;
-  for (final entry in _dynamicPrefixes.entries) {
-    if (arabic.startsWith(entry.key)) {
-      return entry.value + arabic.substring(entry.key.length);
-    }
-  }
-  var translated = arabic;
-  const inlineEnglish = <String, String>{
-    ' ثانية': ' sec',
-    ' ثوانٍ': ' sec',
-    'مقطع': 'clip',
-    'مقاطع': 'clips',
-    'المسار رقم': 'track',
-    'المسارات': 'tracks',
-    'المصدر': 'Source',
-    'التسلسل': 'Timeline',
-    'معاينة الحركة': 'motion preview',
-    'تصدير MP4': 'MP4 export',
-  };
-  for (final entry in inlineEnglish.entries) {
-    translated = translated.replaceAll(entry.key, entry.value);
-  }
-  return translated;
-}
-), 'Text position · {1}% from the top of the frame'),
-    (RegExp(r'^حجم النص · (.+)%
-  final locale = Localizations.localeOf(context);
-  // Standalone page hosts use Flutter's en_US fallback when they do not
-  // configure CUTAWAN's locale policy. Keep the source Arabic copy there;
-  // CutawanApp resolves the system language to the supported Locale('en').
-  if (locale.languageCode == 'ar') {
-    return _arabicByEnglish[arabic] ?? arabic;
-  }
-  // Standalone widget tests use Flutter's en_US default unless they opt into
-  // the app's explicit English locale. The real app resolves to Locale('en').
-  if (locale.languageCode != 'en' || locale.countryCode == 'US') return arabic;
-  final direct = _english[arabic] ?? _pageEnglish[arabic];
-  if (direct != null) return direct;
-  for (final entry in _dynamicPrefixes.entries) {
-    if (arabic.startsWith(entry.key)) {
-      return entry.value + arabic.substring(entry.key.length);
-    }
-  }
-  var translated = arabic;
-  const inlineEnglish = <String, String>{
-    ' ثانية': ' sec',
-    ' ثوانٍ': ' sec',
-    'مقطع': 'clip',
-    'مقاطع': 'clips',
-    'المسار رقم': 'track',
-    'المسارات': 'tracks',
-    'المصدر': 'Source',
-    'التسلسل': 'Timeline',
-    'معاينة الحركة': 'motion preview',
-    'تصدير MP4': 'MP4 export',
-  };
-  for (final entry in inlineEnglish.entries) {
-    translated = translated.replaceAll(entry.key, entry.value);
-  }
-  return translated;
-}
-), 'Text size · {1}%'),
-    (RegExp(r'^موضع الترجمة · (.+)% من ارتفاع الإطار
-  final locale = Localizations.localeOf(context);
-  // Standalone page hosts use Flutter's en_US fallback when they do not
-  // configure CUTAWAN's locale policy. Keep the source Arabic copy there;
-  // CutawanApp resolves the system language to the supported Locale('en').
-  if (locale.languageCode == 'ar') {
-    return _arabicByEnglish[arabic] ?? arabic;
-  }
-  // Standalone widget tests use Flutter's en_US default unless they opt into
-  // the app's explicit English locale. The real app resolves to Locale('en').
-  if (locale.languageCode != 'en' || locale.countryCode == 'US') return arabic;
-  final direct = _english[arabic] ?? _pageEnglish[arabic];
-  if (direct != null) return direct;
-  for (final entry in _dynamicPrefixes.entries) {
-    if (arabic.startsWith(entry.key)) {
-      return entry.value + arabic.substring(entry.key.length);
-    }
-  }
-  var translated = arabic;
-  const inlineEnglish = <String, String>{
-    ' ثانية': ' sec',
-    ' ثوانٍ': ' sec',
-    'مقطع': 'clip',
-    'مقاطع': 'clips',
-    'المسار رقم': 'track',
-    'المسارات': 'tracks',
-    'المصدر': 'Source',
-    'التسلسل': 'Timeline',
-    'معاينة الحركة': 'motion preview',
-    'تصدير MP4': 'MP4 export',
-  };
-  for (final entry in inlineEnglish.entries) {
-    translated = translated.replaceAll(entry.key, entry.value);
-  }
-  return translated;
-}
-), 'Caption position · {1}% of frame height'),
-    (RegExp(r'^إزاحة توقيت الكلمات · (.+?)(?: ms)?
-  final locale = Localizations.localeOf(context);
-  // Standalone page hosts use Flutter's en_US fallback when they do not
-  // configure CUTAWAN's locale policy. Keep the source Arabic copy there;
-  // CutawanApp resolves the system language to the supported Locale('en').
-  if (locale.languageCode == 'ar') {
-    return _arabicByEnglish[arabic] ?? arabic;
-  }
-  // Standalone widget tests use Flutter's en_US default unless they opt into
-  // the app's explicit English locale. The real app resolves to Locale('en').
-  if (locale.languageCode != 'en' || locale.countryCode == 'US') return arabic;
-  final direct = _english[arabic] ?? _pageEnglish[arabic];
-  if (direct != null) return direct;
-  for (final entry in _dynamicPrefixes.entries) {
-    if (arabic.startsWith(entry.key)) {
-      return entry.value + arabic.substring(entry.key.length);
-    }
-  }
-  var translated = arabic;
-  const inlineEnglish = <String, String>{
-    ' ثانية': ' sec',
-    ' ثوانٍ': ' sec',
-    'مقطع': 'clip',
-    'مقاطع': 'clips',
-    'المسار رقم': 'track',
-    'المسارات': 'tracks',
-    'المصدر': 'Source',
-    'التسلسل': 'Timeline',
-    'معاينة الحركة': 'motion preview',
-    'تصدير MP4': 'MP4 export',
-  };
-  for (final entry in inlineEnglish.entries) {
-    translated = translated.replaceAll(entry.key, entry.value);
-  }
-  return translated;
-}
-), 'Word timing offset · {1} ms'),
-    (RegExp(r'^تلاشي الدخول · (.+)
-  final locale = Localizations.localeOf(context);
-  // Standalone page hosts use Flutter's en_US fallback when they do not
-  // configure CUTAWAN's locale policy. Keep the source Arabic copy there;
-  // CutawanApp resolves the system language to the supported Locale('en').
-  if (locale.languageCode == 'ar') {
-    return _arabicByEnglish[arabic] ?? arabic;
-  }
-  // Standalone widget tests use Flutter's en_US default unless they opt into
-  // the app's explicit English locale. The real app resolves to Locale('en').
-  if (locale.languageCode != 'en' || locale.countryCode == 'US') return arabic;
-  final direct = _english[arabic] ?? _pageEnglish[arabic];
-  if (direct != null) return direct;
-  for (final entry in _dynamicPrefixes.entries) {
-    if (arabic.startsWith(entry.key)) {
-      return entry.value + arabic.substring(entry.key.length);
-    }
-  }
-  var translated = arabic;
-  const inlineEnglish = <String, String>{
-    ' ثانية': ' sec',
-    ' ثوانٍ': ' sec',
-    'مقطع': 'clip',
-    'مقاطع': 'clips',
-    'المسار رقم': 'track',
-    'المسارات': 'tracks',
-    'المصدر': 'Source',
-    'التسلسل': 'Timeline',
-    'معاينة الحركة': 'motion preview',
-    'تصدير MP4': 'MP4 export',
-  };
-  for (final entry in inlineEnglish.entries) {
-    translated = translated.replaceAll(entry.key, entry.value);
-  }
-  return translated;
-}
-), 'Fade in · {1}'),
-    (RegExp(r'^تلاشي الخروج · (.+)
-  final locale = Localizations.localeOf(context);
-  // Standalone page hosts use Flutter's en_US fallback when they do not
-  // configure CUTAWAN's locale policy. Keep the source Arabic copy there;
-  // CutawanApp resolves the system language to the supported Locale('en').
-  if (locale.languageCode == 'ar') {
-    return _arabicByEnglish[arabic] ?? arabic;
-  }
-  // Standalone widget tests use Flutter's en_US default unless they opt into
-  // the app's explicit English locale. The real app resolves to Locale('en').
-  if (locale.languageCode != 'en' || locale.countryCode == 'US') return arabic;
-  final direct = _english[arabic] ?? _pageEnglish[arabic];
-  if (direct != null) return direct;
-  for (final entry in _dynamicPrefixes.entries) {
-    if (arabic.startsWith(entry.key)) {
-      return entry.value + arabic.substring(entry.key.length);
-    }
-  }
-  var translated = arabic;
-  const inlineEnglish = <String, String>{
-    ' ثانية': ' sec',
-    ' ثوانٍ': ' sec',
-    'مقطع': 'clip',
-    'مقاطع': 'clips',
-    'المسار رقم': 'track',
-    'المسارات': 'tracks',
-    'المصدر': 'Source',
-    'التسلسل': 'Timeline',
-    'معاينة الحركة': 'motion preview',
-    'تصدير MP4': 'MP4 export',
-  };
-  for (final entry in inlineEnglish.entries) {
-    translated = translated.replaceAll(entry.key, entry.value);
-  }
-  return translated;
-}
-), 'Fade out · {1}'),
-    (RegExp(r'^مركز القص الأفقي · (.+)%
-  final locale = Localizations.localeOf(context);
-  // Standalone page hosts use Flutter's en_US fallback when they do not
-  // configure CUTAWAN's locale policy. Keep the source Arabic copy there;
-  // CutawanApp resolves the system language to the supported Locale('en').
-  if (locale.languageCode == 'ar') {
-    return _arabicByEnglish[arabic] ?? arabic;
-  }
-  // Standalone widget tests use Flutter's en_US default unless they opt into
-  // the app's explicit English locale. The real app resolves to Locale('en').
-  if (locale.languageCode != 'en' || locale.countryCode == 'US') return arabic;
-  final direct = _english[arabic] ?? _pageEnglish[arabic];
-  if (direct != null) return direct;
-  for (final entry in _dynamicPrefixes.entries) {
-    if (arabic.startsWith(entry.key)) {
-      return entry.value + arabic.substring(entry.key.length);
-    }
-  }
-  var translated = arabic;
-  const inlineEnglish = <String, String>{
-    ' ثانية': ' sec',
-    ' ثوانٍ': ' sec',
-    'مقطع': 'clip',
-    'مقاطع': 'clips',
-    'المسار رقم': 'track',
-    'المسارات': 'tracks',
-    'المصدر': 'Source',
-    'التسلسل': 'Timeline',
-    'معاينة الحركة': 'motion preview',
-    'تصدير MP4': 'MP4 export',
-  };
-  for (final entry in inlineEnglish.entries) {
-    translated = translated.replaceAll(entry.key, entry.value);
-  }
-  return translated;
-}
-), 'Horizontal crop center · {1}%'),
-    (RegExp(r'^مركز القص العمودي · (.+)%
-  final locale = Localizations.localeOf(context);
-  // Standalone page hosts use Flutter's en_US fallback when they do not
-  // configure CUTAWAN's locale policy. Keep the source Arabic copy there;
-  // CutawanApp resolves the system language to the supported Locale('en').
-  if (locale.languageCode == 'ar') {
-    return _arabicByEnglish[arabic] ?? arabic;
-  }
-  // Standalone widget tests use Flutter's en_US default unless they opt into
-  // the app's explicit English locale. The real app resolves to Locale('en').
-  if (locale.languageCode != 'en' || locale.countryCode == 'US') return arabic;
-  final direct = _english[arabic] ?? _pageEnglish[arabic];
-  if (direct != null) return direct;
-  for (final entry in _dynamicPrefixes.entries) {
-    if (arabic.startsWith(entry.key)) {
-      return entry.value + arabic.substring(entry.key.length);
-    }
-  }
-  var translated = arabic;
-  const inlineEnglish = <String, String>{
-    ' ثانية': ' sec',
-    ' ثوانٍ': ' sec',
-    'مقطع': 'clip',
-    'مقاطع': 'clips',
-    'المسار رقم': 'track',
-    'المسارات': 'tracks',
-    'المصدر': 'Source',
-    'التسلسل': 'Timeline',
-    'معاينة الحركة': 'motion preview',
-    'تصدير MP4': 'MP4 export',
-  };
-  for (final entry in inlineEnglish.entries) {
-    translated = translated.replaceAll(entry.key, entry.value);
-  }
-  return translated;
-}
-), 'Vertical crop center · {1}%'),
-    (RegExp(r'^إضافة إطار تركيز عند (.+)
-  final locale = Localizations.localeOf(context);
-  // Standalone page hosts use Flutter's en_US fallback when they do not
-  // configure CUTAWAN's locale policy. Keep the source Arabic copy there;
-  // CutawanApp resolves the system language to the supported Locale('en').
-  if (locale.languageCode == 'ar') {
-    return _arabicByEnglish[arabic] ?? arabic;
-  }
-  // Standalone widget tests use Flutter's en_US default unless they opt into
-  // the app's explicit English locale. The real app resolves to Locale('en').
-  if (locale.languageCode != 'en' || locale.countryCode == 'US') return arabic;
-  final direct = _english[arabic] ?? _pageEnglish[arabic];
-  if (direct != null) return direct;
-  for (final entry in _dynamicPrefixes.entries) {
-    if (arabic.startsWith(entry.key)) {
-      return entry.value + arabic.substring(entry.key.length);
-    }
-  }
-  var translated = arabic;
-  const inlineEnglish = <String, String>{
-    ' ثانية': ' sec',
-    ' ثوانٍ': ' sec',
-    'مقطع': 'clip',
-    'مقاطع': 'clips',
-    'المسار رقم': 'track',
-    'المسارات': 'tracks',
-    'المصدر': 'Source',
-    'التسلسل': 'Timeline',
-    'معاينة الحركة': 'motion preview',
-    'تصدير MP4': 'MP4 export',
-  };
-  for (final entry in inlineEnglish.entries) {
-    translated = translated.replaceAll(entry.key, entry.value);
-  }
-  return translated;
-}
-), 'Add a focus keyframe at {1}'),
-    (RegExp(r'^إطارات التركيز · (.+)
-  final locale = Localizations.localeOf(context);
-  // Standalone page hosts use Flutter's en_US fallback when they do not
-  // configure CUTAWAN's locale policy. Keep the source Arabic copy there;
-  // CutawanApp resolves the system language to the supported Locale('en').
-  if (locale.languageCode == 'ar') {
-    return _arabicByEnglish[arabic] ?? arabic;
-  }
-  // Standalone widget tests use Flutter's en_US default unless they opt into
-  // the app's explicit English locale. The real app resolves to Locale('en').
-  if (locale.languageCode != 'en' || locale.countryCode == 'US') return arabic;
-  final direct = _english[arabic] ?? _pageEnglish[arabic];
-  if (direct != null) return direct;
-  for (final entry in _dynamicPrefixes.entries) {
-    if (arabic.startsWith(entry.key)) {
-      return entry.value + arabic.substring(entry.key.length);
-    }
-  }
-  var translated = arabic;
-  const inlineEnglish = <String, String>{
-    ' ثانية': ' sec',
-    ' ثوانٍ': ' sec',
-    'مقطع': 'clip',
-    'مقاطع': 'clips',
-    'المسار رقم': 'track',
-    'المسارات': 'tracks',
-    'المصدر': 'Source',
-    'التسلسل': 'Timeline',
-    'معاينة الحركة': 'motion preview',
-    'تصدير MP4': 'MP4 export',
-  };
-  for (final entry in inlineEnglish.entries) {
-    translated = translated.replaceAll(entry.key, entry.value);
-  }
-  return translated;
-}
-), 'Focus keyframes · {1}'),
-    (RegExp(r'^المسارات (\\d+)/(\\d+)
-  final locale = Localizations.localeOf(context);
-  // Standalone page hosts use Flutter's en_US fallback when they do not
-  // configure CUTAWAN's locale policy. Keep the source Arabic copy there;
-  // CutawanApp resolves the system language to the supported Locale('en').
-  if (locale.languageCode == 'ar') {
-    return _arabicByEnglish[arabic] ?? arabic;
-  }
-  // Standalone widget tests use Flutter's en_US default unless they opt into
-  // the app's explicit English locale. The real app resolves to Locale('en').
-  if (locale.languageCode != 'en' || locale.countryCode == 'US') return arabic;
-  final direct = _english[arabic] ?? _pageEnglish[arabic];
-  if (direct != null) return direct;
-  for (final entry in _dynamicPrefixes.entries) {
-    if (arabic.startsWith(entry.key)) {
-      return entry.value + arabic.substring(entry.key.length);
-    }
-  }
-  var translated = arabic;
-  const inlineEnglish = <String, String>{
-    ' ثانية': ' sec',
-    ' ثوانٍ': ' sec',
-    'مقطع': 'clip',
-    'مقاطع': 'clips',
-    'المسار رقم': 'track',
-    'المسارات': 'tracks',
-    'المصدر': 'Source',
-    'التسلسل': 'Timeline',
-    'معاينة الحركة': 'motion preview',
-    'تصدير MP4': 'MP4 export',
-  };
-  for (final entry in inlineEnglish.entries) {
-    translated = translated.replaceAll(entry.key, entry.value);
-  }
-  return translated;
-}
-), 'Tracks {1}/{2}'),
-    (RegExp(r'^(\\d+) مقطع · المسار رقم (\\d+)
-  final locale = Localizations.localeOf(context);
-  // Standalone page hosts use Flutter's en_US fallback when they do not
-  // configure CUTAWAN's locale policy. Keep the source Arabic copy there;
-  // CutawanApp resolves the system language to the supported Locale('en').
-  if (locale.languageCode == 'ar') {
-    return _arabicByEnglish[arabic] ?? arabic;
-  }
-  // Standalone widget tests use Flutter's en_US default unless they opt into
-  // the app's explicit English locale. The real app resolves to Locale('en').
-  if (locale.languageCode != 'en' || locale.countryCode == 'US') return arabic;
-  final direct = _english[arabic] ?? _pageEnglish[arabic];
-  if (direct != null) return direct;
-  for (final entry in _dynamicPrefixes.entries) {
-    if (arabic.startsWith(entry.key)) {
-      return entry.value + arabic.substring(entry.key.length);
-    }
-  }
-  var translated = arabic;
-  const inlineEnglish = <String, String>{
-    ' ثانية': ' sec',
-    ' ثوانٍ': ' sec',
-    'مقطع': 'clip',
-    'مقاطع': 'clips',
-    'المسار رقم': 'track',
-    'المسارات': 'tracks',
-    'المصدر': 'Source',
-    'التسلسل': 'Timeline',
-    'معاينة الحركة': 'motion preview',
-    'تصدير MP4': 'MP4 export',
-  };
-  for (final entry in inlineEnglish.entries) {
-    translated = translated.replaceAll(entry.key, entry.value);
-  }
-  return translated;
-}
-), '{1} clips · Track {2}'),
-    (RegExp(r'^المصدر (.+?)\\s+·\\s+التسلسل (.+)
-  final locale = Localizations.localeOf(context);
-  // Standalone page hosts use Flutter's en_US fallback when they do not
-  // configure CUTAWAN's locale policy. Keep the source Arabic copy there;
-  // CutawanApp resolves the system language to the supported Locale('en').
-  if (locale.languageCode == 'ar') {
-    return _arabicByEnglish[arabic] ?? arabic;
-  }
-  // Standalone widget tests use Flutter's en_US default unless they opt into
-  // the app's explicit English locale. The real app resolves to Locale('en').
-  if (locale.languageCode != 'en' || locale.countryCode == 'US') return arabic;
-  final direct = _english[arabic] ?? _pageEnglish[arabic];
-  if (direct != null) return direct;
-  for (final entry in _dynamicPrefixes.entries) {
-    if (arabic.startsWith(entry.key)) {
-      return entry.value + arabic.substring(entry.key.length);
-    }
-  }
-  var translated = arabic;
-  const inlineEnglish = <String, String>{
-    ' ثانية': ' sec',
-    ' ثوانٍ': ' sec',
-    'مقطع': 'clip',
-    'مقاطع': 'clips',
-    'المسار رقم': 'track',
-    'المسارات': 'tracks',
-    'المصدر': 'Source',
-    'التسلسل': 'Timeline',
-    'معاينة الحركة': 'motion preview',
-    'تصدير MP4': 'MP4 export',
-  };
-  for (final entry in inlineEnglish.entries) {
-    translated = translated.replaceAll(entry.key, entry.value);
-  }
-  return translated;
-}
-), 'Source {1} · Timeline {2}'),
-    (RegExp(r'^المدة (\\d+) ثانية
-  final locale = Localizations.localeOf(context);
-  // Standalone page hosts use Flutter's en_US fallback when they do not
-  // configure CUTAWAN's locale policy. Keep the source Arabic copy there;
-  // CutawanApp resolves the system language to the supported Locale('en').
-  if (locale.languageCode == 'ar') {
-    return _arabicByEnglish[arabic] ?? arabic;
-  }
-  // Standalone widget tests use Flutter's en_US default unless they opt into
-  // the app's explicit English locale. The real app resolves to Locale('en').
-  if (locale.languageCode != 'en' || locale.countryCode == 'US') return arabic;
-  final direct = _english[arabic] ?? _pageEnglish[arabic];
-  if (direct != null) return direct;
-  for (final entry in _dynamicPrefixes.entries) {
-    if (arabic.startsWith(entry.key)) {
-      return entry.value + arabic.substring(entry.key.length);
-    }
-  }
-  var translated = arabic;
-  const inlineEnglish = <String, String>{
-    ' ثانية': ' sec',
-    ' ثوانٍ': ' sec',
-    'مقطع': 'clip',
-    'مقاطع': 'clips',
-    'المسار رقم': 'track',
-    'المسارات': 'tracks',
-    'المصدر': 'Source',
-    'التسلسل': 'Timeline',
-    'معاينة الحركة': 'motion preview',
-    'تصدير MP4': 'MP4 export',
-  };
-  for (final entry in inlineEnglish.entries) {
-    translated = translated.replaceAll(entry.key, entry.value);
-  }
-  return translated;
-}
-), 'Duration {1} sec'),
-    (RegExp(r'^انتقال تعتيم إلى المقطع التالي · (\\d+) ms
-  final locale = Localizations.localeOf(context);
-  // Standalone page hosts use Flutter's en_US fallback when they do not
-  // configure CUTAWAN's locale policy. Keep the source Arabic copy there;
-  // CutawanApp resolves the system language to the supported Locale('en').
-  if (locale.languageCode == 'ar') {
-    return _arabicByEnglish[arabic] ?? arabic;
-  }
-  // Standalone widget tests use Flutter's en_US default unless they opt into
-  // the app's explicit English locale. The real app resolves to Locale('en').
-  if (locale.languageCode != 'en' || locale.countryCode == 'US') return arabic;
-  final direct = _english[arabic] ?? _pageEnglish[arabic];
-  if (direct != null) return direct;
-  for (final entry in _dynamicPrefixes.entries) {
-    if (arabic.startsWith(entry.key)) {
-      return entry.value + arabic.substring(entry.key.length);
-    }
-  }
-  var translated = arabic;
-  const inlineEnglish = <String, String>{
-    ' ثانية': ' sec',
-    ' ثوانٍ': ' sec',
-    'مقطع': 'clip',
-    'مقاطع': 'clips',
-    'المسار رقم': 'track',
-    'المسارات': 'tracks',
-    'المصدر': 'Source',
-    'التسلسل': 'Timeline',
-    'معاينة الحركة': 'motion preview',
-    'تصدير MP4': 'MP4 export',
-  };
-  for (final entry in inlineEnglish.entries) {
-    translated = translated.replaceAll(entry.key, entry.value);
-  }
-  return translated;
-}
-), 'Fade to black before next clip · {1} ms'),
-    (RegExp(r'^تفريغ الصوتي? · (\\d+) كلمة
-  final locale = Localizations.localeOf(context);
-  // Standalone page hosts use Flutter's en_US fallback when they do not
-  // configure CUTAWAN's locale policy. Keep the source Arabic copy there;
-  // CutawanApp resolves the system language to the supported Locale('en').
-  if (locale.languageCode == 'ar') {
-    return _arabicByEnglish[arabic] ?? arabic;
-  }
-  // Standalone widget tests use Flutter's en_US default unless they opt into
-  // the app's explicit English locale. The real app resolves to Locale('en').
-  if (locale.languageCode != 'en' || locale.countryCode == 'US') return arabic;
-  final direct = _english[arabic] ?? _pageEnglish[arabic];
-  if (direct != null) return direct;
-  for (final entry in _dynamicPrefixes.entries) {
-    if (arabic.startsWith(entry.key)) {
-      return entry.value + arabic.substring(entry.key.length);
-    }
-  }
-  var translated = arabic;
-  const inlineEnglish = <String, String>{
-    ' ثانية': ' sec',
-    ' ثوانٍ': ' sec',
-    'مقطع': 'clip',
-    'مقاطع': 'clips',
-    'المسار رقم': 'track',
-    'المسارات': 'tracks',
-    'المصدر': 'Source',
-    'التسلسل': 'Timeline',
-    'معاينة الحركة': 'motion preview',
-    'تصدير MP4': 'MP4 export',
-  };
-  for (final entry in inlineEnglish.entries) {
-    translated = translated.replaceAll(entry.key, entry.value);
-  }
-  return translated;
-}
-), 'Transcription · {1} words'),
-    (RegExp(r'^اكتمل التفريغ عبر (.+) وحُفظ توقيت الكلمات\\.
-  final locale = Localizations.localeOf(context);
-  // Standalone page hosts use Flutter's en_US fallback when they do not
-  // configure CUTAWAN's locale policy. Keep the source Arabic copy there;
-  // CutawanApp resolves the system language to the supported Locale('en').
-  if (locale.languageCode == 'ar') {
-    return _arabicByEnglish[arabic] ?? arabic;
-  }
-  // Standalone widget tests use Flutter's en_US default unless they opt into
-  // the app's explicit English locale. The real app resolves to Locale('en').
-  if (locale.languageCode != 'en' || locale.countryCode == 'US') return arabic;
-  final direct = _english[arabic] ?? _pageEnglish[arabic];
-  if (direct != null) return direct;
-  for (final entry in _dynamicPrefixes.entries) {
-    if (arabic.startsWith(entry.key)) {
-      return entry.value + arabic.substring(entry.key.length);
-    }
-  }
-  var translated = arabic;
-  const inlineEnglish = <String, String>{
-    ' ثانية': ' sec',
-    ' ثوانٍ': ' sec',
-    'مقطع': 'clip',
-    'مقاطع': 'clips',
-    'المسار رقم': 'track',
-    'المسارات': 'tracks',
-    'المصدر': 'Source',
-    'التسلسل': 'Timeline',
-    'معاينة الحركة': 'motion preview',
-    'تصدير MP4': 'MP4 export',
-  };
-  for (final entry in inlineEnglish.entries) {
-    translated = translated.replaceAll(entry.key, entry.value);
-  }
-  return translated;
-}
-), 'Transcription via {1} completed; word timings saved.'),
-    (RegExp(r'^اكتمل التفريغ عبر (.+) وحُفظ توقيت الكلمات\\.
-  final locale = Localizations.localeOf(context);
-  // Standalone page hosts use Flutter's en_US fallback when they do not
-  // configure CUTAWAN's locale policy. Keep the source Arabic copy there;
-  // CutawanApp resolves the system language to the supported Locale('en').
-  if (locale.languageCode == 'ar') {
-    return _arabicByEnglish[arabic] ?? arabic;
-  }
-  // Standalone widget tests use Flutter's en_US default unless they opt into
-  // the app's explicit English locale. The real app resolves to Locale('en').
-  if (locale.languageCode != 'en' || locale.countryCode == 'US') return arabic;
-  final direct = _english[arabic] ?? _pageEnglish[arabic];
-  if (direct != null) return direct;
-  for (final entry in _dynamicPrefixes.entries) {
-    if (arabic.startsWith(entry.key)) {
-      return entry.value + arabic.substring(entry.key.length);
-    }
-  }
-  var translated = arabic;
-  const inlineEnglish = <String, String>{
-    ' ثانية': ' sec',
-    ' ثوانٍ': ' sec',
-    'مقطع': 'clip',
-    'مقاطع': 'clips',
-    'المسار رقم': 'track',
-    'المسارات': 'tracks',
-    'المصدر': 'Source',
-    'التسلسل': 'Timeline',
-    'معاينة الحركة': 'motion preview',
-    'تصدير MP4': 'MP4 export',
-  };
-  for (final entry in inlineEnglish.entries) {
-    translated = translated.replaceAll(entry.key, entry.value);
-  }
-  return translated;
-}
-), 'Transcription via {1} completed; word timings saved.'),
-    (RegExp(r'^اكتمل خط المعالجة: (\\d+) ملف MP4 جديد، (\\d+) نتيجة مستعادة، (\\d+) مقطع مقترح\\.
-  final locale = Localizations.localeOf(context);
-  // Standalone page hosts use Flutter's en_US fallback when they do not
-  // configure CUTAWAN's locale policy. Keep the source Arabic copy there;
-  // CutawanApp resolves the system language to the supported Locale('en').
-  if (locale.languageCode == 'ar') {
-    return _arabicByEnglish[arabic] ?? arabic;
-  }
-  // Standalone widget tests use Flutter's en_US default unless they opt into
-  // the app's explicit English locale. The real app resolves to Locale('en').
-  if (locale.languageCode != 'en' || locale.countryCode == 'US') return arabic;
-  final direct = _english[arabic] ?? _pageEnglish[arabic];
-  if (direct != null) return direct;
-  for (final entry in _dynamicPrefixes.entries) {
-    if (arabic.startsWith(entry.key)) {
-      return entry.value + arabic.substring(entry.key.length);
-    }
-  }
-  var translated = arabic;
-  const inlineEnglish = <String, String>{
-    ' ثانية': ' sec',
-    ' ثوانٍ': ' sec',
-    'مقطع': 'clip',
-    'مقاطع': 'clips',
-    'المسار رقم': 'track',
-    'المسارات': 'tracks',
-    'المصدر': 'Source',
-    'التسلسل': 'Timeline',
-    'معاينة الحركة': 'motion preview',
-    'تصدير MP4': 'MP4 export',
-  };
-  for (final entry in inlineEnglish.entries) {
-    translated = translated.replaceAll(entry.key, entry.value);
-  }
-  return translated;
-}
-), 'Processing completed: {1} new MP4 files, {2} recovered results, and {3} suggested clips.'),
-    (RegExp(r'^تم تحليل الوجه في (\\d+) عينة وحُفظت خطة التأطير\\. هذا ليس تصنيفاً صوتياً مؤكداً للمتحدث النشط\\.
-  final locale = Localizations.localeOf(context);
-  // Standalone page hosts use Flutter's en_US fallback when they do not
-  // configure CUTAWAN's locale policy. Keep the source Arabic copy there;
-  // CutawanApp resolves the system language to the supported Locale('en').
-  if (locale.languageCode == 'ar') {
-    return _arabicByEnglish[arabic] ?? arabic;
-  }
-  // Standalone widget tests use Flutter's en_US default unless they opt into
-  // the app's explicit English locale. The real app resolves to Locale('en').
-  if (locale.languageCode != 'en' || locale.countryCode == 'US') return arabic;
-  final direct = _english[arabic] ?? _pageEnglish[arabic];
-  if (direct != null) return direct;
-  for (final entry in _dynamicPrefixes.entries) {
-    if (arabic.startsWith(entry.key)) {
-      return entry.value + arabic.substring(entry.key.length);
-    }
-  }
-  var translated = arabic;
-  const inlineEnglish = <String, String>{
-    ' ثانية': ' sec',
-    ' ثوانٍ': ' sec',
-    'مقطع': 'clip',
-    'مقاطع': 'clips',
-    'المسار رقم': 'track',
-    'المسارات': 'tracks',
-    'المصدر': 'Source',
-    'التسلسل': 'Timeline',
-    'معاينة الحركة': 'motion preview',
-    'تصدير MP4': 'MP4 export',
-  };
-  for (final entry in inlineEnglish.entries) {
-    translated = translated.replaceAll(entry.key, entry.value);
-  }
-  return translated;
-}
-), 'Face analysis used {1} samples and saved a framing plan. This is not confirmed audio-based active-speaker classification.'),
-    (RegExp(r'^مسار وجه أمامي · ثقة (.+)% · تغطية (.+)% · (\\d+) نقطة تركيز
-  final locale = Localizations.localeOf(context);
-  // Standalone page hosts use Flutter's en_US fallback when they do not
-  // configure CUTAWAN's locale policy. Keep the source Arabic copy there;
-  // CutawanApp resolves the system language to the supported Locale('en').
-  if (locale.languageCode == 'ar') {
-    return _arabicByEnglish[arabic] ?? arabic;
-  }
-  // Standalone widget tests use Flutter's en_US default unless they opt into
-  // the app's explicit English locale. The real app resolves to Locale('en').
-  if (locale.languageCode != 'en' || locale.countryCode == 'US') return arabic;
-  final direct = _english[arabic] ?? _pageEnglish[arabic];
-  if (direct != null) return direct;
-  for (final entry in _dynamicPrefixes.entries) {
-    if (arabic.startsWith(entry.key)) {
-      return entry.value + arabic.substring(entry.key.length);
-    }
-  }
-  var translated = arabic;
-  const inlineEnglish = <String, String>{
-    ' ثانية': ' sec',
-    ' ثوانٍ': ' sec',
-    'مقطع': 'clip',
-    'مقاطع': 'clips',
-    'المسار رقم': 'track',
-    'المسارات': 'tracks',
-    'المصدر': 'Source',
-    'التسلسل': 'Timeline',
-    'معاينة الحركة': 'motion preview',
-    'تصدير MP4': 'MP4 export',
-  };
-  for (final entry in inlineEnglish.entries) {
-    translated = translated.replaceAll(entry.key, entry.value);
-  }
-  return translated;
-}
-), 'Front-facing face track · confidence {1}% · coverage {2}% · {3} focus points'),
-    (RegExp(r'^المشاريع (\\d+) من (\\d+)
-  final locale = Localizations.localeOf(context);
-  // Standalone page hosts use Flutter's en_US fallback when they do not
-  // configure CUTAWAN's locale policy. Keep the source Arabic copy there;
-  // CutawanApp resolves the system language to the supported Locale('en').
-  if (locale.languageCode == 'ar') {
-    return _arabicByEnglish[arabic] ?? arabic;
-  }
-  // Standalone widget tests use Flutter's en_US default unless they opt into
-  // the app's explicit English locale. The real app resolves to Locale('en').
-  if (locale.languageCode != 'en' || locale.countryCode == 'US') return arabic;
-  final direct = _english[arabic] ?? _pageEnglish[arabic];
-  if (direct != null) return direct;
-  for (final entry in _dynamicPrefixes.entries) {
-    if (arabic.startsWith(entry.key)) {
-      return entry.value + arabic.substring(entry.key.length);
-    }
-  }
-  var translated = arabic;
-  const inlineEnglish = <String, String>{
-    ' ثانية': ' sec',
-    ' ثوانٍ': ' sec',
-    'مقطع': 'clip',
-    'مقاطع': 'clips',
-    'المسار رقم': 'track',
-    'المسارات': 'tracks',
-    'المصدر': 'Source',
-    'التسلسل': 'Timeline',
-    'معاينة الحركة': 'motion preview',
-    'تصدير MP4': 'MP4 export',
-  };
-  for (final entry in inlineEnglish.entries) {
-    translated = translated.replaceAll(entry.key, entry.value);
-  }
-  return translated;
-}
-), 'Projects {1} of {2}'),
-    (RegExp(r'^تقدم (.+)
-  final locale = Localizations.localeOf(context);
-  // Standalone page hosts use Flutter's en_US fallback when they do not
-  // configure CUTAWAN's locale policy. Keep the source Arabic copy there;
-  // CutawanApp resolves the system language to the supported Locale('en').
-  if (locale.languageCode == 'ar') {
-    return _arabicByEnglish[arabic] ?? arabic;
-  }
-  // Standalone widget tests use Flutter's en_US default unless they opt into
-  // the app's explicit English locale. The real app resolves to Locale('en').
-  if (locale.languageCode != 'en' || locale.countryCode == 'US') return arabic;
-  final direct = _english[arabic] ?? _pageEnglish[arabic];
-  if (direct != null) return direct;
-  for (final entry in _dynamicPrefixes.entries) {
-    if (arabic.startsWith(entry.key)) {
-      return entry.value + arabic.substring(entry.key.length);
-    }
-  }
-  var translated = arabic;
-  const inlineEnglish = <String, String>{
-    ' ثانية': ' sec',
-    ' ثوانٍ': ' sec',
-    'مقطع': 'clip',
-    'مقاطع': 'clips',
-    'المسار رقم': 'track',
-    'المسارات': 'tracks',
-    'المصدر': 'Source',
-    'التسلسل': 'Timeline',
-    'معاينة الحركة': 'motion preview',
-    'تصدير MP4': 'MP4 export',
-  };
-  for (final entry in inlineEnglish.entries) {
-    translated = translated.replaceAll(entry.key, entry.value);
-  }
-  return translated;
-}
-), 'Progress: {1}'),
-    (RegExp(r'^اكتمل (\\d+)%
-  final locale = Localizations.localeOf(context);
-  // Standalone page hosts use Flutter's en_US fallback when they do not
-  // configure CUTAWAN's locale policy. Keep the source Arabic copy there;
-  // CutawanApp resolves the system language to the supported Locale('en').
-  if (locale.languageCode == 'ar') {
-    return _arabicByEnglish[arabic] ?? arabic;
-  }
-  // Standalone widget tests use Flutter's en_US default unless they opt into
-  // the app's explicit English locale. The real app resolves to Locale('en').
-  if (locale.languageCode != 'en' || locale.countryCode == 'US') return arabic;
-  final direct = _english[arabic] ?? _pageEnglish[arabic];
-  if (direct != null) return direct;
-  for (final entry in _dynamicPrefixes.entries) {
-    if (arabic.startsWith(entry.key)) {
-      return entry.value + arabic.substring(entry.key.length);
-    }
-  }
-  var translated = arabic;
-  const inlineEnglish = <String, String>{
-    ' ثانية': ' sec',
-    ' ثوانٍ': ' sec',
-    'مقطع': 'clip',
-    'مقاطع': 'clips',
-    'المسار رقم': 'track',
-    'المسارات': 'tracks',
-    'المصدر': 'Source',
-    'التسلسل': 'Timeline',
-    'معاينة الحركة': 'motion preview',
-    'تصدير MP4': 'MP4 export',
-  };
-  for (final entry in inlineEnglish.entries) {
-    translated = translated.replaceAll(entry.key, entry.value);
-  }
-  return translated;
-}
-), '{1}% complete'),
-    (RegExp(r'^تم تنزيل (.+)
-  final locale = Localizations.localeOf(context);
-  // Standalone page hosts use Flutter's en_US fallback when they do not
-  // configure CUTAWAN's locale policy. Keep the source Arabic copy there;
-  // CutawanApp resolves the system language to the supported Locale('en').
-  if (locale.languageCode == 'ar') {
-    return _arabicByEnglish[arabic] ?? arabic;
-  }
-  // Standalone widget tests use Flutter's en_US default unless they opt into
-  // the app's explicit English locale. The real app resolves to Locale('en').
-  if (locale.languageCode != 'en' || locale.countryCode == 'US') return arabic;
-  final direct = _english[arabic] ?? _pageEnglish[arabic];
-  if (direct != null) return direct;
-  for (final entry in _dynamicPrefixes.entries) {
-    if (arabic.startsWith(entry.key)) {
-      return entry.value + arabic.substring(entry.key.length);
-    }
-  }
-  var translated = arabic;
-  const inlineEnglish = <String, String>{
-    ' ثانية': ' sec',
-    ' ثوانٍ': ' sec',
-    'مقطع': 'clip',
-    'مقاطع': 'clips',
-    'المسار رقم': 'track',
-    'المسارات': 'tracks',
-    'المصدر': 'Source',
-    'التسلسل': 'Timeline',
-    'معاينة الحركة': 'motion preview',
-    'تصدير MP4': 'MP4 export',
-  };
-  for (final entry in inlineEnglish.entries) {
-    translated = translated.replaceAll(entry.key, entry.value);
-  }
-  return translated;
-}
-), 'Downloaded {1}'),
-  ];
-  for (final entry in patterns) {
-    final match = entry.{1}.firstMatch(source);
-    if (match == null) continue;
-    var output = entry.{2};
-    for (var index = match.groupCount; index >= 1; index--) {
-      output = output.replaceAll('{$index}', match.group(index) ?? '');
-    }
-    return output;
-  }
+
+  const durationPrefix = 'المدة ';
+  const secondsSuffix = ' ثانية';
+  if (source.startsWith(durationPrefix) && source.endsWith(secondsSuffix)) {
+    final value = source.substring(
+      durationPrefix.length,
+      source.length - secondsSuffix.length,
+    );
+    return 'Duration ' + value + ' sec';
+  }
+
+  const fadePrefix = 'انتقال تعتيم إلى المقطع التالي · ';
+  if (source.startsWith(fadePrefix) && source.endsWith(' ms')) {
+    return 'Fade to black before next clip · ' +
+        source.substring(fadePrefix.length);
+  }
+
+  const fontSizePrefix = 'حجم الخط · ';
+  if (source.startsWith(fontSizePrefix) && source.endsWith('%')) {
+    return 'Font size · ' + source.substring(fontSizePrefix.length);
+  }
+
+  const textPositionPrefix = 'موضع النص · ';
+  const fromTopSuffix = '% من أعلى الإطار';
+  if (source.startsWith(textPositionPrefix) && source.endsWith(fromTopSuffix)) {
+    final value = source.substring(
+      textPositionPrefix.length,
+      source.length - fromTopSuffix.length,
+    );
+    return 'Text position · ' + value + '% from the top of the frame';
+  }
+
+  const textSizePrefix = 'حجم النص · ';
+  if (source.startsWith(textSizePrefix) && source.endsWith('%')) {
+    return 'Text size · ' + source.substring(textSizePrefix.length);
+  }
+
+  const captionPositionPrefix = 'موضع الترجمة · ';
+  const frameHeightSuffix = '% من ارتفاع الإطار';
+  if (source.startsWith(captionPositionPrefix) &&
+      source.endsWith(frameHeightSuffix)) {
+    final value = source.substring(
+      captionPositionPrefix.length,
+      source.length - frameHeightSuffix.length,
+    );
+    return 'Caption position · ' + value + '% of frame height';
+  }
+
+  const wordOffsetPrefix = 'إزاحة توقيت الكلمات · ';
+  if (source.startsWith(wordOffsetPrefix)) {
+    var value = source.substring(wordOffsetPrefix.length);
+    if (value.endsWith(' ms')) value = value.substring(0, value.length - 3);
+    return 'Word timing offset · ' + value + ' ms';
+  }
+
+  const fadeInPrefix = 'تلاشي الدخول · ';
+  if (source.startsWith(fadeInPrefix)) {
+    return 'Fade in · ' + source.substring(fadeInPrefix.length);
+  }
+
+  const fadeOutPrefix = 'تلاشي الخروج · ';
+  if (source.startsWith(fadeOutPrefix)) {
+    return 'Fade out · ' + source.substring(fadeOutPrefix.length);
+  }
+
+  const horizontalPrefix = 'مركز القص الأفقي · ';
+  if (source.startsWith(horizontalPrefix)) {
+    return 'Horizontal crop center · ' + source.substring(horizontalPrefix.length);
+  }
+
+  const verticalPrefix = 'مركز القص العمودي · ';
+  if (source.startsWith(verticalPrefix)) {
+    return 'Vertical crop center · ' + source.substring(verticalPrefix.length);
+  }
+
+  const focusPrefix = 'إضافة إطار تركيز عند ';
+  if (source.startsWith(focusPrefix)) {
+    return 'Add focus keyframe at ' + source.substring(focusPrefix.length);
+  }
+
+  const focusCountPrefix = 'إطارات التركيز · ';
+  if (source.startsWith(focusCountPrefix)) {
+    return 'Focus keyframes · ' + source.substring(focusCountPrefix.length);
+  }
+
+  const progressPrefix = 'تقدم ';
+  if (source.startsWith(progressPrefix)) {
+    return 'Progress: ' + source.substring(progressPrefix.length);
+  }
+
+  const downloadedPrefix = 'تم تنزيل ';
+  if (source.startsWith(downloadedPrefix)) {
+    return 'Downloaded ' + source.substring(downloadedPrefix.length);
+  }
+
+  const enginePrefix = 'اكتمل التفريغ عبر ';
+  const engineSuffix = ' وحُفظ توقيت الكلمات.';
+  if (source.startsWith(enginePrefix) && source.endsWith(engineSuffix)) {
+    final engine = source.substring(
+      enginePrefix.length,
+      source.length - engineSuffix.length,
+    );
+    return 'Transcription via ' + engine + ' completed; word timings saved.';
+  }
+
   return null;
 }
 
-String cutawanText(BuildContext context, String arabic) {
+String cutawanText(BuildContext context, String source) {
   final locale = Localizations.localeOf(context);
-  // Standalone page hosts use Flutter's en_US fallback when they do not
-  // configure CUTAWAN's locale policy. Keep the source Arabic copy there;
-  // CutawanApp resolves the system language to the supported Locale('en').
+
   if (locale.languageCode == 'ar') {
-    return _arabicByEnglish[arabic] ?? arabic;
+    return _arabicByEnglish[source] ?? source;
   }
+
   // Standalone widget tests use Flutter's en_US default unless they opt into
-  // the app's explicit English locale. The real app resolves to Locale('en').
-  if (locale.languageCode != 'en' || locale.countryCode == 'US') return arabic;
-  final direct = _english[arabic] ?? _pageEnglish[arabic];
+  // CUTAWAN's explicit English locale. Production app locale is always ar/en.
+  if (locale.languageCode != 'en' || locale.countryCode == 'US') {
+    return source;
+  }
+
+  final direct = _english[source] ?? _pageEnglish[source];
   if (direct != null) return direct;
+
+  final dynamicTranslation = _translateDynamicEnglish(source);
+  if (dynamicTranslation != null) return dynamicTranslation;
+
   for (final entry in _dynamicPrefixes.entries) {
-    if (arabic.startsWith(entry.key)) {
-      return entry.value + arabic.substring(entry.key.length);
+    if (source.startsWith(entry.key)) {
+      return entry.value + source.substring(entry.key.length);
     }
   }
-  var translated = arabic;
+
+  var translated = source;
   const inlineEnglish = <String, String>{
     ' ثانية': ' sec',
     ' ثوانٍ': ' sec',
