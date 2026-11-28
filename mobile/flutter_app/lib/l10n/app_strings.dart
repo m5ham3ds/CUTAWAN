@@ -931,6 +931,44 @@ String? _translateDynamicEnglish(String source) {
         source.substring(trackConfidencePrefix.length);
   }
 
+  const storagePrefix = 'المساحة الحرة غير كافية. المطلوب نحو ';
+  const storageSeparator = '، والمتاح ';
+  if (source.startsWith(storagePrefix) && source.endsWith('.')) {
+    final details = source.substring(
+      storagePrefix.length,
+      source.length - 1,
+    ).split(storageSeparator);
+    if (details.length == 2) {
+      return 'Not enough free storage. Required about ' + details[0] +
+          '; available ' + details[1] + '.';
+    }
+  }
+
+  const providerResultsPrefix = 'جُلبت ';
+  const providerResultsSeparator = ' نتيجة نموذج من حساب المزوّد. ';
+  const providerResultsSuffix = 'ليست كل النتائج بالضرورة نماذج محادثة.';
+  if (source.startsWith(providerResultsPrefix) &&
+      source.endsWith(providerResultsSuffix)) {
+    final body = source.substring(providerResultsPrefix.length);
+    final parts = body.split(providerResultsSeparator);
+    if (parts.length == 2) {
+      return 'Fetched ' + parts[0] +
+          ' model results from the provider account. Not all results are necessarily chat models.';
+    }
+  }
+
+  const deepgramResultsPrefix = 'عُثر على ';
+  const deepgramResultsSuffix = ' نموذجاً عاماً للتعرف على الكلام من Deepgram.';
+  if (source.startsWith(deepgramResultsPrefix) &&
+      source.endsWith(deepgramResultsSuffix)) {
+    final count = source.substring(
+      deepgramResultsPrefix.length,
+      source.length - deepgramResultsSuffix.length,
+    );
+    return 'Found ' + count +
+        ' public Deepgram speech recognition models.';
+  }
+
   const pipelinePrefix = 'اكتمل خط المعالجة: ';
   const newFileSeparator = ' ملف MP4 جديد، ';
   const restoredSeparator = ' نتيجة مستعادة، ';
