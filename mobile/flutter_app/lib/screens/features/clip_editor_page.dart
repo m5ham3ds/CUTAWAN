@@ -199,7 +199,7 @@ class _ClipEditorPageState extends State<ClipEditorPage> {
                       (currentPosition - frame.timestampMs).abs() < 180;
                   return Semantics(
                     button: true,
-                    label: 'إطار عند $timestampLabel',
+                    label: cutawanText(context, 'إطار عند $timestampLabel'),
                     child: InkWell(
                       onTap: () => _seekTo(frame.timestampMs),
                       borderRadius: BorderRadius.circular(10),
