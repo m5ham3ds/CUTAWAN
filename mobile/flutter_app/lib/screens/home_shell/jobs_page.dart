@@ -467,7 +467,7 @@ class _JobsPageState extends State<JobsPage> {
                       const SizedBox(width: 7),
                       Expanded(
                         child: Text(
-                          _stageLabel(project.job.stage),
+                          cutawanText(context, _stageLabel(project.job.stage)),
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.labelLarge?.copyWith(
@@ -476,7 +476,7 @@ class _JobsPageState extends State<JobsPage> {
                         ),
                       ),
                       Text(
-                        progressLabel,
+                        cutawanText(context, progressLabel),
                         style: theme.textTheme.labelSmall?.copyWith(
                           color: scheme.onSurfaceVariant,
                           fontWeight: FontWeight.w700,
@@ -528,11 +528,14 @@ class _JobsPageState extends State<JobsPage> {
                     onPressed: busy ? null : () => _cancel(context, project),
                     icon: const Icon(Icons.stop_circle_outlined),
                     label: Text(
-                      busy
-                          ? 'جارٍ الإيقاف…'
-                          : running
-                              ? 'إيقاف المعالجة'
-                              : 'إلغاء المهمة',
+                      cutawanText(
+                        context,
+                        busy
+                            ? 'جارٍ الإيقاف…'
+                            : running
+                                ? 'إيقاف المعالجة'
+                                : 'إلغاء المهمة',
+                      ),
                     ),
                   ),
                 OutlinedButton.icon(
