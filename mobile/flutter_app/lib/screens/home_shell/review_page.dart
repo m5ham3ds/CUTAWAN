@@ -595,7 +595,7 @@ class _ReviewPageState extends State<ReviewPage> {
 
   Future<void> _discover(CutawanProject project) async {
     if (_busyProjectId != null) { return; }
-    if (!_pipelineRunning) await NotificationPermissionService.request();
+    if (!_pipelineRunning) await _requestNotificationPermission();
     setState(() {
       _busyProjectId = project.id;
       _busyStage = 'candidates';
@@ -711,7 +711,7 @@ class _ReviewPageState extends State<ReviewPage> {
 
   Future<void> _analyzeFraming(CutawanProject project) async {
     if (_busyProjectId != null) { return; }
-    if (!_pipelineRunning) await NotificationPermissionService.request();
+    if (!_pipelineRunning) await _requestNotificationPermission();
     setState(() {
       _busyProjectId = project.id;
       _busyStage = 'reframe';
