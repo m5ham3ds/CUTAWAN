@@ -801,7 +801,7 @@ class _CaptionStudioPageState extends State<CaptionStudioPage>
               .map(
                 (item) => ChoiceChip(
                   key: ValueKey('caption-animation-${item.id}'),
-                  label: Text(item.name),
+                  label: Text(cutawanText(context, item.name)),
                   selected: _animationId == item.id,
                   onSelected: (_) => _update(() {
                     _animationId = item.id;
@@ -1053,8 +1053,8 @@ class _CaptionStudioPageState extends State<CaptionStudioPage>
           padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
           sliver: SliverList(
             delegate: SliverChildListDelegate([
-              const CutawanEyebrow(
-                'CAPTION STUDIO',
+              CutawanEyebrow(
+                cutawanText(context, 'Caption Studio'),
                 icon: Icons.closed_caption_rounded,
               ),
               const SizedBox(height: 12),
