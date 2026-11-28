@@ -936,7 +936,7 @@ class _ModelsPageState extends State<ModelsPage> {
             key: ValueKey(_provider),
             initialValue: _provider,
             isExpanded: true,
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               labelText: cutawanText(context, 'المزوّد'),
               prefixIcon: Icon(Icons.cloud_queue_outlined),
             ),
@@ -953,7 +953,7 @@ class _ModelsPageState extends State<ModelsPage> {
             TextField(
               controller: _baseUrlController,
               keyboardType: TextInputType.url,
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 labelText: cutawanText(context, 'عنوان الخدمة'),
                 hintText: 'https://provider.example.com/v1/',
                 prefixIcon: Icon(Icons.link),
@@ -1026,7 +1026,7 @@ class _ModelsPageState extends State<ModelsPage> {
               key: ValueKey('${_provider.name}:$_selectedRemoteModel'),
               initialValue: _selectedRemoteModel,
               isExpanded: true,
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 labelText: cutawanText(context, 'النموذج الافتراضي'),
                 prefixIcon: Icon(Icons.auto_awesome),
               ),
