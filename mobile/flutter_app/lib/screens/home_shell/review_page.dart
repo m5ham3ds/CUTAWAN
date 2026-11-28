@@ -490,6 +490,12 @@ class _ReviewPageState extends State<ReviewPage> {
               'الإشعارات غير مفعّلة. ستستمر المعالجة، لكن لن يظهر إشعار بالتقدم.',
             ),
           ),
+          action: SnackBarAction(
+            label: cutawanText(context, 'فتح إعدادات الإشعارات'),
+            onPressed: () {
+              unawaited(NotificationPermissionService.openSettings());
+            },
+          ),
         ),
       );
     }
