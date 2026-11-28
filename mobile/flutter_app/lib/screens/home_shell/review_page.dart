@@ -494,7 +494,7 @@ class _ReviewPageState extends State<ReviewPage> {
       final useDeepgram = preference == 'deepgram' ||
           (preference == 'auto' && !localAvailable && deepgramReady);
 
-      final void Function(String, int?) onStage = (stage, percent) {
+      void onStage(String stage, int? percent) {
         if (!_pipelineRunning) return;
         if (mounted) setState(() => _pipelineStage = stage);
         unawaited(
@@ -507,7 +507,7 @@ class _ReviewPageState extends State<ReviewPage> {
                 : (0.12 + 0.20 * percent / 100).clamp(0.12, 0.32).toDouble(),
           ).then<void>((_) {}, onError: (Object _) {}),
         );
-      };
+      }
       late final CutawanTranscript transcript;
       var engineLabel = 'Whisper المحلي';
       if (useDeepgram) {
@@ -628,7 +628,7 @@ class _ReviewPageState extends State<ReviewPage> {
             );
             final raw = await modelGateway.complete(
               provider,
-              modelId: modelId!,
+              modelId: modelId,
               prompt: prompt,
               maxTokens: 1100,
             );
