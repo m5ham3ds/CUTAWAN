@@ -327,9 +327,12 @@ class _ReviewPageState extends State<ReviewPage> {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        export['fullyDecodeValidated'] == true
-                            ? 'تم التحقق من فك MP4 حتى نهاية الملف'
-                            : 'يحتاج الملف إلى إعادة التحقق من فك الترميز',
+                        cutawanText(
+                          context,
+                          export['fullyDecodeValidated'] == true
+                              ? 'تم التحقق من فك MP4 حتى نهاية الملف'
+                              : 'يحتاج الملف إلى إعادة التحقق من فك الترميز',
+                        ),
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: scheme.onSurfaceVariant,
                         ),
@@ -373,7 +376,7 @@ class _ReviewPageState extends State<ReviewPage> {
                   ),
                   IconButton(
                     key: ValueKey('delete-export-$clipId'),
-                    tooltip: 'حذف الفيديو المصدّر',
+                    tooltip: cutawanText(context, 'حذف الفيديو المصدّر'),
                     onPressed:
                         busy ? null : () => _deleteExport(context, project, export),
                     icon: const Icon(Icons.delete_outline_rounded),
@@ -420,9 +423,12 @@ class _ReviewPageState extends State<ReviewPage> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              unchanged
-                  ? 'الملف ما زال متاحًا والبيانات تطابق السجل المحفوظ.'
-                  : 'الملف متاح؛ تم تحديث بياناته المحفوظة بعد إعادة الفحص.',
+              cutawanText(
+                context,
+                unchanged
+                    ? 'الملف ما زال متاحًا والبيانات تطابق السجل المحفوظ.'
+                    : 'الملف متاح؛ تم تحديث بياناته المحفوظة بعد إعادة الفحص.',
+              ),
             ),
           ),
         );
@@ -430,7 +436,7 @@ class _ReviewPageState extends State<ReviewPage> {
     } on PlatformException catch (error) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(error.message ?? 'تعذّر الوصول إلى الملف المحفوظ.')),
+          SnackBar(content: Text(cutawanText(context, error.message ?? 'تعذّر الوصول إلى الملف المحفوظ.'))),
         );
       }
     } catch (error) {
@@ -1259,14 +1265,17 @@ class _ReviewPageState extends State<ReviewPage> {
                       onPressed: canStart ? () => _runFullPipeline(project) : null,
                       icon: Icon(pipelineActive ? Icons.hourglass_top_rounded : Icons.play_arrow_rounded),
                       label: Text(
-                        pipelineActive
-                            ? 'المعالجة تعمل…'
-                            : project.job.status == ProjectJobStatus.completed
-                                ? 'التحقق من النتائج والاستكمال'
-                                : project.job.status == ProjectJobStatus.failed ||
-                                        project.job.status == ProjectJobStatus.cancelled
-                                    ? 'استئناف المعالجة'
-                                    : 'بدء المعالجة الكاملة',
+                        cutawanText(
+                          context,
+                          pipelineActive
+                              ? 'المعالجة تعمل…'
+                              : project.job.status == ProjectJobStatus.completed
+                                  ? 'التحقق من النتائج والاستكمال'
+                                  : project.job.status == ProjectJobStatus.failed ||
+                                          project.job.status == ProjectJobStatus.cancelled
+                                      ? 'استئناف المعالجة'
+                                      : 'بدء المعالجة الكاملة',
+                        ),
                       ),
                     ),
                   ),
@@ -1358,9 +1367,12 @@ class _ReviewPageState extends State<ReviewPage> {
                 leading: const Icon(Icons.center_focus_strong_rounded),
                 title: Text(cutawanText(context, 'خطة التأطير')),
                 subtitle: Text(
-                  reframePlan == null
-                      ? 'لم يتم تحليل الإطارات بعد'
-                      : '${reframePlan.shots.length} فترة زمنية · ${reframePlan.aspectRatio.toStringAsFixed(3)}',
+                  cutawanText(
+                    context,
+                    reframePlan == null
+                        ? 'لم يتم تحليل الإطارات بعد'
+                        : '${reframePlan.shots.length} فترة زمنية · ${reframePlan.aspectRatio.toStringAsFixed(3)}',
+                  ),
                 ),
                 childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                 children: [
@@ -1484,9 +1496,12 @@ class _ReviewPageState extends State<ReviewPage> {
                                   : null,
                               icon: const Icon(Icons.refresh_rounded),
                               label: Text(
-                                exports.any((item) => item['clipId'] == candidate.id)
-                                    ? 'إعادة تصدير هذا المقطع'
-                                    : 'تصدير هذا المقطع',
+                                cutawanText(
+                                  context,
+                                  exports.any((item) => item['clipId'] == candidate.id)
+                                      ? 'إعادة تصدير هذا المقطع'
+                                      : 'تصدير هذا المقطع',
+                                ),
                               ),
                             ),
                           ],
