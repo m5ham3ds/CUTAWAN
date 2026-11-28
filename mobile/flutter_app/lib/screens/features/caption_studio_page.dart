@@ -822,8 +822,8 @@ class _CaptionStudioPageState extends State<CaptionStudioPage>
             leadingColor: _animationExports
                 ? theme.colorScheme.secondary
                 : theme.colorScheme.onSurfaceVariant,
-            text: '${_motion.name}: ${_motion.description}\n'
-                '${_animationExports ? 'متاح في ملف MP4.' : 'مثال بصري فقط؛ سيحفظ تأثير التصدير على Static.'}',
+            text: '${cutawanText(context, _motion.name)}: ${cutawanText(context, _motion.description)}\n'
+                '${cutawanText(context, _animationExports ? 'متاح في ملف MP4.' : 'مثال بصري فقط؛ سيحفظ تأثير التصدير على Static.')}',
             expanded: _motionHintExpanded,
             onExpandedChanged: (value) {
               setState(() => _motionHintExpanded = value);
