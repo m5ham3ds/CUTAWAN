@@ -613,6 +613,7 @@ const Map<String, String> _pageEnglish = {
   "تلقائي": "Automatic",
   "هل تريد تغيير الأداة لهذه المهمة إلى ": "Change the tool for this task to ",
   "؟ سيُستخدم الاختيار الجديد في عمليات المعالجة التالية.": "? This choice will be used for future processing runs.",
+  "فتح إعدادات الإشعارات": "Open notification settings",
 };
 
 const Map<String, String> _dynamicPrefixes = {
