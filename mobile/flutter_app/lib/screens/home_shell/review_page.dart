@@ -15,6 +15,7 @@ import '../../services/ai_model_gateway.dart';
 import '../../services/android_reframe_analysis_service.dart';
 import '../../services/android_video_picker.dart';
 import '../../services/candidate_discovery_service.dart';
+import '../../services/deepgram_transcription_service.dart';
 import '../../services/local_editorial_annotation_service.dart';
 import '../../services/local_project_repository.dart';
 import '../../services/processing_pipeline_service.dart';
@@ -440,41 +441,98 @@ class _ReviewPageState extends State<ReviewPage> {
     }
   }
 
+  Future<String> _resolveTranscriptionEngine() async {
+    final credentials = AiCredentialStore();
+    final preference = await credentials.readTaskTool('transcription');
+    if (preference == 'deepgram') {
+      return 'deepgram:${await credentials.readDeepgramModel()}';
+    }
+    if (preference == 'whisper') return 'whisper-base';
+
+    final whisper = WhisperTranscriptionService();
+    var localAvailable = false;
+    try {
+      localAvailable = await whisper.hasInstalledModel();
+    } finally {
+      whisper.close();
+    }
+    if (localAvailable) return 'whisper-base';
+    if (await credentials.hasDeepgramApiKey() &&
+        await credentials.hasAudioCloudConsent()) {
+      return 'deepgram:${await credentials.readDeepgramModel()}';
+    }
+    return 'whisper-base';
+  }
+
   Future<void> _transcribe(CutawanProject project) async {
     if (_busyProjectId != null) { return; }
     setState(() {
       _busyProjectId = project.id;
-      _busyStage = 'whisper';
+      _busyStage = 'transcribing';
       _lastError = null;
       _progress = 0;
     });
     try {
-      final transcript = await WhisperTranscriptionService().transcribeVideo(
-        sourceUri: project.source.uri,
-        sourceDurationMs: project.source.durationMs,
-        onProgress: (percent) {
-          if (!mounted || _busyProjectId != project.id) { return; }
-          setState(() => _progress = percent / 100);
-        },
-        onStage: (stage, percent) {
-          if (!_pipelineRunning) {
-            return;
-          }
-          if (mounted) {
-            setState(() => _pipelineStage = stage);
-          }
-          unawaited(
-            widget.repository.saveJobState(
-              project.id,
-              status: ProjectJobStatus.running,
-              stage: stage,
-              progress: percent == null
-                  ? 0.12
-                  : (0.12 + 0.20 * percent / 100).clamp(0.12, 0.32).toDouble(),
-            ).then<void>((_) {}, onError: (Object _) {}),
+      final credentials = AiCredentialStore();
+      final preference = await credentials.readTaskTool('transcription');
+      final whisper = WhisperTranscriptionService();
+      final localAvailable = await whisper.hasInstalledModel();
+      final deepgramReady = await credentials.hasDeepgramApiKey() &&
+          await credentials.hasAudioCloudConsent();
+      final useDeepgram = preference == 'deepgram' ||
+          (preference == 'auto' && !localAvailable && deepgramReady);
+
+      final void Function(String, int?) onStage = (stage, percent) {
+        if (!_pipelineRunning) return;
+        if (mounted) setState(() => _pipelineStage = stage);
+        unawaited(
+          widget.repository.saveJobState(
+            project.id,
+            status: ProjectJobStatus.running,
+            stage: stage,
+            progress: percent == null
+                ? 0.12
+                : (0.12 + 0.20 * percent / 100).clamp(0.12, 0.32).toDouble(),
+          ).then<void>((_) {}, onError: (Object _) {}),
+        );
+      };
+      late final CutawanTranscript transcript;
+      var engineLabel = 'Whisper المحلي';
+      if (useDeepgram) {
+        whisper.close();
+        final deepgram = DeepgramTranscriptionService(credentials: credentials);
+        try {
+          transcript = await deepgram.transcribeVideo(
+            sourceUri: project.source.uri,
+            sourceDurationMs: project.source.durationMs,
+            onProgress: (percent) {
+              if (!mounted || _busyProjectId != project.id) return;
+              setState(() => _progress = percent / 100);
+            },
+            onStage: onStage,
           );
-        },
-      );
+        } finally {
+          deepgram.close();
+        }
+        engineLabel = 'Deepgram السحابي';
+      } else {
+        if (preference == 'deepgram' && !deepgramReady) {
+          whisper.close();
+          throw StateError(
+            'Deepgram يحتاج إلى مفتاح محفوظ وموافقة إرسال الصوت من مركز النماذج.',
+          );
+        }
+        transcript = await whisper.transcribeVideo(
+          sourceUri: project.source.uri,
+          sourceDurationMs: project.source.durationMs,
+          onProgress: (percent) {
+            if (!mounted || _busyProjectId != project.id) return;
+            setState(() => _progress = percent / 100);
+          },
+          onStage: onStage,
+        );
+      }
+
       await widget.repository.saveTranscript(project.id, transcript);
       await _loadArtifacts(project.id);
       if (mounted) {
@@ -482,7 +540,7 @@ class _ReviewPageState extends State<ReviewPage> {
           SnackBar(
             content: Text(
               transcript.wordTimingReliable
-                  ? 'اكتمل التفريغ المحلي وحُفظ توقيت الكلمات.'
+                  ? 'اكتمل التفريغ عبر $engineLabel وحُفظ توقيت الكلمات.'
                   : 'حُفظ النص، لكن توقيت الكلمات غير كافٍ لاكتشاف المقاطع.',
             ),
           ),
@@ -492,7 +550,9 @@ class _ReviewPageState extends State<ReviewPage> {
       if (_pipelineRunning) {
         rethrow;
       }
-      if (mounted) { setState(() => _lastError = 'فشل التفريغ المحلي: $error'); }
+      if (mounted) {
+        setState(() => _lastError = 'فشل التفريغ: $error');
+      }
     } finally {
       if (mounted) {
         setState(() {
@@ -524,15 +584,30 @@ class _ReviewPageState extends State<ReviewPage> {
       var modelUsedLabel = '';
       try {
         final credentials = AiCredentialStore();
-        final mode = await credentials.readExecutionMode();
-        if (mode == 'remote') {
-          if (!await credentials.hasCloudConsent()) {
-            throw StateError('تم إلغاء موافقة الإرسال السحابي؛ ستظل المقاطع محلية.');
-          }
-          final provider = await credentials.readActiveProvider();
-          final modelId = await credentials.readSelectedModel(provider);
-          if (modelId == null || modelId.isEmpty) {
-            throw StateError('اختر نموذجاً سحابياً من مركز النماذج أولاً.');
+        final tool = await credentials.readTaskTool('annotation');
+        final legacyMode = await credentials.readExecutionMode();
+        final modelFile = await QwenModelManager().findInstalled();
+        final provider = await credentials.readActiveProvider();
+        final modelId = await credentials.readSelectedModel(provider);
+        final hasTextConsent = await credentials.hasCloudConsent();
+        final providerKeyAvailable = provider == AiProviderId.compatible ||
+            await credentials.hasApiKey(provider);
+        final cloudReady = hasTextConsent &&
+            providerKeyAvailable &&
+            modelId != null &&
+            modelId.isNotEmpty;
+        final useCloud = tool == 'cloud' ||
+            (tool == 'auto' &&
+                cloudReady &&
+                (legacyMode == 'remote' || modelFile == null));
+        final useLocal = tool == 'qwen' ||
+            (tool == 'auto' && !useCloud && modelFile != null);
+
+        if (useCloud) {
+          if (!cloudReady) {
+            throw StateError(
+              'اختر مزوّداً ونموذجاً صالحاً وفعّل موافقة إرسال نص التفريغ أولاً.',
+            );
           }
           final modelGateway = AiModelGateway(credentials: credentials);
           try {
@@ -552,28 +627,26 @@ class _ReviewPageState extends State<ReviewPage> {
             );
             modelUsedLabel = candidateSet.candidates.any((item) => item.modelAnnotated)
                 ? 'النموذج السحابي: $modelId'
-                : 'اكتمل الطلب لكن لم تُقبل تعليقات JSON؛ تم الاحتفاظ بالترتيب الحتمي.';
+                : 'تم رفض صيغة التعليقات؛ بقي الترتيب الحتمي دون تغيير.';
           } finally {
             modelGateway.close();
           }
-        } else {
-          final modelFile = await QwenModelManager().findInstalled();
-          if (modelFile != null) {
-            candidateSet = await const LocalEditorialAnnotationService().annotate(
-              candidateSet,
-              modelPath: modelFile.path,
-            );
-            localModelUsed =
-                candidateSet.candidates.any((item) => item.modelAnnotated);
-            if (localModelUsed) {
-              modelUsedLabel = 'Qwen المحلي';
-            }
+        } else if (useLocal) {
+          if (modelFile == null) {
+            throw StateError('نموذج Qwen المحلي غير مثبت. ثبّته من مركز النماذج أو اختر تلقائي.');
           }
+          candidateSet = await const LocalEditorialAnnotationService().annotate(
+            candidateSet,
+            modelPath: modelFile.path,
+          );
+          localModelUsed =
+              candidateSet.candidates.any((item) => item.modelAnnotated);
+          if (localModelUsed) modelUsedLabel = 'Qwen المحلي';
         }
       } catch (error) {
         if (mounted) {
           setState(() => _lastError =
-              'تم إنشاء المقاطع بالترتيب الحتمي، لكن تعذّر تشغيل النموذج المختار: $error');
+              'تم إنشاء المقاطع بالترتيب الحتمي، لكن تعذّر تشغيل الأداة المختارة: $error');
         }
       }
       await widget.repository.saveCandidates(project.id, candidateSet);
@@ -584,7 +657,7 @@ class _ReviewPageState extends State<ReviewPage> {
             content: Text(
               candidateSet.candidates.isEmpty
                   ? 'لم يعثر التحليل على مقاطع مكتملة ضمن المدة المحددة؛ لم تتم إضافة مقاطع وهمية.'
-                  : localModelUsed
+                  : modelUsedLabel.isNotEmpty
                       ? 'تم حفظ ${candidateSet.candidates.length} اقتراحًا مع تعليقات $modelUsedLabel.'
                       : 'تم حفظ ${candidateSet.candidates.length} اقتراحًا من أدلة التفريغ والصوت والصورة.',
             ),
@@ -716,6 +789,7 @@ class _ReviewPageState extends State<ReviewPage> {
       _lastError = null;
     });
     try {
+      final transcriptionEngine = await _resolveTranscriptionEngine();
       final result = await ProcessingPipelineService(
         repository: widget.repository,
       ).run(
@@ -724,6 +798,7 @@ class _ReviewPageState extends State<ReviewPage> {
         discover: _discover,
         analyzeFraming: _analyzeFraming,
         onlyClipId: onlyClipId,
+        transcriptionEngine: transcriptionEngine,
         onProgress: (stage, progress) {
           if (!mounted) {
             return;
