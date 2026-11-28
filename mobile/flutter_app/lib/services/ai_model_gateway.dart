@@ -241,7 +241,7 @@ class AiCredentialStore {
     final normalized = apiKey.trim();
     if (normalized.isEmpty ||
         normalized.length > 4096 ||
-        RegExp(r'[\\x00-\\x1F\\x7F]').hasMatch(normalized)) {
+        RegExp(r'[\x00-\x1F\x7F]').hasMatch(normalized)) {
       throw const FormatException('Deepgram API token is invalid.');
     }
     await _storage.write(_deepgramKeyKey, normalized);
@@ -258,7 +258,7 @@ class AiCredentialStore {
     final normalized = modelId.trim();
     if (normalized.isEmpty ||
         normalized.length > 128 ||
-        RegExp(r'[\\x00-\\x1F\\x7F]').hasMatch(normalized)) {
+        RegExp(r'[\x00-\x1F\x7F]').hasMatch(normalized)) {
       throw const FormatException('Deepgram model ID is invalid.');
     }
     await _storage.write(_deepgramModelKey, normalized);
@@ -440,7 +440,7 @@ class AiModelGateway {
     final id = modelId.trim();
     if (id.isEmpty ||
         id.length > 512 ||
-        RegExp(r'[\\x00-\\x1F\\x7F]').hasMatch(id)) {
+        RegExp(r'[\x00-\x1F\x7F]').hasMatch(id)) {
       throw const FormatException('Model ID is invalid.');
     }
     final definition = AiProviderCatalog.byId(provider);
