@@ -50,7 +50,7 @@ void main() {
     await tester.pumpWidget(const CutawanApp());
 
     expect(find.text('CUTAWAN'), findsOneWidget);
-    expect(find.text('AI CREATOR STUDIO'), findsOneWidget);
+    expect(find.text('استوديو إنشاء المحتوى بالذكاء الاصطناعي'), findsOneWidget);
     expect(find.text('الرئيسية'), findsOneWidget);
     expect(find.text('إنشاء'), findsOneWidget);
     expect(find.text('المهام'), findsOneWidget);
