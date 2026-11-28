@@ -8,6 +8,7 @@ import 'domain/app_preferences.dart';
 import 'screens/cutawan_intro_screen.dart';
 import 'screens/home_shell.dart';
 import 'services/app_preferences_store.dart';
+import 'services/notification_permission_service.dart';
 import 'services/local_project_repository.dart';
 import 'theme/cutawan_theme.dart';
 
@@ -34,6 +35,18 @@ class CutawanApp extends StatefulWidget {
 class _CutawanAppState extends State<CutawanApp> {
   late final AppPreferencesStore _settingsStore;
   late final bool _ownsSettingsStore;
+  String? _notificationLanguageSyncScheduled;
+
+  void _syncNotificationLanguage(String languageCode) {
+    final language = languageCode == 'ar' ? 'ar' : 'en';
+    if (_notificationLanguageSyncScheduled == language) return;
+    _notificationLanguageSyncScheduled = language;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        unawaited(NotificationPermissionService.syncLanguage(language));
+      }
+    });
+  }
 
   @override
   void initState() {
@@ -64,6 +77,12 @@ class _CutawanAppState extends State<CutawanApp> {
           AppLanguage.arabic => const Locale('ar'),
           AppLanguage.english => const Locale('en'),
         };
+        final resolvedNotificationLanguage =
+            locale?.languageCode ??
+            (WidgetsBinding.instance.platformDispatcher.locale.languageCode == 'ar'
+                ? 'ar'
+                : 'en');
+        _syncNotificationLanguage(resolvedNotificationLanguage);
         return MaterialApp(
           title: 'Cutawan',
           debugShowCheckedModeBanner: false,
