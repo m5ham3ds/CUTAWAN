@@ -16,6 +16,7 @@ import androidx.work.WorkerParameters
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.util.Locale
 import java.util.concurrent.TimeUnit
 
 object NativeRenderStore {
@@ -241,6 +242,14 @@ class NativeRenderWorker(
     private fun errorData(message: String): Data =
         Data.Builder().putString(KEY_ERROR, message.take(1500)).build()
 
+    private fun notificationText(arabic: String, english: String): String {
+        val language = applicationContext.getSharedPreferences(
+            "cutawan_notification_preferences",
+            Context.MODE_PRIVATE
+        ).getString("language", Locale.getDefault().language)
+        return if (language == "ar") arabic else english
+    }
+
     private fun foregroundInfo(progress: Int, projectId: String): ForegroundInfo {
         ensureNotificationChannel()
         val cancelIntent = WorkManager.getInstance(applicationContext).createCancelPendingIntent(id)
@@ -262,10 +271,10 @@ class NativeRenderWorker(
         )
         val notification = NotificationCompat.Builder(applicationContext, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_sys_upload)
-            .setContentTitle("CUTAWAN — تصدير الفيديو")
+            .setContentTitle(notificationText("CUTAWAN — تصدير الفيديو", "CUTAWAN — Video export"))
             .setContentText(
-                if (progress <= 0) "جارٍ تجهيز التصدير"
-                else "جارٍ إخراج المقطع · $progress%"
+                if (progress <= 0) notificationText("جارٍ تجهيز التصدير", "Preparing export")
+                else notificationText("جارٍ إخراج المقطع · $progress%", "Rendering clip · $progress%")
             )
             .setProgress(100, progress.coerceIn(0, 100), false)
             .setOngoing(true)
@@ -275,7 +284,7 @@ class NativeRenderWorker(
             .setCategory(NotificationCompat.CATEGORY_PROGRESS)
             .addAction(
                 android.R.drawable.ic_menu_close_clear_cancel,
-                "إلغاء التصدير",
+                notificationText("إلغاء التصدير", "Cancel export"),
                 cancelIntent
             )
             .build()
@@ -296,14 +305,16 @@ class NativeRenderWorker(
     private fun ensureNotificationChannel() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val manager = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        if (manager.getNotificationChannel(CHANNEL_ID) != null) return
         manager.createNotificationChannel(
             NotificationChannel(
                 CHANNEL_ID,
-                "تصدير الفيديو",
+                notificationText("تصدير الفيديو", "Video export"),
                 NotificationManager.IMPORTANCE_LOW
             ).apply {
-                description = "حالة تصدير المقاطع في CUTAWAN"
+                description = notificationText(
+                    "حالة تصدير المقاطع في CUTAWAN",
+                    "CUTAWAN video export progress"
+                )
                 setShowBadge(false)
             }
         )
