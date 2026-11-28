@@ -349,7 +349,7 @@ if kts.is_file():
     if not count:
         raise SystemExit(f"Could not locate minSdk in {path}")
     source, target_count = re.subn(
-        r'(?m)^([ \t]*)targetSdk[ \t]*=[ \t]*(?:flutter\\.targetSdkVersion|\d+)[ \t]*',
+        r'(?m)^([ \t]*)targetSdk[ \t]*=[ \t]*(?:flutter\.targetSdkVersion|\d+)[ \t]*',
         r'\1targetSdk = 35',
         source,
         count=1,
@@ -382,7 +382,7 @@ elif groovy.is_file():
     if not count:
         raise SystemExit(f"Could not locate minSdkVersion in {path}")
     source, target_count = re.subn(
-        r'(?m)^([ \t]*)targetSdkVersion[ \t]+(?:flutter\\.targetSdkVersion|\d+)[ \t]*',
+        r'(?m)^([ \t]*)targetSdkVersion[ \t]+(?:flutter\.targetSdkVersion|\d+)[ \t]*',
         r'\1targetSdkVersion 35',
         source,
         count=1,
