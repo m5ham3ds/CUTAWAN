@@ -417,11 +417,13 @@ if path.suffix == ".kts":
     target_match = re.search(r'(?m)^[ \t]*targetSdk[ \t]*=[ \t]*(\d+)', verify)
 else:
     target_match = re.search(r'(?m)^[ \t]*targetSdkVersion[ \t]+(\d+)', verify)
-if not target_match or int(target_match.group(1)) < 33:
+if not target_match:
+    raise SystemExit(f"Could not verify Android target SDK for runtime notification permission in {path}")
+if target_match.group(1).isdigit() and int(target_match.group(1)) < 33:
     raise SystemExit(f"Android target SDK must be 33 or newer for runtime notification permission in {path}")
 if "28.2.13676358" not in verify:
     raise SystemExit(f"Android NDK 28.2.13676358 was not selected in {path}")
-print(f"Verified minSdk 26+, targetSdk 35, and NDK 28.2.13676358 in {path}")
+print(f"Verified minSdk 26+, Flutter targetSdk default (33+ required), and NDK 28.2.13676358 in {path}")
 PY
 
 flutter pub get
