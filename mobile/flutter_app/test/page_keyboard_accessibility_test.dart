@@ -564,7 +564,7 @@ Future<void> expectFullTabOrder(
 }) async {
   final activeScrollable = scrollable ?? find.byType(Scrollable).first;
   for (final target in targets) {
-    final uniqueTarget = target.first;
+    final uniqueTarget = target;
     await tester.scrollUntilVisible(
       uniqueTarget,
       220,
@@ -702,7 +702,7 @@ void fullPageTabOrderTests() {
       'Whisper Base متعدد اللغات',
       'Qwen2.5-0.5B-Instruct Q4_K_M',
     ]) {
-      final titleFinder = find.text(modelTitle).first;
+      final titleFinder = find.text(modelTitle);
       await tester.scrollUntilVisible(
         titleFinder,
         220,
@@ -782,7 +782,7 @@ void fullPageTabOrderTests() {
         'Whisper Base متعدد اللغات',
         'Qwen2.5-0.5B-Instruct Q4_K_M',
       ]) {
-        final titleFinder = find.text(modelTitle).first;
+        final titleFinder = find.text(modelTitle);
         await tester.scrollUntilVisible(
           titleFinder,
           220,
