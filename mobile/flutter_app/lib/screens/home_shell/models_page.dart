@@ -459,6 +459,9 @@ class _ModelsPageState extends State<ModelsPage> {
       final model = await _gateway.findModelById(
         _provider,
         modelId: modelId,
+        baseUrlOverride: _provider == AiProviderId.compatible
+            ? _baseUrlController.text.trim()
+            : null,
       );
       await _credentials.saveSelectedModel(_provider, model.id);
       await _credentials.saveActiveProvider(_provider);
