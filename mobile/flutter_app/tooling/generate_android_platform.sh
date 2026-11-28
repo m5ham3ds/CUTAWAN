@@ -349,8 +349,8 @@ if kts.is_file():
     if not count:
         raise SystemExit(f"Could not locate minSdk in {path}")
     source, target_count = re.subn(
-        r'(?m)^([ \\t]*)targetSdk[ \\t]*=[ \\t]*(?:flutter\\.targetSdkVersion|\\d+)[ \\t]*',
-        r'\\1targetSdk = 35',
+        r'(?m)^([ \t]*)targetSdk[ \t]*=[ \t]*(?:flutter\\.targetSdkVersion|\d+)[ \t]*',
+        r'\1targetSdk = 35',
         source,
         count=1,
     )
@@ -382,8 +382,8 @@ elif groovy.is_file():
     if not count:
         raise SystemExit(f"Could not locate minSdkVersion in {path}")
     source, target_count = re.subn(
-        r'(?m)^([ \\t]*)targetSdkVersion[ \\t]+(?:flutter\\.targetSdkVersion|\\d+)[ \\t]*',
-        r'\\1targetSdkVersion 35',
+        r'(?m)^([ \t]*)targetSdkVersion[ \t]+(?:flutter\\.targetSdkVersion|\d+)[ \t]*',
+        r'\1targetSdkVersion 35',
         source,
         count=1,
     )
@@ -414,9 +414,9 @@ else:
 if not match or int(match.group(1)) < 26:
     raise SystemExit(f"Android minSdk must be 26 or newer in {path}")
 if path.suffix == ".kts":
-    target_match = re.search(r'(?m)^[ \\t]*targetSdk[ \\t]*=[ \\t]*(\\d+)', verify)
+    target_match = re.search(r'(?m)^[ \t]*targetSdk[ \t]*=[ \t]*(\d+)', verify)
 else:
-    target_match = re.search(r'(?m)^[ \\t]*targetSdkVersion[ \\t]+(\\d+)', verify)
+    target_match = re.search(r'(?m)^[ \t]*targetSdkVersion[ \t]+(\d+)', verify)
 if not target_match or int(target_match.group(1)) < 33:
     raise SystemExit(f"Android target SDK must be 33 or newer for runtime notification permission in {path}")
 if "28.2.13676358" not in verify:
