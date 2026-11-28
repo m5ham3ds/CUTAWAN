@@ -3,6 +3,8 @@ package com.m5ham3ds.cutawan_mobile
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
+import android.content.Intent
+import android.app.PendingIntent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import androidx.core.app.NotificationCompat
@@ -191,7 +193,7 @@ class NativeRenderWorker(
         }
 
         return try {
-            setForegroundAsync(foregroundInfo(0)).get(30, TimeUnit.SECONDS)
+            setForegroundAsync(foregroundInfo(0, projectId)).get(30, TimeUnit.SECONDS)
             val previous = NativeRenderStore.readCompletion(applicationContext, renderKey)
             if (previous != null) {
                 return Result.success(
@@ -208,7 +210,7 @@ class NativeRenderWorker(
                 onProgress = { progress ->
                     val value = progress.coerceIn(0, 100)
                     setProgressAsync(Data.Builder().putInt(KEY_PROGRESS, value).build())
-                    setForegroundAsync(foregroundInfo(value))
+                    setForegroundAsync(foregroundInfo(value, projectId))
                 },
                 shouldStop = { isStopped || Thread.currentThread().isInterrupted }
             )
@@ -239,9 +241,25 @@ class NativeRenderWorker(
     private fun errorData(message: String): Data =
         Data.Builder().putString(KEY_ERROR, message.take(1500)).build()
 
-    private fun foregroundInfo(progress: Int): ForegroundInfo {
+    private fun foregroundInfo(progress: Int, projectId: String): ForegroundInfo {
         ensureNotificationChannel()
         val cancelIntent = WorkManager.getInstance(applicationContext).createCancelPendingIntent(id)
+        val openIntent = Intent(applicationContext, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            putExtra(MainActivity.EXTRA_NOTIFICATION_PROJECT_ID, projectId)
+        }
+        val pendingFlags = PendingIntent.FLAG_UPDATE_CURRENT or
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                PendingIntent.FLAG_IMMUTABLE
+            } else {
+                0
+            }
+        val openProjectIntent = PendingIntent.getActivity(
+            applicationContext,
+            4109 + (projectId.hashCode() and 0x7fffffff) % 100000,
+            openIntent,
+            pendingFlags
+        )
         val notification = NotificationCompat.Builder(applicationContext, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_sys_upload)
             .setContentTitle("CUTAWAN — تصدير الفيديو")
@@ -251,6 +269,8 @@ class NativeRenderWorker(
             )
             .setProgress(100, progress.coerceIn(0, 100), false)
             .setOngoing(true)
+            .setAutoCancel(false)
+            .setContentIntent(openProjectIntent)
             .setOnlyAlertOnce(true)
             .setCategory(NotificationCompat.CATEGORY_PROGRESS)
             .addAction(
