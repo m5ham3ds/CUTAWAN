@@ -370,6 +370,55 @@ void main() {
     gateway.close();
   });
 
+
+  test('Gemini exact model ID uses the official model resource endpoint', () async {
+    final credentials = AiCredentialStore(storage: MemorySecretStorage());
+    await credentials.saveApiKey(AiProviderId.gemini, 'mock-gemini-key');
+    await credentials.saveCloudConsent(true);
+    http.Request? captured;
+    final gateway = AiModelGateway(
+      credentials: credentials,
+      client: MockClient((request) async {
+        captured = request;
+        return http.Response(jsonEncode({
+          'name': 'models/gemini-2.5-flash',
+          'displayName': 'Gemini 2.5 Flash',
+          'supportedGenerationMethods': ['generateContent'],
+        }), 200);
+      }),
+    );
+    final model = await gateway.findModelById(
+      AiProviderId.gemini,
+      modelId: 'gemini-2.5-flash',
+    );
+    expect(model.id, 'gemini-2.5-flash');
+    expect(captured!.url.path, '/v1beta/models/gemini-2.5-flash');
+    expect(captured!.headers['x-goog-api-key'], 'mock-gemini-key');
+    expect(captured!.url.queryParameters, isEmpty);
+    gateway.close();
+  });
+
+  test('compatible exact model lookup honors a just-entered local base URL', () async {
+    final credentials = AiCredentialStore(storage: MemorySecretStorage());
+    http.Request? captured;
+    final gateway = AiModelGateway(
+      credentials: credentials,
+      client: MockClient((request) async {
+        captured = request;
+        return http.Response(jsonEncode({'id': 'local-chat-model'}), 200);
+      }),
+    );
+    final model = await gateway.findModelById(
+      AiProviderId.compatible,
+      modelId: 'local-chat-model',
+      baseUrlOverride: 'http://10.0.2.2:8080/v1/',
+    );
+    expect(model.id, 'local-chat-model');
+    expect(captured!.url.host, '10.0.2.2');
+    expect(captured!.url.path, '/v1/models/local-chat-model');
+    gateway.close();
+  });
+
   test('deleting a provider model removes only that provider selection', () async {
     final storage = MemorySecretStorage();
     final credentials = AiCredentialStore(storage: storage);
