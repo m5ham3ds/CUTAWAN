@@ -164,6 +164,14 @@ class AiCredentialStore {
   static const _executionModeKey = 'ai.execution.mode';
   static const _activeProviderKey = 'ai.execution.provider';
   static const _cloudConsentKey = 'ai.execution.cloud_consent';
+  static const _deepgramKeyKey = 'speech.deepgram.api_key';
+  static const _deepgramModelKey = 'speech.deepgram.model';
+  static const _audioCloudConsentKey = 'speech.cloud_audio_consent';
+
+  static const _taskToolOptions = <String, Set<String>>{
+    'transcription': {'auto', 'whisper', 'deepgram'},
+    'annotation': {'auto', 'qwen', 'cloud'},
+  };
 
   Future<void> saveApiKey(AiProviderId provider, String apiKey) async {
     final normalized = apiKey.trim();
@@ -213,6 +221,57 @@ class AiCredentialStore {
 
   Future<void> deleteSelectedModel(AiProviderId provider) =>
       _storage.delete(_model(provider));
+
+  Future<void> saveTaskTool(String task, String tool) async {
+    final allowed = _taskToolOptions[task];
+    if (allowed == null || !allowed.contains(tool)) {
+      throw const FormatException('Task tool selection is invalid.');
+    }
+    await _storage.write('ai.task.$task.tool', tool);
+  }
+
+  Future<String> readTaskTool(String task) async {
+    final allowed = _taskToolOptions[task];
+    if (allowed == null) throw const FormatException('Task is invalid.');
+    final saved = await _storage.read('ai.task.$task.tool') ?? 'auto';
+    return allowed.contains(saved) ? saved : 'auto';
+  }
+
+  Future<void> saveDeepgramApiKey(String apiKey) async {
+    final normalized = apiKey.trim();
+    if (normalized.isEmpty ||
+        normalized.length > 4096 ||
+        RegExp(r'[\\x00-\\x1F\\x7F]').hasMatch(normalized)) {
+      throw const FormatException('Deepgram API token is invalid.');
+    }
+    await _storage.write(_deepgramKeyKey, normalized);
+  }
+
+  Future<String?> readDeepgramApiKey() => _storage.read(_deepgramKeyKey);
+
+  Future<bool> hasDeepgramApiKey() async =>
+      (await readDeepgramApiKey())?.isNotEmpty ?? false;
+
+  Future<void> deleteDeepgramApiKey() => _storage.delete(_deepgramKeyKey);
+
+  Future<void> saveDeepgramModel(String modelId) async {
+    final normalized = modelId.trim();
+    if (normalized.isEmpty ||
+        normalized.length > 128 ||
+        RegExp(r'[\\x00-\\x1F\\x7F]').hasMatch(normalized)) {
+      throw const FormatException('Deepgram model ID is invalid.');
+    }
+    await _storage.write(_deepgramModelKey, normalized);
+  }
+
+  Future<String> readDeepgramModel() async =>
+      await _storage.read(_deepgramModelKey) ?? 'nova-3';
+
+  Future<void> saveAudioCloudConsent(bool enabled) =>
+      _storage.write(_audioCloudConsentKey, enabled ? 'true' : 'false');
+
+  Future<bool> hasAudioCloudConsent() async =>
+      await _storage.read(_audioCloudConsentKey) == 'true';
 
   Future<void> saveExecutionMode(String mode) async {
     if (mode != 'local' && mode != 'remote') {
@@ -370,6 +429,71 @@ class AiModelGateway {
       throw const FormatException('لم يُرجع المزوّد نماذج قابلة للاستخدام.');
     }
     return result;
+  }
+
+  /// Resolves an exact provider model ID without depending on the full catalog
+  /// endpoint. The caller should still send a test completion before use.
+  Future<AiModelChoice> findModelById(
+    AiProviderId provider, {
+    required String modelId,
+  }) async {
+    final id = modelId.trim();
+    if (id.isEmpty ||
+        id.length > 512 ||
+        RegExp(r'[\\x00-\\x1F\\x7F]').hasMatch(id)) {
+      throw const FormatException('Model ID is invalid.');
+    }
+    final definition = AiProviderCatalog.byId(provider);
+    final key = await credentials.readApiKey(provider);
+    if (definition.keyRequired && (key == null || key.isEmpty)) {
+      throw StateError('احفظ مفتاح API لهذا المزوّد أولاً.');
+    }
+    final base = await _resolveBase(provider, null);
+    await _requireConsentForEndpoint(provider, base);
+
+    late final Uri uri;
+    if (provider == AiProviderId.huggingFace) {
+      if (!id.contains('/')) {
+        throw const FormatException(
+          'اكتب معرّف Hugging Face كاملاً بصيغة owner/model.',
+        );
+      }
+      final pathId = id.split('/').map(Uri.encodeComponent).join('/');
+      uri = Uri.https(
+        'huggingface.co',
+        '/api/models/$pathId',
+        {'expand': 'inference'},
+      );
+    } else {
+      final normalizedId = provider == AiProviderId.gemini
+          ? id.replaceFirst(RegExp(r'^models/'), '')
+          : id;
+      uri = base.resolve('models/${Uri.encodeComponent(normalizedId)}');
+    }
+
+    final response = await _client
+        .get(uri, headers: _headers(provider, key))
+        .timeout(const Duration(seconds: 25));
+    final body = _decodeResponse(response);
+    final returnedId = provider == AiProviderId.gemini
+        ? (body['name'] as String? ?? '').replaceFirst('models/', '')
+        : body['id'] as String? ?? body['_id'] as String? ?? '';
+    if (returnedId.isEmpty || returnedId != (provider == AiProviderId.gemini
+        ? id.replaceFirst(RegExp(r'^models/'), '')
+        : id)) {
+      throw const FormatException(
+        'لم يؤكد المصدر وجود معرّف النموذج المطلوب.',
+      );
+    }
+    return AiModelChoice(
+      id: returnedId,
+      provider: provider,
+      label: body['displayName'] as String? ??
+          body['pipeline_tag'] as String? ??
+          body['name'] as String?,
+      isFreeTrial: body['is_free'] as bool?,
+      contextLength: (body['context_length'] as num?)?.toInt(),
+    );
   }
 
   Future<String> testModel(
