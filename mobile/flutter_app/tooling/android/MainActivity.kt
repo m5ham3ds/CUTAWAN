@@ -1,5 +1,6 @@
 package com.m5ham3ds.cutawan_mobile
 
+import android.Manifest
 import android.content.ContentValues
 import android.content.ClipData
 import android.os.Build
@@ -29,6 +30,7 @@ import android.app.Activity
 import android.app.ActivityManager
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -82,7 +84,15 @@ import java.util.concurrent.TimeUnit
 
 @OptIn(UnstableApi::class)
 class MainActivity : FlutterActivity() {
+    companion object {
+        const val EXTRA_NOTIFICATION_PROJECT_ID = "cutawan.notification.project_id"
+        private const val NOTIFICATION_PERMISSION_REQUEST_CODE = 4111
+    }
+
     private val channelName = "com.cutawan.mobile/media"
+    private var navigationChannel: MethodChannel? = null
+    private var pendingNotificationProjectId: String? = null
+    private var pendingNotificationPermissionResult: MethodChannel.Result? = null
     private val openVideoRequestCode = 4102
     private val ioExecutor = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -132,9 +142,31 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        navigationChannel = MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "com.cutawan.mobile/navigation"
+        ).also { channel ->
+            channel.setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "consumePendingNotificationNavigation" -> {
+                        val projectId = pendingNotificationProjectId
+                        pendingNotificationProjectId = null
+                        result.success(
+                            if (projectId.isNullOrBlank()) null
+                            else mapOf("projectId" to projectId)
+                        )
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+        }
+        pendingNotificationProjectId = intent?.getStringExtra(EXTRA_NOTIFICATION_PROJECT_ID)
+        intent?.removeExtra(EXTRA_NOTIFICATION_PROJECT_ID)
+
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
             .setMethodCallHandler { call, result ->
                 when (call.method) {
+                    "requestNotificationPermission" -> requestNotificationPermission(result)
                     "pickVideo" -> openVideoPicker(result)
                     "getAvailableStorageBytes" -> {
                         result.success(StatFs(filesDir.absolutePath).availableBytes)
@@ -2497,6 +2529,61 @@ class MainActivity : FlutterActivity() {
         val formatter = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US)
         formatter.timeZone = TimeZone.getTimeZone("UTC")
         return formatter.format(Date())
+    }
+
+    private fun requestNotificationPermission(result: MethodChannel.Result) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            result.success(true)
+            return
+        }
+        if (ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+        ) {
+            result.success(true)
+            return
+        }
+        if (pendingNotificationPermissionResult != null) {
+            result.error(
+                "NOTIFICATION_PERMISSION_PENDING",
+                "A notification permission request is already active.",
+                null
+            )
+            return
+        }
+        pendingNotificationPermissionResult = result
+        requestPermissions(
+            arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+            NOTIFICATION_PERMISSION_REQUEST_CODE
+        )
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != NOTIFICATION_PERMISSION_REQUEST_CODE) return
+        val granted = grantResults.isNotEmpty() &&
+            grantResults[0] == PackageManager.PERMISSION_GRANTED
+        pendingNotificationPermissionResult?.success(granted)
+        pendingNotificationPermissionResult = null
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val projectId = intent.getStringExtra(EXTRA_NOTIFICATION_PROJECT_ID)
+        if (!projectId.isNullOrBlank()) {
+            pendingNotificationProjectId = projectId
+            navigationChannel?.invokeMethod(
+                "openProject",
+                mapOf("projectId" to projectId)
+            )
+            intent.removeExtra(EXTRA_NOTIFICATION_PROJECT_ID)
+        }
     }
 
     override fun onDestroy() {
