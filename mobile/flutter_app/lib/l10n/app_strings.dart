@@ -557,6 +557,12 @@ const Map<String, String> _pageEnglish = {
   "تمرير": "Scroll",
   "الحالة": "Status",
   "تعذّر نسخ التقرير: ": "Could not copy report: ",
+  "الإشعارات غير مفعّلة. ستستمر المعالجة، لكن لن يظهر إشعار بالتقدم.": "Notifications are disabled. Processing will continue, but progress notifications will not be shown.",
+  "حالة المعالجة": "Processing status",
+  "تصدير الفيديو": "Video export",
+  "حالة تصدير المقاطع في CUTAWAN": "CUTAWAN video export progress",
+  "المعالجة": "Processing",
+  "مكتمل": "Completed",
 };
 
 const Map<String, String> _dynamicPrefixes = {
