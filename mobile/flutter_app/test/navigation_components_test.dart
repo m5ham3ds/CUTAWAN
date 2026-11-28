@@ -15,31 +15,31 @@ const _destinations = <CutawanNavigationDestination>[
     label: 'الرئيسية',
     icon: Icons.space_dashboard_outlined,
     selected: Icons.space_dashboard,
-    hint: 'Dashboard',
+    hint: 'الرئيسية',
   ),
   (
     label: 'إنشاء',
     icon: Icons.add_circle_outline,
     selected: Icons.add_circle,
-    hint: 'Create',
+    hint: 'إنشاء',
   ),
   (
     label: 'المهام',
     icon: Icons.grid_view_outlined,
     selected: Icons.grid_view,
-    hint: 'Projects',
+    hint: 'المهام',
   ),
   (
     label: 'المراجعة',
     icon: Icons.movie_outlined,
     selected: Icons.movie,
-    hint: 'Review',
+    hint: 'المراجعة',
   ),
   (
     label: 'الاستوديو',
     icon: Icons.closed_caption_outlined,
     selected: Icons.closed_caption,
-    hint: 'Captions',
+    hint: 'الاستوديو',
   ),
 ];
 
@@ -89,11 +89,11 @@ void main() {
       ),
     );
 
-    expect(find.bySemanticsLabel(RegExp('Dashboard')), findsOneWidget);
-    expect(find.bySemanticsLabel(RegExp('Create')), findsOneWidget);
-    expect(find.bySemanticsLabel(RegExp('Projects')), findsOneWidget);
-    expect(find.bySemanticsLabel(RegExp('Review')), findsOneWidget);
-    expect(find.bySemanticsLabel(RegExp('Captions')), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('الرئيسية')), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('إنشاء')), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('المهام')), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('المراجعة')), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('الاستوديو')), findsOneWidget);
     semantics.dispose();
   });
 
@@ -137,7 +137,7 @@ void main() {
           );
           await tester.pumpAndSettle();
 
-          for (final label in ['Dashboard', 'Create', 'Projects', 'Review', 'Captions']) {
+          for (final label in ['الرئيسية', 'إنشاء', 'المهام', 'المراجعة', 'الاستوديو']) {
             final finder = find.bySemanticsLabel(RegExp(label));
             expect(finder, findsOneWidget);
             final size = tester.getSize(finder);
@@ -150,7 +150,7 @@ void main() {
             );
             expect(
               data.flagsCollection.toStrings().contains('isSelected'),
-              label == 'Projects',
+              label == 'المهام',
             );
           }
           expect(tester.takeException(), isNull);
@@ -262,8 +262,8 @@ void main() {
       expect(find.byTooltip('الإعدادات'), findsNothing);
       expect(find.byTooltip('تشخيص الجهاز'), findsNothing);
       expect(find.byTooltip('مركز النماذج'), findsNothing);
-      expect(find.bySemanticsLabel(RegExp('Dashboard')), findsOneWidget);
-      expect(find.bySemanticsLabel(RegExp('Captions')), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('الرئيسية')), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('الاستوديو')), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );
@@ -370,7 +370,7 @@ void main() {
       expect(rect.bottom, 320);
 
       final selectedDestination =
-          tester.getRect(find.bySemanticsLabel(RegExp('Projects')));
+          tester.getRect(find.bySemanticsLabel(RegExp('المهام')));
       expect(selectedDestination.left, greaterThanOrEqualTo(24));
       expect(selectedDestination.right, lessThanOrEqualTo(696));
       expect(selectedDestination.bottom, lessThanOrEqualTo(296));
