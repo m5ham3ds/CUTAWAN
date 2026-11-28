@@ -333,9 +333,12 @@ class _CreatePageState extends State<CreatePage> {
           const SizedBox(height: 14),
           LinearProgressIndicator(value: _downloadProgress!.fraction, color: scheme.primary, borderRadius: BorderRadius.circular(99)),
           const SizedBox(height: 7),
-          Text(_downloadProgress!.totalBytes == null
-              ? 'تم تنزيل ${formatCutawanBytes(_downloadProgress!.receivedBytes)}'
-              : '${formatCutawanBytes(_downloadProgress!.receivedBytes)} من ${formatCutawanBytes(_downloadProgress!.totalBytes!)}',
+          Text(cutawanText(
+            context,
+            _downloadProgress!.totalBytes == null
+                ? 'تم تنزيل ${formatCutawanBytes(_downloadProgress!.receivedBytes)}'
+                : 'تم تنزيل ${formatCutawanBytes(_downloadProgress!.receivedBytes)} من ${formatCutawanBytes(_downloadProgress!.totalBytes!)}',
+          ),
             style: theme.textTheme.bodySmall),
           Align(alignment: AlignmentDirectional.centerEnd,
             child: TextButton.icon(onPressed: _cancelDownload,
@@ -398,7 +401,7 @@ class _CreatePageState extends State<CreatePage> {
           isExpanded: true,
           items: ClipDurationMode.values.map((mode) => DropdownMenuItem(
             value: mode,
-            child: Text(switch (mode) {
+            child: Text(cutawanText(context, switch (mode) {
               ClipDurationMode.automatic => 'تلقائي حسب اكتمال اللحظة',
               ClipDurationMode.seconds15To30 => '15–30 ثانية',
               ClipDurationMode.seconds30To45 => '30–45 ثانية',
@@ -420,13 +423,13 @@ class _CreatePageState extends State<CreatePage> {
               key: const ValueKey('create-minimum-seconds'),
               controller: _minimumController,
               keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'أقل مدة (ثانية)'),
+              decoration: InputDecoration(labelText: cutawanText(context, 'أقل مدة (ثانية)')),
             );
             final maxField = TextField(
               key: const ValueKey('create-maximum-seconds'),
               controller: _maximumController,
               keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'أقصى مدة (ثانية)'),
+              decoration: InputDecoration(labelText: cutawanText(context, 'أقصى مدة (ثانية)')),
             );
             if (constraints.maxWidth < 390) {
               return Column(children: [minField, const SizedBox(height: 10), maxField]);
@@ -508,7 +511,7 @@ class _CreatePageState extends State<CreatePage> {
             key: const ValueKey('create-caption-style'),
             initialValue: _styleId,
             isExpanded: true,
-            items: captionStylePresets.map((style) => DropdownMenuItem(value: style.id, child: Text(style.name))).toList(),
+            items: captionStylePresets.map((style) => DropdownMenuItem(value: style.id, child: Text(cutawanText(context, style.name)))).toList(),
             onChanged: _busy ? null : (value) {
               if (value != null) {
                 setState(() => _styleId = value);
@@ -522,7 +525,7 @@ class _CreatePageState extends State<CreatePage> {
             key: const ValueKey('create-caption-animation'),
             initialValue: _animationId,
             isExpanded: true,
-            items: captionAnimationPresets.map((item) => DropdownMenuItem(value: item.id, child: Text(item.name))).toList(),
+            items: captionAnimationPresets.map((item) => DropdownMenuItem(value: item.id, child: Text(cutawanText(context, item.name)))).toList(),
             onChanged: _busy ? null : (value) {
               if (value != null) {
                 setState(() => _animationId = value);
@@ -570,7 +573,7 @@ class _CreatePageState extends State<CreatePage> {
           icon: _busy
               ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
               : const Icon(Icons.rocket_launch_rounded),
-          label: Text(_busy ? 'جارٍ الحفظ…' : 'إنشاء المشروع'),
+          label: Text(cutawanText(context, _busy ? 'جارٍ الحفظ…' : 'إنشاء المشروع')),
         )),
       ]),
       const SizedBox(height: 6),
@@ -601,7 +604,7 @@ class _CreatePageState extends State<CreatePage> {
                 )),
         ),
         const SizedBox(width: 8),
-        Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
+        Flexible(child: Text(cutawanText(context, label), maxLines: 1, overflow: TextOverflow.ellipsis,
           style: TextStyle(color: active ? scheme.onSurface : scheme.onSurfaceVariant, fontWeight: FontWeight.w800))),
       ]),
     ));
