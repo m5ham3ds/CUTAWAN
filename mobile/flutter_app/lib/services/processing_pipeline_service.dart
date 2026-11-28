@@ -49,6 +49,7 @@ class ProcessingPipelineService {
     required Future<void> Function(CutawanProject project) discover,
     required Future<void> Function(CutawanProject project) analyzeFraming,
     String? onlyClipId,
+    String transcriptionEngine = 'whisper-base',
     void Function(String stage, double progress)? onProgress,
     void Function(String renderId)? onRenderStarted,
   }) async {
@@ -95,7 +96,7 @@ class ProcessingPipelineService {
         sourceSha256: sourceSha,
         stage: 'transcribing',
         progress: 0.12,
-        fingerprintConfiguration: 'whisper-base-word-timestamps-v1',
+        fingerprintConfiguration: '${transcriptionEngine.trim()}-word-timestamps-v1',
         artifacts: const ['transcript.json'],
         onProgress: onProgress,
         work: () async {
