@@ -887,12 +887,12 @@ class _ReviewPageState extends State<ReviewPage> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              onlyClipId == null
-                  ? 'اكتمل خط المعالجة: ${result.exportedCount} ملف MP4 جديد، '
-                      '${result.skippedCount} نتيجة مستعادة، '
-                      '${result.candidatesCount} مقطع مقترح.'
-                  : 'اكتمل إخراج المقطع المحدد: ${result.exportedCount} ملف جديد؛ '
-                      'تم الاحتفاظ بـ ${result.skippedCount} مخرجاً آخر بعد التحقق منه.',
+              cutawanText(
+                context,
+                onlyClipId == null
+                    ? 'اكتمل خط المعالجة: ${result.exportedCount} ملف MP4 جديد، ${result.skippedCount} نتيجة مستعادة، ${result.candidatesCount} مقطع مقترح.'
+                    : 'اكتمل إخراج المقطع المحدد: ${result.exportedCount} ملف جديد؛ تم الاحتفاظ بـ ${result.skippedCount} مخرجاً آخر بعد التحقق منه.',
+              ),
             ),
           ),
         );
