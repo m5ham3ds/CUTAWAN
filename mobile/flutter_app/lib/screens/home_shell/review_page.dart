@@ -618,7 +618,7 @@ class _ReviewPageState extends State<ReviewPage> {
             );
             final raw = await modelGateway.complete(
               provider,
-              modelId: modelId,
+              modelId: modelId!,
               prompt: prompt,
               maxTokens: 1100,
             );
