@@ -676,6 +676,21 @@ const Map<String, String> _dynamicPrefixes = {
   "توقف بعد إغلاق التطبيق": "Stopped after the app was closed",
   "المعالجة قيد التنفيذ": "Processing is running",
   "جاهز للمراجعة": "Ready for review",
+  "تعذّر التحقق من سلامة أحد النماذج المحلية: ": "Could not verify the integrity of a local model: ",
+  "فشل تنزيل/التحقق من Whisper: ": "Whisper download or verification failed: ",
+  "فشل تنزيل/التحقق من Qwen: ": "Qwen download or verification failed: ",
+  "تعذّر حذف نموذج Whisper: ": "Could not remove the Whisper model: ",
+  "تعذّر حذف نموذج Qwen: ": "Could not remove the Qwen model: ",
+  "تعذّر حفظ إعدادات المزوّد: ": "Could not save provider settings: ",
+  "تعذّر حذف المفتاح: ": "Could not delete the key: ",
+  "تعذّر جلب النماذج: ": "Could not fetch models: ",
+  "تعذّر حفظ النموذج المحدد: ": "Could not save the selected model: ",
+  "تعذّر حفظ اختيار الأداة: ": "Could not save the selected task tool: ",
+  "تعذّر حفظ إعدادات Deepgram: ": "Could not save Deepgram settings: ",
+  "تعذّر جلب نماذج Deepgram: ": "Could not fetch Deepgram models: ",
+  "تم العثور على المعرّف الدقيق ": "Found exact model ID ",
+  "نجح الاتصال مع ": "Connection succeeded with ",
+  "تعذّر العثور على معرّف النموذج: ": "Could not find model ID: ",
 };
 
 final Map<String, String> _arabicByEnglish = {
