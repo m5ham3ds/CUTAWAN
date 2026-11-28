@@ -180,7 +180,7 @@ class DeepgramTranscriptionService {
               handleData: (chunk, sink) {
                 sentBytes += chunk.length;
                 onProgress?.call(
-                  (sentBytes / totalBytes * 35).round().clamp(0, 35),
+                  (sentBytes / totalBytes * 35).round().clamp(0, 35).toInt(),
                 );
                 sink.add(chunk);
               },
@@ -263,10 +263,12 @@ class DeepgramTranscriptionService {
       if (rawText.trim().isEmpty || start is! num || end is! num) continue;
       final startMs = (start * 1000)
           .round()
-          .clamp(0, sourceDurationMs - 1);
+          .clamp(0, sourceDurationMs - 1)
+          .toInt();
       final endMs = (end * 1000)
           .round()
-          .clamp(startMs + 1, sourceDurationMs);
+          .clamp(startMs + 1, sourceDurationMs)
+          .toInt();
       if (endMs <= startMs) continue;
       final confidence = (raw['confidence'] as num?)?.toDouble() ?? 0;
       words.add(TranscriptWord(
