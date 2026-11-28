@@ -579,10 +579,7 @@ Future<void> expectFullTabOrder(
   }
 }
 
-Finder modelsPageScrollable() => find.descendant(
-      of: find.byKey(const ValueKey('models-center-list')),
-      matching: find.byType(Scrollable),
-    ).first;
+Finder modelsPageScrollable() => find.byType(Scrollable).first;
 
 Finder pageTile(String label) => find.ancestor(
       of: find.text(label),
