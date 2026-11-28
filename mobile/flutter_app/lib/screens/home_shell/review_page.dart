@@ -641,7 +641,9 @@ class _ReviewPageState extends State<ReviewPage> {
             candidateSet,
             modelPath: modelFile.path,
           );
-          if (localModelUsed) modelUsedLabel = 'Qwen المحلي';
+          if (candidateSet.candidates.any((item) => item.modelAnnotated)) {
+            modelUsedLabel = 'Qwen المحلي';
+          }
         }
       } catch (error) {
         if (mounted) {
