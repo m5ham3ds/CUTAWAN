@@ -152,8 +152,8 @@ class _ClipEditorPageState extends State<ClipEditorPage> {
     final theme = Theme.of(context);
     return _sectionPanel(
       context: context,
-      title: 'إطارات الخط الزمني',
-      subtitle: 'صور مصغرة من الفيديو الأصلي؛ اضغط على أي إطار للانتقال إلى توقيته.',
+      title: cutawanText(context, 'إطارات الخط الزمني'),
+      subtitle: cutawanText(context, 'صور مصغرة من الفيديو الأصلي؛ اضغط على أي إطار للانتقال إلى توقيته.'),
       icon: Icons.movie_creation_outlined,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -171,7 +171,7 @@ class _ClipEditorPageState extends State<ClipEditorPage> {
                   ),
                 ),
                 IconButton(
-                  tooltip: 'إعادة استخراج الإطارات',
+                  tooltip: cutawanText(context, 'إعادة استخراج الإطارات'),
                   onPressed: _loadFilmstripFrames,
                   icon: const Icon(Icons.refresh_rounded),
                 ),
@@ -844,10 +844,10 @@ class _ClipEditorPageState extends State<ClipEditorPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(title, style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w900)),
+                    Text(cutawanText(context, title), style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w900)),
                     const SizedBox(height: 2),
                     Text(
-                      subtitle,
+                      cutawanText(context, subtitle),
                       style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
                     ),
                   ],
@@ -933,7 +933,7 @@ class _ClipEditorPageState extends State<ClipEditorPage> {
           Row(
             children: [
               IconButton.filledTonal(
-                tooltip: value.isPlaying ? 'إيقاف مؤقت' : 'تشغيل',
+                tooltip: cutawanText(context, value.isPlaying ? 'إيقاف مؤقت' : 'تشغيل'),
                 onPressed: _togglePlayback,
                 icon: Icon(value.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded),
               ),
@@ -945,12 +945,12 @@ class _ClipEditorPageState extends State<ClipEditorPage> {
                 ),
               ),
               IconButton(
-                tooltip: 'العودة إلى بداية المقطع',
+                tooltip: cutawanText(context, 'العودة إلى بداية المقطع'),
                 onPressed: () => _seekTo(_startMs),
                 icon: const Icon(Icons.first_page_rounded),
               ),
               IconButton(
-                tooltip: 'الانتقال إلى نهاية المقطع',
+                tooltip: cutawanText(context, 'الانتقال إلى نهاية المقطع'),
                 onPressed: () => _seekTo(_endMs),
                 icon: const Icon(Icons.last_page_rounded),
               ),
@@ -1033,7 +1033,7 @@ class _ClipEditorPageState extends State<ClipEditorPage> {
     final theme = Theme.of(context);
     final clipDurationMs = _endMs - _startMs;
     String durationLabel(int value) =>
-        value == 0 ? 'إيقاف' : '${(value / 1000).toStringAsFixed(1)} ثانية';
+        cutawanText(context, value == 0 ? 'إيقاف' : '${(value / 1000).toStringAsFixed(1)} ثانية');
     return _sectionPanel(
       context: context,
       title: 'تلاشي الصورة',
@@ -1121,7 +1121,7 @@ class _ClipEditorPageState extends State<ClipEditorPage> {
             spacing: 7,
             runSpacing: 7,
             children: ClipFramingMode.values.map((mode) => ChoiceChip(
-              label: Text(_framingLabel(mode)),
+              label: Text(cutawanText(context, _framingLabel(mode))),
               selected: _framingMode == mode,
               onSelected: (_) => setState(() => _framingMode = mode),
             )).toList(growable: false),
@@ -1232,7 +1232,7 @@ class _ClipEditorPageState extends State<ClipEditorPage> {
         return Semantics(
           button: true,
           selected: active,
-          label: 'لون $hex',
+          label: cutawanText(context, 'لون $hex'),
           child: InkWell(
             customBorder: const CircleBorder(),
             onTap: () => onSelected(hex),
@@ -1432,7 +1432,7 @@ class _ClipEditorPageState extends State<ClipEditorPage> {
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _error != null || _player == null
-              ? _PlaybackError(message: _error ?? 'مشغل الفيديو غير متاح.')
+              ? _PlaybackError(message: cutawanText(context, _error ?? 'مشغل الفيديو غير متاح.'))
               : ValueListenableBuilder<VideoPlayerValue>(
                   valueListenable: _player!,
                   builder: (context, value, _) {
@@ -1486,8 +1486,8 @@ class _ClipEditorPageState extends State<ClipEditorPage> {
                         _buildFramingPanel(context),
                         _sectionPanel(
                           context: context,
-                          title: 'بيانات المقطع',
-                          subtitle: 'يُحفظ العنوان مع نتيجة هذا المقطع فقط.',
+                          title: cutawanText(context, 'بيانات المقطع'),
+                          subtitle: cutawanText(context, 'يُحفظ العنوان مع نتيجة هذا المقطع فقط.'),
                           icon: Icons.title_rounded,
                           child: TextField(
                             controller: _titleController,
@@ -1509,7 +1509,7 @@ class _ClipEditorPageState extends State<ClipEditorPage> {
                                   child: CircularProgressIndicator(strokeWidth: 2),
                                 )
                               : const Icon(Icons.save_rounded),
-                          label: Text(_saving ? 'جارٍ حفظ التعديلات…' : 'حفظ والعودة إلى المراجعة'),
+                          label: Text(cutawanText(context, _saving ? 'جارٍ حفظ التعديلات…' : 'حفظ والعودة إلى المراجعة')),
                         ),
                         const SizedBox(height: 10),
                         Text(cutawanText(context, 'الإعدادات النصية ونسبة الإخراج مشتركة على مستوى المشروع، أما القص ونقطة التركيز فمحفوظان لهذا المقطع وحده.'),
