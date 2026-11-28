@@ -890,7 +890,9 @@ class _ReviewPageState extends State<ReviewPage> {
   String _workflowStageLabel(CutawanProject project) {
     if (_busyProjectId == project.id && _busyStage != null && !_pipelineRunning) {
       return switch (_busyStage) {
-        'whisper' || 'transcribing' => 'تفريغ الكلام',
+        'whisper' || 'transcribing' || 'extracting_audio' ||
+        'measuring_audio' || 'uploading_audio' || 'transcribing_audio' =>
+          'تفريغ الكلام',
         'candidates' => 'اكتشاف المقاطع',
         'reframe' => 'تحليل التأطير',
         'inspecting' => 'فحص مصدر الفيديو',
@@ -901,7 +903,8 @@ class _ReviewPageState extends State<ReviewPage> {
       return switch (_pipelineStage) {
         'queued' => 'تجهيز المعالجة',
         'inspecting' => 'فحص مصدر الفيديو',
-        'transcribing' => 'تفريغ الكلام',
+        'transcribing' || 'extracting_audio' || 'measuring_audio' ||
+        'uploading_audio' || 'transcribing_audio' => 'تفريغ الكلام',
         'discovering' => 'اكتشاف المقاطع',
         'reframing' => 'تحليل التأطير',
         'captioning' => 'إعداد الترجمة',
@@ -926,7 +929,8 @@ class _ReviewPageState extends State<ReviewPage> {
     return switch (project.job.stage) {
       'source_imported' || 'prepared' => 'جاهز لبدء المعالجة',
       'inspecting' => 'فحص مصدر الفيديو',
-      'transcribing' => 'تفريغ الكلام',
+      'transcribing' || 'extracting_audio' || 'measuring_audio' ||
+      'uploading_audio' || 'transcribing_audio' => 'تفريغ الكلام',
       'discovering' => 'اكتشاف المقاطع',
       'reframing' => 'تحليل التأطير',
       'captioning' => 'إعداد الترجمة',
