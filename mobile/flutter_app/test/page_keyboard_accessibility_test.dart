@@ -556,31 +556,6 @@ Future<void> tabUntilFocusWithin(
   );
 }
 
-Future<void> expectFullTabOrder(
-  WidgetTester tester,
-  List<Finder> targets, {
-  int maxTabsPerTarget = 48,
-  Finder? listContainer,
-}) async {
-  for (final target in targets) {
-    if (listContainer != null) {
-      await revealModelsListTarget(tester, target);
-    } else {
-      await tester.scrollUntilVisible(
-        target,
-        220,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.pump();
-    }
-    await _tabUntilFocused(
-      tester,
-      target,
-      maxTabs: maxTabsPerTarget,
-    );
-  }
-}
-
 Finder modelsPageList() =>
     find.byKey(const ValueKey('models-center-list'));
 
@@ -608,6 +583,31 @@ Future<void> revealModelsListTarget(
   );
   await tester.ensureVisible(target.first);
   await tester.pumpAndSettle();
+}
+
+Future<void> expectFullTabOrder(
+  WidgetTester tester,
+  List<Finder> targets, {
+  int maxTabsPerTarget = 48,
+  Finder? listContainer,
+}) async {
+  for (final target in targets) {
+    if (listContainer != null) {
+      await revealModelsListTarget(tester, target);
+    } else {
+      await tester.scrollUntilVisible(
+        target,
+        220,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pump();
+    }
+    await _tabUntilFocused(
+      tester,
+      target,
+      maxTabs: maxTabsPerTarget,
+    );
+  }
 }
 
 Finder pageTile(String label) => find.ancestor(
@@ -767,7 +767,7 @@ void fullPageTabOrderTests() {
         of: find.text('تحديث حالة النماذج'),
         matching: find.byType(TextButton),
       ),
-    ], maxTabsPerTarget: 64, scrollable: modelsPageList());
+    ], maxTabsPerTarget: 64, listContainer: modelsPageList());
 
     expect(tester.takeException(), isNull);
     semantics.dispose();
@@ -802,12 +802,7 @@ void fullPageTabOrderTests() {
         'Qwen2.5-0.5B-Instruct Q4_K_M',
       ]) {
         final titleFinder = find.text(modelTitle);
-        await tester.scrollUntilVisible(
-          titleFinder,
-          220,
-          listContainer: modelsPageList(),
-        );
-        await tester.pump();
+        await revealModelsListTarget(tester, titleFinder);
         final modelCard = find.ancestor(
           of: titleFinder,
           matching: find.byType(Card),
