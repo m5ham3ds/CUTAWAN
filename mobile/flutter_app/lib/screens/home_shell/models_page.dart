@@ -681,6 +681,7 @@ class _ModelsPageState extends State<ModelsPage> {
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 820),
               child: ListView(
+                key: const ValueKey('models-center-list'),
                 padding: EdgeInsets.fromLTRB(
                   horizontalPadding,
                   16,
