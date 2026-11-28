@@ -107,7 +107,7 @@ class _ReviewPageState extends State<ReviewPage> {
       });
     } catch (error) {
       if (mounted) {
-        setState(() => _lastError = 'تعذّر تحميل نتائج التحليل: $error');
+        setState(() => _lastError = cutawanText(context, 'تعذّر تحميل نتائج التحليل: $error'));
       }
     } finally {
       _loadingArtifacts.remove(projectId);
@@ -138,9 +138,14 @@ class _ReviewPageState extends State<ReviewPage> {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(share
-                ? 'تم فتح خيارات مشاركة الفيديو.'
-                : 'تم إرسال الفيديو إلى مشغل الوسائط.'),
+            content: Text(
+              cutawanText(
+                context,
+                share
+                    ? 'تم فتح خيارات مشاركة الفيديو.'
+                    : 'تم إرسال الفيديو إلى مشغل الوسائط.',
+              ),
+            ),
           ),
         );
       }
@@ -190,9 +195,12 @@ class _ReviewPageState extends State<ReviewPage> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              remaining.isEmpty
-                  ? 'تم تنظيف النسخ السابقة.'
-                  : 'تعذّر تنظيف ${remaining.length} نسخة قديمة؛ بقيت محفوظة لإعادة المحاولة.',
+              cutawanText(
+                context,
+                remaining.isEmpty
+                    ? 'تم تنظيف النسخ السابقة.'
+                    : 'تعذّر تنظيف ${remaining.length} نسخة قديمة؛ بقيت محفوظة لإعادة المحاولة.',
+              ),
             ),
           ),
         );
@@ -586,7 +594,7 @@ class _ReviewPageState extends State<ReviewPage> {
         rethrow;
       }
       if (mounted) {
-        setState(() => _lastError = 'فشل التفريغ: $error');
+        setState(() => _lastError = cutawanText(context, 'فشل التفريغ: $error'));
       }
     } finally {
       if (mounted) {
@@ -703,7 +711,7 @@ class _ReviewPageState extends State<ReviewPage> {
       if (_pipelineRunning) {
         rethrow;
       }
-      if (mounted) { setState(() => _lastError = 'فشل اكتشاف المقاطع: $error'); }
+      if (mounted) { setState(() => _lastError = cutawanText(context, 'فشل اكتشاف المقاطع: $error')); }
     } finally {
       if (mounted) {
         setState(() {
@@ -756,7 +764,7 @@ class _ReviewPageState extends State<ReviewPage> {
         rethrow;
       }
       if (mounted) {
-        setState(() => _lastError = 'فشل تحليل التأطير: $error');
+        setState(() => _lastError = cutawanText(context, 'فشل تحليل التأطير: $error'));
       }
     } finally {
       if (mounted) {
@@ -908,8 +916,8 @@ class _ReviewPageState extends State<ReviewPage> {
         );
       }
       if (mounted) {
-        setState(() => _lastError =
-            'توقفت المعالجة عند ${_pipelineStage ?? 'مرحلة غير معروفة'}: $error');
+        setState(() => _lastError = cutawanText(context,
+            'توقفت المعالجة عند ${_pipelineStage ?? 'مرحلة غير معروفة'}: $error'));
       }
     } finally {
       if (mounted) {
@@ -1236,7 +1244,7 @@ class _ReviewPageState extends State<ReviewPage> {
                   Row(
                     children: [
                       Expanded(
-                        child: Text(_workflowStageLabel(project),
+                        child: Text(cutawanText(context, _workflowStageLabel(project)),
                             style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w900)),
                       ),
                       if (progress != null)
