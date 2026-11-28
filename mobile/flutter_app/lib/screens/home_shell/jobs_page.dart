@@ -328,7 +328,7 @@ class _JobsPageState extends State<JobsPage> {
           key: ValueKey('jobs-filter-${filter.name}'),
           selected: selected,
           onSelected: (_) => setState(() => _filter = filter),
-          label: Text('${_filterLabel(filter)} · ${_countForFilter(items, filter)}'),
+          label: Text('${cutawanText(context, _filterLabel(filter))} · ${_countForFilter(items, filter)}'),
         );
       }).toList(growable: false),
     );
@@ -354,12 +354,12 @@ class _JobsPageState extends State<JobsPage> {
             snapshot.hasData
                 ? formatCutawanBytes(snapshot.data!)
                 : snapshot.hasError
-                    ? 'تعذّر قراءة مساحة التخزين'
-                    : 'جارٍ حساب المساحة…',
+                    ? cutawanText(context, 'تعذّر قراءة مساحة التخزين')
+                    : cutawanText(context, 'جارٍ حساب المساحة…'),
           ),
           trailing: IconButton(
             key: const ValueKey('jobs-refresh'),
-            tooltip: 'تحديث المشاريع والمساحة',
+            tooltip: cutawanText(context, 'تحديث المشاريع والمساحة'),
             onPressed: _refresh,
             icon: const Icon(Icons.refresh_rounded),
           ),
@@ -379,8 +379,8 @@ class _JobsPageState extends State<JobsPage> {
     };
     final status = project.job.status;
     final progressLabel = status == ProjectJobStatus.prepared
-        ? 'لم تبدأ المعالجة بعد'
-        : '${(progress * 100).round()}% مكتمل';
+        ? cutawanText(context, 'لم تبدأ المعالجة بعد')
+        : cutawanText(context, '${(progress * 100).round()}% مكتمل');
     final running = status == ProjectJobStatus.running;
     final actionIcon = switch (status) {
       ProjectJobStatus.prepared => Icons.play_arrow_rounded,
@@ -480,7 +480,7 @@ class _JobsPageState extends State<JobsPage> {
                   ),
                   const SizedBox(height: 9),
                   Semantics(
-                    label: 'تقدم ${project.title}',
+                    label: cutawanText(context, 'تقدم ${project.title}'),
                     value: progressLabel,
                     child: LinearProgressIndicator(
                       borderRadius: BorderRadius.circular(99),
@@ -534,7 +534,7 @@ class _JobsPageState extends State<JobsPage> {
                 ),
                 IconButton.outlined(
                   key: ValueKey('delete-project-${project.id}'),
-                  tooltip: 'حذف المشروع',
+                  tooltip: cutawanText(context, 'حذف المشروع'),
                   onPressed: busy || running ? null : () => _deleteProject(context, project),
                   icon: const Icon(Icons.delete_outline_rounded),
                 ),
@@ -573,7 +573,7 @@ class _JobsPageState extends State<JobsPage> {
                   ),
                 ),
                 Tooltip(
-                  message: 'معرّف المهمة: ${project.job.id}',
+                  message: cutawanText(context, 'معرّف المهمة: ${project.job.id}'),
                   child: const Icon(
                     Icons.info_outline_rounded,
                     size: 16,
@@ -626,12 +626,12 @@ class _JobsPageState extends State<JobsPage> {
               onChanged: (_) => setState(() {}),
               textInputAction: TextInputAction.search,
               decoration: InputDecoration(
-                hintText: 'ابحث باسم المشروع أو ملف الفيديو',
+                hintText: cutawanText(context, 'ابحث باسم المشروع أو ملف الفيديو'),
                 prefixIcon: const Icon(Icons.search_rounded),
                 suffixIcon: _searchController.text.isEmpty
                     ? null
                     : IconButton(
-                        tooltip: 'مسح البحث',
+                        tooltip: cutawanText(context, 'مسح البحث'),
                         onPressed: () {
                           _searchController.clear();
                           setState(() {});
