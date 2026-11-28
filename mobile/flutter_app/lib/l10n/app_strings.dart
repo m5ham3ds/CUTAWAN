@@ -660,7 +660,7 @@ String? _translateDynamicEnglish(String source) {
   }
   return translated;
 }
-), 'Loaded $1 temporary words from the saved transcript.'),
+), 'Loaded {1} temporary words from the saved transcript.'),
     (RegExp(r'^المجموعة (\\d+) من (\\d+) · (.+)
   final locale = Localizations.localeOf(context);
   // Standalone page hosts use Flutter's en_US fallback when they do not
@@ -697,7 +697,7 @@ String? _translateDynamicEnglish(String source) {
   }
   return translated;
 }
-), 'Group $1 of $2 · $3'),
+), 'Group {1} of {2} · {3}'),
     (RegExp(r'^مجموعة (\\d+)
   final locale = Localizations.localeOf(context);
   // Standalone page hosts use Flutter's en_US fallback when they do not
@@ -734,7 +734,7 @@ String? _translateDynamicEnglish(String source) {
   }
   return translated;
 }
-), 'Group $1'),
+), 'Group {1}'),
     (RegExp(r'^إطار عند (.+)
   final locale = Localizations.localeOf(context);
   // Standalone page hosts use Flutter's en_US fallback when they do not
@@ -771,7 +771,7 @@ String? _translateDynamicEnglish(String source) {
   }
   return translated;
 }
-), 'Frame at $1'),
+), 'Frame at {1}'),
     (RegExp(r'^لون (#[A-Fa-f0-9]{6})
   final locale = Localizations.localeOf(context);
   // Standalone page hosts use Flutter's en_US fallback when they do not
@@ -808,7 +808,7 @@ String? _translateDynamicEnglish(String source) {
   }
   return translated;
 }
-), 'Colour $1'),
+), 'Colour {1}'),
     (RegExp(r'^حجم الخط · (.+)%
   final locale = Localizations.localeOf(context);
   // Standalone page hosts use Flutter's en_US fallback when they do not
@@ -845,7 +845,7 @@ String? _translateDynamicEnglish(String source) {
   }
   return translated;
 }
-), 'Font size · $1%'),
+), 'Font size · {1}%'),
     (RegExp(r'^موضع النص · (.+)% من أعلى الإطار
   final locale = Localizations.localeOf(context);
   // Standalone page hosts use Flutter's en_US fallback when they do not
@@ -882,7 +882,7 @@ String? _translateDynamicEnglish(String source) {
   }
   return translated;
 }
-), 'Text position · $1% from the top of the frame'),
+), 'Text position · {1}% from the top of the frame'),
     (RegExp(r'^حجم النص · (.+)%
   final locale = Localizations.localeOf(context);
   // Standalone page hosts use Flutter's en_US fallback when they do not
@@ -919,7 +919,7 @@ String? _translateDynamicEnglish(String source) {
   }
   return translated;
 }
-), 'Text size · $1%'),
+), 'Text size · {1}%'),
     (RegExp(r'^موضع الترجمة · (.+)% من ارتفاع الإطار
   final locale = Localizations.localeOf(context);
   // Standalone page hosts use Flutter's en_US fallback when they do not
@@ -956,7 +956,7 @@ String? _translateDynamicEnglish(String source) {
   }
   return translated;
 }
-), 'Caption position · $1% of frame height'),
+), 'Caption position · {1}% of frame height'),
     (RegExp(r'^إزاحة توقيت الكلمات · (.+?)(?: ms)?
   final locale = Localizations.localeOf(context);
   // Standalone page hosts use Flutter's en_US fallback when they do not
@@ -993,7 +993,7 @@ String? _translateDynamicEnglish(String source) {
   }
   return translated;
 }
-), 'Word timing offset · $1 ms'),
+), 'Word timing offset · {1} ms'),
     (RegExp(r'^تلاشي الدخول · (.+)
   final locale = Localizations.localeOf(context);
   // Standalone page hosts use Flutter's en_US fallback when they do not
@@ -1030,7 +1030,7 @@ String? _translateDynamicEnglish(String source) {
   }
   return translated;
 }
-), 'Fade in · $1'),
+), 'Fade in · {1}'),
     (RegExp(r'^تلاشي الخروج · (.+)
   final locale = Localizations.localeOf(context);
   // Standalone page hosts use Flutter's en_US fallback when they do not
@@ -1067,7 +1067,7 @@ String? _translateDynamicEnglish(String source) {
   }
   return translated;
 }
-), 'Fade out · $1'),
+), 'Fade out · {1}'),
     (RegExp(r'^مركز القص الأفقي · (.+)%
   final locale = Localizations.localeOf(context);
   // Standalone page hosts use Flutter's en_US fallback when they do not
@@ -1104,7 +1104,7 @@ String? _translateDynamicEnglish(String source) {
   }
   return translated;
 }
-), 'Horizontal crop center · $1%'),
+), 'Horizontal crop center · {1}%'),
     (RegExp(r'^مركز القص العمودي · (.+)%
   final locale = Localizations.localeOf(context);
   // Standalone page hosts use Flutter's en_US fallback when they do not
@@ -1141,7 +1141,7 @@ String? _translateDynamicEnglish(String source) {
   }
   return translated;
 }
-), 'Vertical crop center · $1%'),
+), 'Vertical crop center · {1}%'),
     (RegExp(r'^إضافة إطار تركيز عند (.+)
   final locale = Localizations.localeOf(context);
   // Standalone page hosts use Flutter's en_US fallback when they do not
@@ -1178,7 +1178,7 @@ String? _translateDynamicEnglish(String source) {
   }
   return translated;
 }
-), 'Add a focus keyframe at $1'),
+), 'Add a focus keyframe at {1}'),
     (RegExp(r'^إطارات التركيز · (.+)
   final locale = Localizations.localeOf(context);
   // Standalone page hosts use Flutter's en_US fallback when they do not
@@ -1215,7 +1215,7 @@ String? _translateDynamicEnglish(String source) {
   }
   return translated;
 }
-), 'Focus keyframes · $1'),
+), 'Focus keyframes · {1}'),
     (RegExp(r'^المسارات (\\d+)/(\\d+)
   final locale = Localizations.localeOf(context);
   // Standalone page hosts use Flutter's en_US fallback when they do not
@@ -1252,7 +1252,7 @@ String? _translateDynamicEnglish(String source) {
   }
   return translated;
 }
-), 'Tracks $1/$2'),
+), 'Tracks {1}/{2}'),
     (RegExp(r'^(\\d+) مقطع · المسار رقم (\\d+)
   final locale = Localizations.localeOf(context);
   // Standalone page hosts use Flutter's en_US fallback when they do not
@@ -1289,7 +1289,7 @@ String? _translateDynamicEnglish(String source) {
   }
   return translated;
 }
-), '$1 clips · Track $2'),
+), '{1} clips · Track {2}'),
     (RegExp(r'^المصدر (.+?)\\s+·\\s+التسلسل (.+)
   final locale = Localizations.localeOf(context);
   // Standalone page hosts use Flutter's en_US fallback when they do not
@@ -1326,7 +1326,7 @@ String? _translateDynamicEnglish(String source) {
   }
   return translated;
 }
-), 'Source $1 · Timeline $2'),
+), 'Source {1} · Timeline {2}'),
     (RegExp(r'^المدة (\\d+) ثانية
   final locale = Localizations.localeOf(context);
   // Standalone page hosts use Flutter's en_US fallback when they do not
@@ -1363,7 +1363,7 @@ String? _translateDynamicEnglish(String source) {
   }
   return translated;
 }
-), 'Duration $1 sec'),
+), 'Duration {1} sec'),
     (RegExp(r'^انتقال تعتيم إلى المقطع التالي · (\\d+) ms
   final locale = Localizations.localeOf(context);
   // Standalone page hosts use Flutter's en_US fallback when they do not
@@ -1400,7 +1400,7 @@ String? _translateDynamicEnglish(String source) {
   }
   return translated;
 }
-), 'Fade to black before next clip · $1 ms'),
+), 'Fade to black before next clip · {1} ms'),
     (RegExp(r'^تفريغ الصوتي? · (\\d+) كلمة
   final locale = Localizations.localeOf(context);
   // Standalone page hosts use Flutter's en_US fallback when they do not
@@ -1437,7 +1437,7 @@ String? _translateDynamicEnglish(String source) {
   }
   return translated;
 }
-), 'Transcription · $1 words'),
+), 'Transcription · {1} words'),
     (RegExp(r'^اكتمل التفريغ عبر (.+) وحُفظ توقيت الكلمات\\.
   final locale = Localizations.localeOf(context);
   // Standalone page hosts use Flutter's en_US fallback when they do not
@@ -1474,7 +1474,7 @@ String? _translateDynamicEnglish(String source) {
   }
   return translated;
 }
-), 'Transcription via $1 completed; word timings saved.'),
+), 'Transcription via {1} completed; word timings saved.'),
     (RegExp(r'^اكتمل التفريغ عبر (.+) وحُفظ توقيت الكلمات\\.
   final locale = Localizations.localeOf(context);
   // Standalone page hosts use Flutter's en_US fallback when they do not
@@ -1511,7 +1511,7 @@ String? _translateDynamicEnglish(String source) {
   }
   return translated;
 }
-), 'Transcription via $1 completed; word timings saved.'),
+), 'Transcription via {1} completed; word timings saved.'),
     (RegExp(r'^اكتمل خط المعالجة: (\\d+) ملف MP4 جديد، (\\d+) نتيجة مستعادة، (\\d+) مقطع مقترح\\.
   final locale = Localizations.localeOf(context);
   // Standalone page hosts use Flutter's en_US fallback when they do not
@@ -1548,7 +1548,7 @@ String? _translateDynamicEnglish(String source) {
   }
   return translated;
 }
-), 'Processing completed: $1 new MP4 files, $2 recovered results, and $3 suggested clips.'),
+), 'Processing completed: {1} new MP4 files, {2} recovered results, and {3} suggested clips.'),
     (RegExp(r'^تم تحليل الوجه في (\\d+) عينة وحُفظت خطة التأطير\\. هذا ليس تصنيفاً صوتياً مؤكداً للمتحدث النشط\\.
   final locale = Localizations.localeOf(context);
   // Standalone page hosts use Flutter's en_US fallback when they do not
@@ -1585,7 +1585,7 @@ String? _translateDynamicEnglish(String source) {
   }
   return translated;
 }
-), 'Face analysis used $1 samples and saved a framing plan. This is not confirmed audio-based active-speaker classification.'),
+), 'Face analysis used {1} samples and saved a framing plan. This is not confirmed audio-based active-speaker classification.'),
     (RegExp(r'^مسار وجه أمامي · ثقة (.+)% · تغطية (.+)% · (\\d+) نقطة تركيز
   final locale = Localizations.localeOf(context);
   // Standalone page hosts use Flutter's en_US fallback when they do not
@@ -1622,7 +1622,7 @@ String? _translateDynamicEnglish(String source) {
   }
   return translated;
 }
-), 'Front-facing face track · confidence $1% · coverage $2% · $3 focus points'),
+), 'Front-facing face track · confidence {1}% · coverage {2}% · {3} focus points'),
     (RegExp(r'^المشاريع (\\d+) من (\\d+)
   final locale = Localizations.localeOf(context);
   // Standalone page hosts use Flutter's en_US fallback when they do not
@@ -1659,7 +1659,7 @@ String? _translateDynamicEnglish(String source) {
   }
   return translated;
 }
-), 'Projects $1 of $2'),
+), 'Projects {1} of {2}'),
     (RegExp(r'^تقدم (.+)
   final locale = Localizations.localeOf(context);
   // Standalone page hosts use Flutter's en_US fallback when they do not
@@ -1696,7 +1696,7 @@ String? _translateDynamicEnglish(String source) {
   }
   return translated;
 }
-), 'Progress: $1'),
+), 'Progress: {1}'),
     (RegExp(r'^اكتمل (\\d+)%
   final locale = Localizations.localeOf(context);
   // Standalone page hosts use Flutter's en_US fallback when they do not
@@ -1733,7 +1733,7 @@ String? _translateDynamicEnglish(String source) {
   }
   return translated;
 }
-), '$1% complete'),
+), '{1}% complete'),
     (RegExp(r'^تم تنزيل (.+)
   final locale = Localizations.localeOf(context);
   // Standalone page hosts use Flutter's en_US fallback when they do not
@@ -1770,14 +1770,14 @@ String? _translateDynamicEnglish(String source) {
   }
   return translated;
 }
-), 'Downloaded $1'),
+), 'Downloaded {1}'),
   ];
   for (final entry in patterns) {
-    final match = entry.$1.firstMatch(source);
+    final match = entry.{1}.firstMatch(source);
     if (match == null) continue;
-    var output = entry.$2;
+    var output = entry.{2};
     for (var index = match.groupCount; index >= 1; index--) {
-      output = output.replaceAll('$index', match.group(index) ?? '');
+      output = output.replaceAll('{$index}', match.group(index) ?? '');
     }
     return output;
   }
