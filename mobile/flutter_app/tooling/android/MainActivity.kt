@@ -9,6 +9,7 @@ import android.os.Debug
 import android.os.PowerManager
 import android.os.Environment
 import android.provider.MediaStore
+import android.provider.Settings
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
@@ -2636,15 +2637,15 @@ class MainActivity : FlutterActivity() {
         val normalized = stage.substringBefore('_')
         return when (normalized) {
             "queued" -> notificationText("في قائمة الانتظار", "Queued")
-            "inspecting" || "measuring" -> notificationText("فحص الفيديو", "Checking video")
-            "transcribing" || "extracting" || "uploading" -> notificationText("تفريغ الكلام", "Transcribing speech")
+            "inspecting", "measuring" -> notificationText("فحص الفيديو", "Checking video")
+            "transcribing", "extracting", "uploading" -> notificationText("تفريغ الكلام", "Transcribing speech")
             "discovering" -> notificationText("اكتشاف المقاطع", "Finding clips")
             "reframing" -> notificationText("تحليل التأطير", "Analysing framing")
             "captioning" -> notificationText("إعداد الترجمة", "Preparing captions")
-            "rendering" || "render" -> notificationText("تصدير الفيديو", "Exporting video")
+            "rendering", "render" -> notificationText("تصدير الفيديو", "Exporting video")
             "validating" -> notificationText("التحقق من النتائج", "Verifying results")
-            "complete" || "completed" -> notificationText("اكتملت المعالجة", "Processing completed")
-            "source" || "prepared" -> notificationText("جاهز لبدء المعالجة", "Ready to start processing")
+            "complete", "completed" -> notificationText("اكتملت المعالجة", "Processing completed")
+            "source", "prepared" -> notificationText("جاهز لبدء المعالجة", "Ready to start processing")
             "failed" -> notificationText("فشل", "Failed")
             "cancelled" -> notificationText("متوقف", "Stopped")
             else -> notificationText("المعالجة", "Processing")
