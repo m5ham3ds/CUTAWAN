@@ -57,7 +57,7 @@ if [[ "$EMULATOR_ABI" != "x86_64" ]]; then
 fi
 
 cd "$PROJECT_DIR"
-if timeout 20m flutter test integration_test/clip_preview_export_parity_test.dart -d emulator-5554 --reporter expanded; then
+if timeout 20m flutter test integration_test/clip_preview_export_parity_test.dart -d emulator-5554 --reporter expanded --dart-define=CUTAWAN_DISABLE_INTRO=true; then
   echo "Flutter preview/export pixel parity integration test command completed."
 else
   test_status=$?
@@ -67,7 +67,7 @@ else
   exit "$test_status"
 fi
 
-if timeout 20m flutter test integration_test/clip_preview_export_parity_matrix_test.dart -d emulator-5554 --reporter expanded; then
+if timeout 20m flutter test integration_test/clip_preview_export_parity_matrix_test.dart -d emulator-5554 --reporter expanded --dart-define=CUTAWAN_DISABLE_INTRO=true; then
   echo "Flutter preview/export parity matrix integration test command completed."
 else
   test_status=$?
