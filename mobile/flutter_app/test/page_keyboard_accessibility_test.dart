@@ -722,20 +722,23 @@ void fullPageTabOrderTests() {
       await _tabUntilFocused(tester, installButton, maxTabs: 64);
     }
 
-    // SegmentedButton has internal segment semantics; assert focus entered
-    // the composite control rather than asking for a non-existent group node.
-    await tabUntilFocusWithin(
-      tester,
-      find.byType(SegmentedButton<String>).first,
+    // Build the lazy list item before entering the composite control.
+    final segment = find.byType(SegmentedButton<String>);
+    await tester.scrollUntilVisible(
+      segment,
+      220,
+      scrollable: modelsPageScrollable(),
     );
+    await tester.pump();
+    await tabUntilFocusWithin(tester, segment);
 
     await expectFullTabOrder(tester, [
       find.ancestor(
         of: find.text('السماح بإرسال نص التفريغ إلى مزوّد خارجي'),
         matching: find.byType(CheckboxListTile),
-      ).first,
-      find.byType(DropdownButtonFormField<AiProviderId>).first,
-      find.byType(TextField).last,
+      ),
+      find.byType(DropdownButtonFormField<AiProviderId>),
+      find.byKey(const ValueKey('provider-exact-model-id')),
       find.ancestor(
         of: find.text('حفظ'),
         matching: find.byType(FilledButton),
@@ -747,7 +750,7 @@ void fullPageTabOrderTests() {
       find.ancestor(
         of: find.text('تحديث حالة النماذج'),
         matching: find.byType(TextButton),
-      ).first,
+      ),
     ], maxTabsPerTarget: 64, scrollable: modelsPageScrollable());
 
     expect(tester.takeException(), isNull);
