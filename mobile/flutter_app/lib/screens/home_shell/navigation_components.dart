@@ -14,6 +14,30 @@ typedef CutawanNavigationDestination = ({
   String hint,
 });
 
+class CutawanBackNavigationScope extends StatelessWidget {
+  const CutawanBackNavigationScope({
+    super.key,
+    required this.canPop,
+    required this.onBlockedPop,
+    required this.child,
+  });
+
+  final bool canPop;
+  final VoidCallback onBlockedPop;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return PopScope<void>(
+      canPop: canPop,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) onBlockedPop();
+      },
+      child: child,
+    );
+  }
+}
+
 class CutawanTopBar extends StatelessWidget {
   const CutawanTopBar({
     super.key,
@@ -173,7 +197,7 @@ class _NavigationItem extends StatelessWidget {
       button: true,
       selected: selected,
       inMutuallyExclusiveGroup: true,
-      label: destination.hint,
+      label: cutawanText(context, destination.hint),
       onTap: activate,
       excludeSemantics: true,
       child: InkWell(
