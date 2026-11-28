@@ -200,7 +200,7 @@ class DashboardPage extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                         ),
                         subtitle: Text(
-                          '${project.source.width} × ${project.source.height} · ${project.job.stage}',
+                          '${project.source.width} × ${project.source.height} · ${cutawanStageLabel(context, project.job.stage)}',
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -272,7 +272,7 @@ class _DashboardStorageCardState extends State<_DashboardStorageCard> {
             subtitle: Text(description),
             trailing: IconButton(
               key: const ValueKey('dashboard-refresh-storage'),
-              tooltip: 'تحديث مساحة التخزين',
+              tooltip: cutawanText(context, 'تحديث مساحة التخزين'),
               onPressed: _refresh,
               icon: const Icon(Icons.refresh_rounded),
             ),
@@ -346,7 +346,7 @@ class _DashboardSectionHeading extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Text(
-      title,
+      cutawanText(context, title),
       style: Theme.of(context)
           .textTheme
           .titleMedium
@@ -387,7 +387,7 @@ class _DashboardMetric extends StatelessWidget {
             ),
             const SizedBox(height: 2),
             Text(
-              label,
+              cutawanText(context, label),
               maxLines: 2,
               softWrap: true,
               overflow: TextOverflow.ellipsis,
@@ -424,13 +424,13 @@ class _DashboardAction extends StatelessWidget {
         minVerticalPadding: 12,
         leading: Icon(icon, color: scheme.onSurfaceVariant),
         title: Text(
-          title,
+          cutawanText(context, title),
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
           style: const TextStyle(fontWeight: FontWeight.w800),
         ),
         subtitle: Text(
-          subtitle,
+          cutawanText(context, subtitle),
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
         ),
