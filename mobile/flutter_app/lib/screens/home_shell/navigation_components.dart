@@ -79,7 +79,7 @@ class CutawanTopBar extends StatelessWidget {
                 ),
                 if (!compact)
                   Text(
-                    'AI CREATOR STUDIO',
+                    cutawanText(context, 'AI CREATOR STUDIO'),
                     maxLines: 1,
                     style: AppType.kicker.copyWith(
                       color: palette.mutedText,
