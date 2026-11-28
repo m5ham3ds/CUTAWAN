@@ -18,6 +18,7 @@ import '../../services/candidate_discovery_service.dart';
 import '../../services/deepgram_transcription_service.dart';
 import '../../services/local_editorial_annotation_service.dart';
 import '../../services/local_project_repository.dart';
+import '../../services/notification_permission_service.dart';
 import '../../services/processing_pipeline_service.dart';
 import '../../services/video_export_service.dart';
 import '../../services/qwen_model_manager.dart';
@@ -466,6 +467,7 @@ class _ReviewPageState extends State<ReviewPage> {
 
   Future<void> _transcribe(CutawanProject project) async {
     if (_busyProjectId != null) { return; }
+    if (!_pipelineRunning) await NotificationPermissionService.request();
     setState(() {
       _busyProjectId = project.id;
       _busyStage = 'transcribing';
@@ -566,6 +568,7 @@ class _ReviewPageState extends State<ReviewPage> {
 
   Future<void> _discover(CutawanProject project) async {
     if (_busyProjectId != null) { return; }
+    if (!_pipelineRunning) await NotificationPermissionService.request();
     setState(() {
       _busyProjectId = project.id;
       _busyStage = 'candidates';
@@ -679,6 +682,7 @@ class _ReviewPageState extends State<ReviewPage> {
 
   Future<void> _analyzeFraming(CutawanProject project) async {
     if (_busyProjectId != null) { return; }
+    if (!_pipelineRunning) await NotificationPermissionService.request();
     setState(() {
       _busyProjectId = project.id;
       _busyStage = 'reframe';
@@ -778,6 +782,7 @@ class _ReviewPageState extends State<ReviewPage> {
     if (_pipelineRunning || _busyProjectId != null) {
       return;
     }
+    await NotificationPermissionService.request();
     setState(() {
       _pipelineRunning = true;
       _pipelineProjectId = project.id;
@@ -873,7 +878,7 @@ class _ReviewPageState extends State<ReviewPage> {
   String _workflowStageLabel(CutawanProject project) {
     if (_busyProjectId == project.id && _busyStage != null && !_pipelineRunning) {
       return switch (_busyStage) {
-        'whisper' => 'تفريغ الكلام',
+        'whisper' || 'transcribing' => 'تفريغ الكلام',
         'candidates' => 'اكتشاف المقاطع',
         'reframe' => 'تحليل التأطير',
         'inspecting' => 'فحص مصدر الفيديو',
