@@ -478,7 +478,17 @@ class _ReviewPageState extends State<ReviewPage> {
       final credentials = AiCredentialStore();
       final preference = await credentials.readTaskTool('transcription');
       final whisper = WhisperTranscriptionService();
-      final localAvailable = await whisper.hasInstalledModel();
+      late final bool localAvailable;
+      try {
+        localAvailable = preference == 'deepgram'
+            ? false
+            : preference == 'whisper'
+                ? true
+                : await whisper.hasInstalledModel();
+      } catch (_) {
+        whisper.close();
+        rethrow;
+      }
       final deepgramReady = await credentials.hasDeepgramApiKey() &&
           await credentials.hasAudioCloudConsent();
       final useDeepgram = preference == 'deepgram' ||
