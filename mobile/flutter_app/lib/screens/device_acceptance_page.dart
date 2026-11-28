@@ -345,7 +345,7 @@ class _DeviceAcceptancePageState extends State<DeviceAcceptancePage> {
     return Padding(
       padding: const EdgeInsetsDirectional.only(bottom: 8),
       child: Text(
-        title,
+        cutawanText(context, title),
         style: Theme.of(context).textTheme.titleSmall?.copyWith(
               fontWeight: FontWeight.w800,
             ),
@@ -381,7 +381,7 @@ class _MetricCard extends StatelessWidget {
             Icon(metric.icon, size: 19, color: scheme.onSurfaceVariant),
             const SizedBox(height: 8),
             Text(
-              metric.label,
+              cutawanText(context, metric.label),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: theme.textTheme.bodySmall?.copyWith(
@@ -428,7 +428,7 @@ class _DetailRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  label,
+                  cutawanText(context, label),
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: scheme.onSurfaceVariant,
                   ),
@@ -437,7 +437,7 @@ class _DetailRow extends StatelessWidget {
                 Align(
                   alignment: AlignmentDirectional.centerEnd,
                   child: Text(
-                    value,
+                    cutawanText(context, value),
                     textAlign: TextAlign.end,
                     softWrap: true,
                     style: theme.textTheme.bodyMedium?.copyWith(
