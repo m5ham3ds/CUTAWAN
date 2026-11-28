@@ -998,6 +998,7 @@ class _ModelsPageState extends State<ModelsPage> {
           ),
           const SizedBox(height: 12),
           TextField(
+            key: const ValueKey('provider-exact-model-id'),
             controller: _modelIdController,
             autocorrect: false,
             enableSuggestions: false,
