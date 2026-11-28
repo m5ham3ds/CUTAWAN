@@ -2636,14 +2636,17 @@ class MainActivity : FlutterActivity() {
         val normalized = stage.substringBefore('_')
         return when (normalized) {
             "queued" -> notificationText("في قائمة الانتظار", "Queued")
-            "inspecting" -> notificationText("فحص الفيديو", "Checking video")
-            "transcribing" -> notificationText("تفريغ الكلام", "Transcribing speech")
+            "inspecting" || "measuring" -> notificationText("فحص الفيديو", "Checking video")
+            "transcribing" || "extracting" || "uploading" -> notificationText("تفريغ الكلام", "Transcribing speech")
             "discovering" -> notificationText("اكتشاف المقاطع", "Finding clips")
             "reframing" -> notificationText("تحليل التأطير", "Analysing framing")
             "captioning" -> notificationText("إعداد الترجمة", "Preparing captions")
-            "rendering" -> notificationText("تصدير الفيديو", "Exporting video")
+            "rendering" || "render" -> notificationText("تصدير الفيديو", "Exporting video")
             "validating" -> notificationText("التحقق من النتائج", "Verifying results")
-            "complete" -> notificationText("اكتملت المعالجة", "Processing completed")
+            "complete" || "completed" -> notificationText("اكتملت المعالجة", "Processing completed")
+            "source" || "prepared" -> notificationText("جاهز لبدء المعالجة", "Ready to start processing")
+            "failed" -> notificationText("فشل", "Failed")
+            "cancelled" -> notificationText("متوقف", "Stopped")
             else -> notificationText("المعالجة", "Processing")
         }
     }
