@@ -135,7 +135,7 @@ class _CaptionStudioPageState extends State<CaptionStudioPage>
 
   double get _previewHeaderExtent =>
       380 +
-      (_previewGroups.isNotEmpty ? 48 : 0) +
+      (_previewGroups.isNotEmpty ? 56 : 0) +
       (_previewHintExpanded ? 100 : 0) +
       (_error != null ? 70 : 0);
 

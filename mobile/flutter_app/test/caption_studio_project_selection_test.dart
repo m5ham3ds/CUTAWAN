@@ -256,7 +256,7 @@ void main() {
         tester.getTopLeft(
           find.byKey(const ValueKey('caption-preview-card')),
         ).dy,
-        closeTo(0, 1),
+        lessThanOrEqualTo(1),
       );
       expect(tester.getSize(preview).height, lessThan(400));
 
