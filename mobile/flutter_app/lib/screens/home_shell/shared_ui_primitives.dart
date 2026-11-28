@@ -152,6 +152,24 @@ String cutawanJobStatusLabel(ProjectJobStatus status) => switch (status) {
   ProjectJobStatus.failed => 'فشل',
 };
 
+String cutawanStageLabel(BuildContext context, String stage) {
+  final label = switch (stage.toLowerCase()) {
+    'queued' || 'pending' => 'في قائمة الانتظار',
+    'inspecting' => 'فحص الفيديو',
+    'transcribing' => 'التفريغ الصوتي',
+    'discovering' || 'candidates' => 'اكتشاف المقاطع',
+    'reframing' || 'reframe' => 'تحليل التأطير',
+    'captioning' => 'إعداد الترجمة',
+    'rendering' || 'render' => 'التصدير',
+    'validating' || 'verification' => 'التحقق من النتائج',
+    'complete' || 'completed' => 'مكتمل',
+    'failed' => 'فشل',
+    'cancelled' => 'متوقف',
+    _ => stage,
+  };
+  return cutawanText(context, label);
+}
+
 class CutawanMetricCard extends StatelessWidget {
   const CutawanMetricCard({
     super.key,
