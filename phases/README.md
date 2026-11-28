@@ -3,7 +3,7 @@
 **Last synchronized:** 2026-11-28  
 **Repository:** `m5ham3ds/CUTAWAN`  
 **Authoritative branch:** `main` only  
-**Current mobile app-code SHA:** `7eed93ab79c039871cf6275a4e511c33fa1ff82f` (subsequent phase documentation synchronization commits do not change application source)
+**Current mobile app-code SHA:** `df2016035726f78c7e54a48ebd26d3ba93b536db` (subsequent phase documentation synchronization commits do not change application source)
 
 This file is the current source of truth for the ten-phase CUTAWAN Mobile plan. The individual Phase 1–10 files below describe the implementation mapped to the checked-in project. Dated implementation records are retained as historical evidence; when an older snapshot says that a feature is still missing, this register and the newest dated addendum take precedence.
 
@@ -16,7 +16,7 @@ The Android Flutter app at `mobile/flutter_app/` is the only active mobile produ
 | Main branch / mobile app-code SHA | `716408d244b688f028bececf5f72b9e356cee8e0` |
 | Branch inventory | Only `main` exists |
 | Android #456 | **Success**: Format, strict `flutter analyze --fatal-infos`, **279/279 Flutter tests**, ARM64 APK build, Media3 integration, eight-scenario preview/export matrix (24/24 timestamp comparisons), ARM64-only ABI check and APK upload all passed |
-| Android #544 | **Queued at synchronization** on app-code SHA `7eed93ab79c039871cf6275a4e511c33fa1ff82f`; includes Models Center task routing/direct-ID search, Deepgram transcript adapter, and Android render-notification navigation. Do not treat as passed until the run finishes. |
+| Android #547 | **In progress at synchronization** on app-code SHA `df2016035726f78c7e54a48ebd26d3ba93b536db`; includes task routing/direct-ID search, Deepgram word-timed transcription plus local RMS evidence, and render-notification navigation. Do not treat as passed until the run finishes. |
 | Android #456 APK | Artifact [`cutawan-mobile-arm64-debug`](https://github.com/m5ham3ds/CUTAWAN/actions/runs/46065622887/artifacts/15231197350), 60,654,040 bytes; ZIP SHA-256 `808461f0e618642c30c948667a9f03e6f0e0b1e5947051f2b46a832f0cc94728` |
 | Android #456 native packaging | Exactly `arm64-v8a`; 10 unique native libraries, no duplicate basenames; GGML libraries `libggml-cpu.so`, `libggml.so`, `libggml-base.so` verified |
 | Flutter coverage #456 | Artifact [`cutawan-mobile-flutter-coverage`](https://github.com/m5ham3ds/CUTAWAN/actions/runs/46065622887/artifacts/15231250678), ZIP SHA-256 `b711840f1f7dd9c47505938d8a450e44bc2f02d2eed676983c877cbe53ac6c61` |
@@ -49,7 +49,7 @@ A separate, artifact-verified release blocker has been recorded in [Android Upda
 
 ## Current interpretation
 
-- On 2026-11-28, Phase 7 gained persisted per-task tool routing, exact model-ID lookup for each configured provider, and Deepgram word-timed STT. The Android #544 workflow on app-code SHA `7eed93a` was queued at the time of this synchronization; its result must be checked before declaring the current source build validated.
+- On 2026-11-28, Phase 7 gained persisted per-task tool routing, exact model-ID lookup for each configured provider, and Deepgram word-timed STT. The Android #547 workflow on app-code SHA `df201603` was in progress at the time of this synchronization; its result must be checked before declaring the current source build validated.
 - On 2026-11-28, Phase 8 gained render-notification permission handling and notification-to-project-review navigation. Only the native render stage is currently WorkManager-backed. The preceding Flutter pipeline stages are **not yet guaranteed to continue after process termination**; this is an implementation gap, not just a field-test item.
 
 - Phases 1–7 have their core mobile implementation and automated test coverage. Their remaining hardware, quality, security and provider checks are explicitly listed; a CI pass does not close them.
@@ -61,7 +61,7 @@ A separate, artifact-verified release blocker has been recorded in [Android Upda
 
 ## Current next actions
 
-1. Verify Android #544 on source SHA `7eed93a` before using its build; it was queued at synchronization. Do not assume it is an in-place update: the separate signing-continuity blocker below remains active.
+1. Verify Android #547 on source SHA `df201603` before using its build; it was in progress at synchronization. Do not assume it is an in-place update: the separate signing-continuity blocker below remains active.
 2. Implement and test durable WorkManager/foreground-service orchestration for every pre-render pipeline stage before claiming full background continuation.
 3. Install a consistently signed, accepted ARM64 candidate on a real handset and manually confirm build identity, import/export behavior and Phase 8/9 field checklists. Keep emulator results separate from physical evidence.
 2. Build a hash-locked Arabic/English media corpus with manually reviewed word-level references and gold editorial moments. Keep source splits, licenses and fixture hashes with the records.
