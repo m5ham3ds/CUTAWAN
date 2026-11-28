@@ -465,9 +465,26 @@ class _ReviewPageState extends State<ReviewPage> {
     return 'whisper-base';
   }
 
+  Future<bool> _requestNotificationPermission() async {
+    final enabled = await NotificationPermissionService.request();
+    if (!enabled && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            cutawanText(
+              context,
+              'الإشعارات غير مفعّلة. ستستمر المعالجة، لكن لن يظهر إشعار بالتقدم.',
+            ),
+          ),
+        ),
+      );
+    }
+    return enabled;
+  }
+
   Future<void> _transcribe(CutawanProject project) async {
     if (_busyProjectId != null) { return; }
-    if (!_pipelineRunning) await NotificationPermissionService.request();
+    if (!_pipelineRunning) await _requestNotificationPermission();
     setState(() {
       _busyProjectId = project.id;
       _busyStage = 'transcribing';
@@ -794,7 +811,7 @@ class _ReviewPageState extends State<ReviewPage> {
     if (_pipelineRunning || _busyProjectId != null) {
       return;
     }
-    await NotificationPermissionService.request();
+    final notificationsEnabled = await _requestNotificationPermission();
     setState(() {
       _pipelineRunning = true;
       _pipelineProjectId = project.id;
@@ -803,6 +820,25 @@ class _ReviewPageState extends State<ReviewPage> {
       _lastError = null;
     });
     try {
+      if (notificationsEnabled) {
+        final posted = await NotificationPermissionService.showProcessing(
+          projectId: project.id,
+          stage: 'queued',
+          progress: 0,
+        );
+        if (!posted && mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                cutawanText(
+                  context,
+                  'الإشعارات غير مفعّلة. ستستمر المعالجة، لكن لن يظهر إشعار بالتقدم.',
+                ),
+              ),
+            ),
+          );
+        }
+      }
       final transcriptionEngine = await _resolveTranscriptionEngine();
       final result = await ProcessingPipelineService(
         repository: widget.repository,
@@ -821,10 +857,26 @@ class _ReviewPageState extends State<ReviewPage> {
             _pipelineStage = stage;
             _pipelineProgress = progress;
           });
+          if (notificationsEnabled) {
+            unawaited(
+              NotificationPermissionService.showProcessing(
+                projectId: project.id,
+                stage: stage,
+                progress: progress,
+              ),
+            );
+          }
         },
       );
       await _loadArtifacts(project.id);
       await widget.onProjectsChanged();
+      if (notificationsEnabled) {
+        await NotificationPermissionService.finishProcessing(
+          projectId: project.id,
+          status: 'completed',
+          stage: 'complete',
+        );
+      }
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -840,6 +892,15 @@ class _ReviewPageState extends State<ReviewPage> {
         );
       }
     } catch (error) {
+      if (notificationsEnabled) {
+        await NotificationPermissionService.finishProcessing(
+          projectId: project.id,
+          status: error.toString().toLowerCase().contains('cancel')
+              ? 'cancelled'
+              : 'failed',
+          stage: _pipelineStage ?? 'unknown',
+        );
+      }
       if (mounted) {
         setState(() => _lastError =
             'توقفت المعالجة عند ${_pipelineStage ?? 'مرحلة غير معروفة'}: $error');
