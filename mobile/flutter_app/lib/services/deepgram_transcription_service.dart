@@ -1,11 +1,13 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:http/http.dart' as http;
 
 import '../domain/transcript_contract.dart';
 import 'ai_model_gateway.dart';
 import 'android_audio_extractor.dart';
+import 'whisper_pcm_reader.dart';
 
 class DeepgramModelChoice {
   const DeepgramModelChoice({
@@ -142,6 +144,8 @@ class DeepgramTranscriptionService {
     }
 
     AudioExtractionResult? extracted;
+    WhisperPcmReader? pcmReader;
+    final audioEnergy = <AudioEnergyWindow>[];
     try {
       onStage?.call('extracting_audio', 0);
       extracted = await _audioExtractor.extract(sourceUri);
@@ -150,6 +154,46 @@ class DeepgramTranscriptionService {
       if (totalBytes < 44) {
         throw const FormatException('Extracted WAV audio is empty.');
       }
+
+      // Keep the same local RMS evidence used by the Whisper path so candidate
+      // discovery does not lose audio-energy ranking when Deepgram is selected.
+      onStage?.call('measuring_audio', 0);
+      pcmReader = await WhisperPcmReader.open(audioFile);
+      final totalSamples = pcmReader.outputSampleCount;
+      if (totalSamples <= 0) {
+        throw const FormatException('Extracted WAV contains no decodable samples.');
+      }
+      const windowSamples = WhisperPcmReader.targetSampleRate;
+      for (var offset = 0; offset < totalSamples; offset += windowSamples) {
+        final count = math.min(windowSamples, totalSamples - offset).toInt();
+        final samples = await pcmReader.readSamples(offset, count);
+        var sumSquares = 0.0;
+        for (final sample in samples) {
+          sumSquares += sample * sample;
+        }
+        final rms = math.sqrt(sumSquares / count)
+            .clamp(0.0, 1.0)
+            .toDouble();
+        final startMs = (offset * 1000 / windowSamples).round();
+        final endMs = math
+            .min(
+              sourceDurationMs,
+              ((offset + count) * 1000 / windowSamples).round(),
+            )
+            .toInt();
+        if (endMs > startMs) {
+          audioEnergy.add(AudioEnergyWindow(
+            startMs: startMs,
+            endMs: endMs,
+            rms: rms,
+          ));
+        }
+        onProgress?.call(
+          (10 + 5 * (offset + count) / totalSamples).round().clamp(0, 15).toInt(),
+        );
+      }
+      await pcmReader.close();
+      pcmReader = null;
 
       final uri = Uri.https('api.deepgram.com', '/v1/listen', {
         'model': selectedModel,
@@ -179,7 +223,7 @@ class DeepgramTranscriptionService {
               handleData: (chunk, sink) {
                 sentBytes += chunk.length;
                 onProgress?.call(
-                  (sentBytes / totalBytes * 35).round().clamp(0, 35).toInt(),
+                  (15 + sentBytes / totalBytes * 35).round().clamp(15, 50).toInt(),
                 );
                 sink.add(chunk);
               },
@@ -192,7 +236,7 @@ class DeepgramTranscriptionService {
         rethrow;
       }
 
-      onStage?.call('transcribing_audio', 35);
+      onStage?.call('transcribing_audio', 50);
       final streamed = await responseFuture;
       final response = await http.Response.fromStream(streamed)
           .timeout(const Duration(minutes: 20));
@@ -212,11 +256,13 @@ class DeepgramTranscriptionService {
         sourceDurationMs: sourceDurationMs,
         modelId: selectedModel,
         visualSamples: extracted.visualSamples,
+        audioEnergy: audioEnergy,
       );
       onProgress?.call(100);
       onStage?.call('transcription_complete', 100);
       return transcript;
     } finally {
+      await pcmReader?.close();
       final wav = extracted?.wavFile;
       if (wav != null && await wav.exists()) {
         await wav.delete();
@@ -229,6 +275,7 @@ class DeepgramTranscriptionService {
     required int sourceDurationMs,
     required String modelId,
     List<VisualSceneSample> visualSamples = const [],
+    List<AudioEnergyWindow> audioEnergy = const [],
   }) {
     final results = body['results'];
     if (results is! Map<String, dynamic>) {
@@ -297,7 +344,7 @@ class DeepgramTranscriptionService {
       sourceDurationMs: sourceDurationMs,
       createdAtUtc: DateTime.now().toUtc(),
       segments: segments,
-      audioEnergy: const [],
+      audioEnergy: audioEnergy,
       visualSamples: visualSamples
           .where((sample) => sample.timestampMs <= sourceDurationMs)
           .toList(growable: false),
