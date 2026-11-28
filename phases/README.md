@@ -1,9 +1,9 @@
 # CUTAWAN Mobile — canonical phase register
 
-**Last synchronized:** 2026-11-27  
+**Last synchronized:** 2026-11-28  
 **Repository:** `m5ham3ds/CUTAWAN`  
 **Authoritative branch:** `main` only  
-**Current mobile app-code SHA:** `716408d244b688f028bececf5f72b9e356cee8e0` (subsequent phase documentation synchronization commits do not change application source)
+**Current mobile app-code SHA:** `7eed93ab79c039871cf6275a4e511c33fa1ff82f` (subsequent phase documentation synchronization commits do not change application source)
 
 This file is the current source of truth for the ten-phase CUTAWAN Mobile plan. The individual Phase 1–10 files below describe the implementation mapped to the checked-in project. Dated implementation records are retained as historical evidence; when an older snapshot says that a feature is still missing, this register and the newest dated addendum take precedence.
 
@@ -16,6 +16,7 @@ The Android Flutter app at `mobile/flutter_app/` is the only active mobile produ
 | Main branch / mobile app-code SHA | `716408d244b688f028bececf5f72b9e356cee8e0` |
 | Branch inventory | Only `main` exists |
 | Android #456 | **Success**: Format, strict `flutter analyze --fatal-infos`, **279/279 Flutter tests**, ARM64 APK build, Media3 integration, eight-scenario preview/export matrix (24/24 timestamp comparisons), ARM64-only ABI check and APK upload all passed |
+| Android #544 | **Queued at synchronization** on app-code SHA `7eed93ab79c039871cf6275a4e511c33fa1ff82f`; includes Models Center task routing/direct-ID search, Deepgram transcript adapter, and Android render-notification navigation. Do not treat as passed until the run finishes. |
 | Android #456 APK | Artifact [`cutawan-mobile-arm64-debug`](https://github.com/m5ham3ds/CUTAWAN/actions/runs/46065622887/artifacts/15231197350), 60,654,040 bytes; ZIP SHA-256 `808461f0e618642c30c948667a9f03e6f0e0b1e5947051f2b46a832f0cc94728` |
 | Android #456 native packaging | Exactly `arm64-v8a`; 10 unique native libraries, no duplicate basenames; GGML libraries `libggml-cpu.so`, `libggml.so`, `libggml-base.so` verified |
 | Flutter coverage #456 | Artifact [`cutawan-mobile-flutter-coverage`](https://github.com/m5ham3ds/CUTAWAN/actions/runs/46065622887/artifacts/15231250678), ZIP SHA-256 `b711840f1f7dd9c47505938d8a450e44bc2f02d2eed676983c877cbe53ac6c61` |
@@ -37,8 +38,8 @@ The APK is built from source SHA `716408d` and includes the Phase 10 candidate-e
 | [4](04-candidate-discovery-and-editorial-evidence.md) | Candidate discovery, evidence, ranking and local Qwen annotation | Deterministic sentence/word-timed candidate generation, duration/source bounds, evidence ranking, deduplication, source coverage and guarded editorial annotation delivered | Real-media candidate completeness/precision, human editorial selection and duplicate/source coverage review |
 | [5](05-face-guided-reframing.md) | Face sampling and crop planning | Bounded frontal-face sampler, validated full-timeline reframe plans and native time-ranged crop/fit renderer delivered | Real-footage face retention, crop continuity and difficult-scene evaluation; not active-speaker detection |
 | [6](06-caption-studio-and-timed-preview.md) | Caption Studio, styles, motion and transcript preview | 12 style IDs, 10 preview modes, saved style preferences, RTL-aware layout and saved transcript-timed groups delivered | Live-video clock synchronization and complete preview/native-export animation parity |
-| [7](07-ai-providers-and-secure-credentials.md) | Multi-provider AI and credential security | OpenAI, Gemini, Hugging Face and OpenAI-compatible provider adapters, account model discovery, secure credential store and explicit consent gates delivered | Physical Keystore backup/restore/rotation/deletion, real accounts/models, billing and policy acceptance |
-| [8](08-end-to-end-pipeline-and-export.md) | Durable processing, rendering and export | Media3 full-track end-of-stream decode validation, WorkManager foreground rendering, durable completion handoff, project cancellation and targeted per-clip re-render/cleanup delivered; Android #456 passed the current 279-test suite and Media3 integration | Physical ARM64 real-media, background/relaunch/force-stop, notifications/cancellation, OEM behavior, playback and output integrity |
+| [7](07-ai-providers-and-secure-credentials.md) | Multi-provider AI and credential security | Existing OpenAI, Gemini, Hugging Face and compatible adapters now include task-level automatic/local/cloud preferences, confirmed tool switching, exact model-ID retrieval, and a Deepgram STT adapter with separate audio consent and word-timed transcript parsing | Android #544 validation, real account/model and billing tests, Arabic word-time quality, physical Keystore/key rotation/revocation; public Deepgram model catalog only (custom project models not yet exposed) |
+| [8](08-end-to-end-pipeline-and-export.md) | Durable processing, rendering and export | Existing WorkManager foreground render worker now deep-links its ongoing notification to the corresponding project's Review page; runtime Android notification permission and per-task provider-aware transcription/annotation wiring added | Android #544 validation; move pre-render Flutter stages (inspection/transcription/discovery/reframe/caption orchestration) into durable process-independent background work; physical ARM64 process-death/relaunch/notification/OEM/media acceptance |
 | [9](09-professional-mobile-ui.md) | Professional UI, editor workflows and responsive/accessibility work | Dashboard/Create/Jobs/Review/Clip Editor/Caption Studio/Settings/Models/Diagnostics workflows, Filmstrip, source-time keyframes, visual fades, sequence composition/dip-to-black and eight-scenario 24/24 parity matrix passed on Android #456 | Physical handset RTL/LTR, large text, landscape, insets, real keyboard focus, editor/export and OEM acceptance; no audio crossfade/full multitrack mix |
 | [10](10-physical-device-acceptance.md) | Physical-device quality, security and performance acceptance | Diagnostics, privacy-filtered versioned field-evidence template, bounded Arabic/English WER/word-timing evaluator and candidate-quality/editorial-selection evaluator implemented; Phase 10 preparation remains active | Human-confirmed handset, hash-locked corpus, human-reviewed transcripts, actual WER/timing results, candidate/crop quality, full decode, sustained PSS/battery/thermal, process/SAF/Keystore/consent evidence and review |
 
@@ -47,6 +48,9 @@ The APK is built from source SHA `716408d` and includes the Phase 10 candidate-e
 A separate, artifact-verified release blocker has been recorded in [Android Update Installability and Signing Continuity](PHASE-ANDROID-UPDATE-INSTALLABILITY-AND-SIGNING-2026-11-28.md). Two successful ARM64 debug APK artifacts use the same application ID but have different Android Debug signing-certificate SHA-256 fingerprints; both also carry version code 2. Therefore the current CI APK must not be treated as a safe in-place update to the prior artifact. The report defines the persistent signing, monotonically increasing version-code, and upgrade-over-install evidence required before distributing updates. **This gate is documented but not fixed or accepted by this documentation-only change.**
 
 ## Current interpretation
+
+- On 2026-11-28, Phase 7 gained persisted per-task tool routing, exact model-ID lookup for each configured provider, and Deepgram word-timed STT. The Android #544 workflow on app-code SHA `7eed93a` was queued at the time of this synchronization; its result must be checked before declaring the current source build validated.
+- On 2026-11-28, Phase 8 gained render-notification permission handling and notification-to-project-review navigation. Only the native render stage is currently WorkManager-backed. The preceding Flutter pipeline stages are **not yet guaranteed to continue after process termination**; this is an implementation gap, not just a field-test item.
 
 - Phases 1–7 have their core mobile implementation and automated test coverage. Their remaining hardware, quality, security and provider checks are explicitly listed; a CI pass does not close them.
 - Phase 8's rendering implementation is present and automated checks have passed on #456. Phase 8 remains **open** until the physical ARM64 checklist is completed.
@@ -57,7 +61,9 @@ A separate, artifact-verified release blocker has been recorded in [Android Upda
 
 ## Current next actions
 
-1. Install the Android #456 APK on a real ARM64 handset and manually confirm device identity, embedded `BUILD_SHA`, import/export behavior and the Phase 8/9 field checklists. Keep emulator results separate from physical evidence.
+1. Verify Android #544 on source SHA `7eed93a` before using its build; it was queued at synchronization. Do not assume it is an in-place update: the separate signing-continuity blocker below remains active.
+2. Implement and test durable WorkManager/foreground-service orchestration for every pre-render pipeline stage before claiming full background continuation.
+3. Install a consistently signed, accepted ARM64 candidate on a real handset and manually confirm build identity, import/export behavior and Phase 8/9 field checklists. Keep emulator results separate from physical evidence.
 2. Build a hash-locked Arabic/English media corpus with manually reviewed word-level references and gold editorial moments. Keep source splits, licenses and fixture hashes with the records.
 3. Run the Phase 10 transcription evaluator against each human-reviewed reference and matching physical-device Whisper output; preserve source SHA, build SHA, device identity and source-time window ranges.
 4. Run the Phase 10 candidate evaluator against the same source fixture and human-reviewed gold moments; capture all keep/repair/reject decisions and leave unreviewed candidates explicitly unreviewed.
