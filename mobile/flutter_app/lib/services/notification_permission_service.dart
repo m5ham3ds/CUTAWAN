@@ -41,6 +41,21 @@ class NotificationPermissionService {
     }
   }
 
+  static Future<bool> openSettings() async {
+    try {
+      return await _channel.invokeMethod<bool>(
+            'openNotificationSettings',
+          ) ??
+          false;
+    } on PlatformException catch (error) {
+      debugPrint('CUTAWAN notification settings could not be opened: ${error.code}');
+      return false;
+    } on MissingPluginException {
+      debugPrint('CUTAWAN notification channel is unavailable.');
+      return false;
+    }
+  }
+
   static Future<bool> showProcessing({
     required String projectId,
     required String stage,
