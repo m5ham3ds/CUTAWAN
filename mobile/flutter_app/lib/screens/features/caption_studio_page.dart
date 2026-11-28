@@ -491,8 +491,8 @@ class _CaptionStudioPageState extends State<CaptionStudioPage>
         SnackBar(
           content: Text(
             previewOnlyAnimation
-                ? 'حُفظت إعدادات المشروع. الحركة المختارة للمعاينة فقط؛ سيستخدم MP4 تأثير Static حتى يتوفر دعمها في التصدير.'
-                : 'تم حفظ إعدادات Caption Studio في المشروع المحدد.',
+                ? cutawanText(context, 'حُفظت إعدادات المشروع. الحركة المختارة للمعاينة فقط؛ سيستخدم MP4 تأثير Static حتى يتوفر دعمها في التصدير.')
+                : cutawanText(context, 'تم حفظ إعدادات Caption Studio في المشروع المحدد.'),
           ),
         ),
       );
@@ -529,8 +529,8 @@ class _CaptionStudioPageState extends State<CaptionStudioPage>
             key: ValueKey('caption-project-selector-${selected?.id ?? 'none'}'),
             initialValue: selected?.id,
             isExpanded: true,
-            decoration: const InputDecoration(
-              labelText: 'المشروع المستهدف',
+            decoration: InputDecoration(
+              labelText: cutawanText(context, 'المشروع المستهدف'),
               prefixIcon: Icon(Icons.movie_creation_outlined),
             ),
             items: projects
@@ -556,7 +556,7 @@ class _CaptionStudioPageState extends State<CaptionStudioPage>
               Expanded(
                 child: Text(
                   selected == null
-                      ? 'لا يوجد مشروع محدد'
+                      ? cutawanText(context, 'لا يوجد مشروع محدد')
                       : selected.source.displayName,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -567,7 +567,7 @@ class _CaptionStudioPageState extends State<CaptionStudioPage>
               ),
               IconButton(
                 key: const ValueKey('caption-project-reload'),
-                tooltip: 'تحميل الإعدادات المحفوظة مجدداً',
+                tooltip: cutawanText(context, 'تحميل الإعدادات المحفوظة مجدداً'),
                 onPressed: selected == null || _loading || _savingProjectId != null
                     ? null
                     : () => unawaited(
@@ -603,14 +603,14 @@ class _CaptionStudioPageState extends State<CaptionStudioPage>
     final previewNotice = _previewGroups.isNotEmpty
         ? 'تستخدم المعاينة كلمات التفريغ المحفوظة.'
         : _selectedProject == null
-            ? 'معاينة تجريبية · اختر مشروعاً بعد إنشائه لعرض الكلمات المحفوظة.'
-            : 'معاينة تجريبية · أنشئ تفريغاً موثوقاً لهذا المشروع لعرض توقيت كلماته.';
+            ? cutawanText(context, 'معاينة تجريبية · اختر مشروعاً بعد إنشائه لعرض الكلمات المحفوظة.')
+            : cutawanText(context, 'معاينة تجريبية · أنشئ تفريغاً موثوقاً لهذا المشروع لعرض توقيت كلماته.');
     final previewGuidance = [
       previewNotice,
       _animationExports
           ? 'هذه الحركة مدعومة في معاينة الاستوديو وتصدير MP4.'
           : 'هذه الحركة للمعاينة فقط؛ تصدير MP4 يدعم حالياً Static وKaraoke Fill.',
-      'The preview uses saved transcript words. Live video playback synchronisation is not part of this page.',
+      cutawanText(context, 'تستخدم المعاينة كلمات التفريغ المحفوظة. مزامنة تشغيل الفيديو المباشر ليست جزءاً من هذه الصفحة.'),
     ].join('\n');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -757,7 +757,7 @@ class _CaptionStudioPageState extends State<CaptionStudioPage>
               .map(
                 (item) => ChoiceChip(
                   key: ValueKey('caption-style-${item.id}'),
-                  label: Text(item.name),
+                  label: Text(cutawanText(context, item.name)), 
                   selected: _styleId == item.id,
                   onSelected: (_) => _selectStyle(item),
                 ),
@@ -833,8 +833,8 @@ class _CaptionStudioPageState extends State<CaptionStudioPage>
     final segments = <ButtonSegment<_CaptionStudioEditorTab>>[
       ButtonSegment(
         value: _CaptionStudioEditorTab.styles,
-        label: const Text(
-          'الأنماط البصرية',
+        label: Text(
+          cutawanText(context, 'الأنماط البصرية'),
           key: ValueKey('caption-editor-tab-styles'),
           textAlign: TextAlign.center,
           maxLines: 2,
@@ -843,8 +843,8 @@ class _CaptionStudioPageState extends State<CaptionStudioPage>
       ),
       ButtonSegment(
         value: _CaptionStudioEditorTab.motion,
-        label: const Text(
-          'الحركة ومعاينة الدخول',
+        label: Text(
+          cutawanText(context, 'الحركة ومعاينة الدخول'),
           key: ValueKey('caption-editor-tab-motion'),
           textAlign: TextAlign.center,
           maxLines: 2,
@@ -853,8 +853,8 @@ class _CaptionStudioPageState extends State<CaptionStudioPage>
       ),
       ButtonSegment(
         value: _CaptionStudioEditorTab.typography,
-        label: const Text(
-          'الخط والتنسيق',
+        label: Text(
+          cutawanText(context, 'الخط والتنسيق'),
           key: ValueKey('caption-editor-tab-typography'),
           textAlign: TextAlign.center,
           maxLines: 2,
@@ -1320,7 +1320,7 @@ class _ExpandableSectionHint extends StatelessWidget {
             duration: const Duration(milliseconds: 180),
             alignment: AlignmentDirectional.topStart,
             child: Text(
-              text,
+              cutawanText(context, text),
               key: ValueKey('$testKey-text'),
               maxLines: expanded ? null : 1,
               overflow: expanded ? TextOverflow.visible : TextOverflow.ellipsis,
@@ -1333,7 +1333,7 @@ class _ExpandableSectionHint extends StatelessWidget {
         const SizedBox(width: 4),
         IconButton(
           key: ValueKey('$testKey-toggle'),
-          tooltip: expanded ? 'إخفاء التوضيح' : 'عرض التوضيح',
+          tooltip: cutawanText(context, expanded ? 'إخفاء التوضيح' : 'عرض التوضيح'),
           visualDensity: VisualDensity.compact,
           constraints: const BoxConstraints.tightFor(width: 36, height: 36),
           padding: EdgeInsets.zero,
@@ -1396,7 +1396,7 @@ class _CaptionColorFieldState extends State<_CaptionColorField> {
           controller: _controller,
           textCapitalization: TextCapitalization.characters,
           decoration: InputDecoration(
-            labelText: widget.label,
+            labelText: cutawanText(context, widget.label),
             hintText: '#RRGGBB',
             prefixIcon: Padding(
               padding: const EdgeInsets.all(12),
