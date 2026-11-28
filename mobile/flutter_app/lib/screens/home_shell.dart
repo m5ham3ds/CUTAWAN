@@ -130,6 +130,22 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
     _animateNavigation();
   }
 
+  void _handleSystemBack() {
+    final scaffold = _scaffoldKey.currentState;
+    if (scaffold?.isDrawerOpen ?? false) {
+      scaffold?.closeDrawer();
+      return;
+    }
+    if (_selectedIndex == 0) return;
+
+    HapticFeedback.selectionClick();
+    setState(() {
+      _selectedIndex = 0;
+      _requestedReviewProjectId = null;
+    });
+    _animateNavigation();
+  }
+
   void _openDeviceDiagnostics() {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
@@ -217,9 +233,12 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
         child: CaptionStudioPage(projects: _projects, repository: _repository, onProjectsChanged: _reloadProjects),
       ),
     ];
-    return Directionality(
-      textDirection: Localizations.localeOf(context).languageCode == 'ar' ? TextDirection.rtl : TextDirection.ltr,
-      child: Scaffold(
+    return CutawanBackNavigationScope(
+      canPop: _selectedIndex == 0,
+      onBlockedPop: _handleSystemBack,
+      child: Directionality(
+        textDirection: Localizations.localeOf(context).languageCode == 'ar' ? TextDirection.rtl : TextDirection.ltr,
+        child: Scaffold(
         key: _scaffoldKey,
         extendBody: true,
         drawer: CutawanNavigationDrawer(
@@ -247,7 +266,8 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
             child: KeyedSubtree(key: ValueKey<int>(_selectedIndex), child: pages[_selectedIndex]),
           )),
         ])),
-        bottomNavigationBar: CutawanNavigationBar(selectedIndex: _selectedIndex, onSelected: _selectDestination, destinations: destinations, animation: _navigationGlow),
+          bottomNavigationBar: CutawanNavigationBar(selectedIndex: _selectedIndex, onSelected: _selectDestination, destinations: destinations, animation: _navigationGlow),
+        ),
       ),
     );
   }
