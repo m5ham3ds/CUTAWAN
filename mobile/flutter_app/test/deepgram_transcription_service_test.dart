@@ -23,7 +23,7 @@ void main() {
             'streaming': true,
           }
         ],
-        'tts': [],
+        'tts': <Object?>[],
       }), 200);
     });
 
@@ -96,7 +96,7 @@ void main() {
             'channels': [
               {
                 'alternatives': [
-                  {'transcript': 'text', 'words': []}
+                  {'transcript': 'text', 'words': <Object?>[]}
                 ]
               }
             ]
