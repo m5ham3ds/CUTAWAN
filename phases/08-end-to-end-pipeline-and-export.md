@@ -152,3 +152,41 @@ Phase 8 is still not globally accepted: physical ARM64 background/relaunch/force
 
 
 The complete device-level checklist is maintained in [`PHASE-08-PHYSICAL-MEDIA-AND-WORKMANAGER-ACCEPTANCE-2026-11-26.md`](PHASE-08-PHYSICAL-MEDIA-AND-WORKMANAGER-ACCEPTANCE-2026-11-26.md). All field items remain `NOT RUN` until a physical ARM64 handset report is attached.
+
+## Implementation addendum — provider-aware stages and render notification navigation (2026-11-28)
+
+**The provider-aware transcription/annotation wiring and Android notification navigation are committed to `main`. The new Android workflow is pending; physical-device acceptance is not claimed.**
+
+### Pipeline integration
+
+- The pipeline now resolves a transcription engine from the task-specific preference and passes that engine identity into the transcription checkpoint fingerprint.
+- Whisper remains the local speech path. Deepgram is an optional cloud speech path that receives only the extracted WAV audio after its independent user-consent gate.
+- Candidate discovery continues to use the existing deterministic transcript/audio/visual evidence. The selected annotation tool (automatic, local Qwen or the selected cloud model) may add approved editorial annotations only; it cannot replace candidate IDs, source timestamps, ranking evidence or project-owned artifacts.
+- Optional model annotation failure does not stop deterministic discovery or discard its candidates.
+
+### Android notification permission and render deep link
+
+- Added a native method-channel request for Android 13+ `POST_NOTIFICATIONS` permission. The app asks when a user starts a processing action; denying notifications does not block that action.
+- The existing `NativeRenderWorker` foreground notification now includes an explicit PendingIntent carrying the project ID.
+- Tapping the render notification launches or resumes CUTAWAN and routes to Review, with the project identified by that notification moved to the top of the review list. Both cold-start and warm-intent navigation are wired through a dedicated channel.
+- The notification continues to expose WorkManager's cancellation action and the worker's render progress.
+
+### Important execution boundary — full-pipeline background work is still open
+
+This update does **not** claim that every stage now survives application exit:
+
+- The current WorkManager worker owns the native Media3 rendering/export stage and its durable completion handoff.
+- The Flutter/Dart orchestration before rendering (source inspection, transcription, candidate discovery/annotation, reframe analysis and caption/pipeline coordination) is still invoked by the Review screen's in-process pipeline callbacks.
+- Therefore the new notification/deep-link behavior covers the persistent native render worker. It does not yet provide a durable WorkManager job or progress notification for every earlier stage, and it cannot guarantee those earlier stages continue if Android terminates the app process.
+- Closing/minimizing the app must not be represented as a successful full-pipeline background run until those earlier stages have been moved behind a durable, process-independent job boundary and tested for process death/relaunch. This is a remaining Phase 8 implementation item, not a physical-device-only checkbox.
+
+### Required next implementation and acceptance
+
+1. Move the complete stage orchestration and its inputs/checkpoints behind a durable Android background job contract. It must not depend on a live Review widget or an Activity-owned Dart callback.
+2. Persist stage/progress/error/cancellation state for every stage and publish a single project-scoped foreground notification that is updated as the job advances.
+3. Add notification deep links for both active full-pipeline jobs and native render completion; tapping must reopen the correct project's current stage, not merely the general review list.
+4. Test leave-app, screen-off, activity recreation, process death, relaunch/recovery, user cancellation, notification denial, Android OEM battery policies and long-running source media on a physical ARM64 handset.
+5. Keep provider consent explicit: a background retry must re-check the relevant audio/text consent and must not silently fall back from local to cloud after a failure.
+6. Keep the separate persistent signing identity/version-code/update-over-install gate open until its required APK evidence passes.
+
+The implementation and UI tests added in this update cover selection persistence, model ID retrieval, transcript parsing and navigation plumbing. They do not substitute for the above durable full-pipeline worker or handset acceptance.
