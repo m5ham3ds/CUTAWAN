@@ -2585,7 +2585,17 @@ class MainActivity : FlutterActivity() {
         ) {
             return false
         }
-        return NotificationManagerCompat.from(this).areNotificationsEnabled()
+        if (!NotificationManagerCompat.from(this).areNotificationsEnabled()) {
+            return false
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
+            val channel = manager.getNotificationChannel(PROCESSING_NOTIFICATION_CHANNEL_ID)
+            if (channel != null && channel.importance == NotificationManager.IMPORTANCE_NONE) {
+                return false
+            }
+        }
+        return true
     }
 
     private fun ensureProcessingNotificationChannel() {
