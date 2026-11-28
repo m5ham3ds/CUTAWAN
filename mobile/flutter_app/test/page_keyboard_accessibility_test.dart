@@ -560,14 +560,15 @@ Future<void> expectFullTabOrder(
   WidgetTester tester,
   List<Finder> targets, {
   int maxTabsPerTarget = 48,
+  Finder? scrollable,
 }) async {
-  final scrollable = find.byType(Scrollable).first;
+  final activeScrollable = scrollable ?? find.byType(Scrollable).first;
   for (final target in targets) {
     final uniqueTarget = target.first;
     await tester.scrollUntilVisible(
       uniqueTarget,
       220,
-      scrollable: scrollable,
+      scrollable: activeScrollable,
     );
     await tester.pump();
     await _tabUntilFocused(
@@ -577,6 +578,11 @@ Future<void> expectFullTabOrder(
     );
   }
 }
+
+Finder modelsPageScrollable() => find.descendant(
+      of: find.byKey(const ValueKey('models-center-list')),
+      matching: find.byType(Scrollable),
+    ).first;
 
 Finder pageTile(String label) => find.ancestor(
       of: find.text(label),
@@ -700,7 +706,7 @@ void fullPageTabOrderTests() {
       await tester.scrollUntilVisible(
         titleFinder,
         220,
-        scrollable: find.byType(Scrollable).first,
+        scrollable: modelsPageScrollable(),
       );
       await tester.pump();
       final modelCard = find.ancestor(
@@ -742,7 +748,7 @@ void fullPageTabOrderTests() {
         of: find.text('تحديث حالة النماذج'),
         matching: find.byType(TextButton),
       ).first,
-    ], maxTabsPerTarget: 64);
+    ], maxTabsPerTarget: 64, scrollable: modelsPageScrollable());
 
     expect(tester.takeException(), isNull);
     semantics.dispose();
@@ -780,7 +786,7 @@ void fullPageTabOrderTests() {
         await tester.scrollUntilVisible(
           titleFinder,
           220,
-          scrollable: find.byType(Scrollable).first,
+          scrollable: modelsPageScrollable(),
         );
         await tester.pump();
         final modelCard = find.ancestor(
@@ -814,7 +820,7 @@ void fullPageTabOrderTests() {
         await tester.scrollUntilVisible(
           label,
           220,
-          scrollable: find.byType(Scrollable).first,
+          scrollable: modelsPageScrollable(),
         );
         await tester.pump();
         expect(label, findsOneWidget);
@@ -863,7 +869,7 @@ void fullPageTabOrderTests() {
       await tester.scrollUntilVisible(
         fetchModelsLabel,
         240,
-        scrollable: find.byType(Scrollable).first,
+        scrollable: modelsPageScrollable(),
       );
       await tester.pump();
       expect(fetchModelsLabel, findsOneWidget);
@@ -878,7 +884,7 @@ void fullPageTabOrderTests() {
       await tester.scrollUntilVisible(
         testModelLabel,
         220,
-        scrollable: find.byType(Scrollable).first,
+        scrollable: modelsPageScrollable(),
       );
       await tester.pump();
       expect(testModelLabel, findsOneWidget);
