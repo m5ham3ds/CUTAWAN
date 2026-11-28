@@ -4,6 +4,7 @@ import '../../l10n/app_strings.dart';
 import 'package:whisper_cpp_flutter_plus/whisper_cpp_flutter_plus.dart';
 
 import '../../services/ai_model_gateway.dart';
+import '../../services/deepgram_transcription_service.dart';
 import '../../services/android_video_picker.dart';
 import '../../services/qwen_model_manager.dart';
 import 'shared_ui_primitives.dart';
@@ -42,6 +43,10 @@ class _ModelsPageState extends State<ModelsPage> {
 
   final TextEditingController _apiKeyController = TextEditingController();
   final TextEditingController _baseUrlController = TextEditingController();
+  final TextEditingController _modelIdController = TextEditingController();
+  final TextEditingController _deepgramKeyController = TextEditingController();
+  final TextEditingController _deepgramModelController =
+      TextEditingController(text: 'nova-3');
 
   AiProviderId _provider = AiProviderId.openAi;
   List<AiModelChoice> _remoteModels = [];
@@ -56,6 +61,11 @@ class _ModelsPageState extends State<ModelsPage> {
   bool _qwenInstalled = false;
   bool _keySaved = false;
   bool _cloudConsent = false;
+  String _transcriptionTool = 'auto';
+  String _annotationTool = 'auto';
+  bool _deepgramKeySaved = false;
+  bool _audioCloudConsent = false;
+  List<DeepgramModelChoice> _deepgramModels = [];
   double? _progress;
 
   @override
@@ -69,6 +79,9 @@ class _ModelsPageState extends State<ModelsPage> {
   void dispose() {
     _apiKeyController.dispose();
     _baseUrlController.dispose();
+    _modelIdController.dispose();
+    _deepgramKeyController.dispose();
+    _deepgramModelController.dispose();
     _whisper.close();
     _gateway.close();
     super.dispose();
@@ -83,6 +96,11 @@ class _ModelsPageState extends State<ModelsPage> {
       _credentials.readSelectedModel(provider),
       _credentials.readExecutionMode(),
       _credentials.hasCloudConsent(),
+      _credentials.readTaskTool('transcription'),
+      _credentials.readTaskTool('annotation'),
+      _credentials.hasDeepgramApiKey(),
+      _credentials.readDeepgramModel(),
+      _credentials.hasAudioCloudConsent(),
     ]);
     if (!mounted) {
       return;
@@ -93,8 +111,14 @@ class _ModelsPageState extends State<ModelsPage> {
       _baseUrlController.text =
           savedBase?.isNotEmpty == true ? savedBase! : definition.defaultBaseUrl;
       _selectedRemoteModel = values[2] as String?;
+      _modelIdController.text = _selectedRemoteModel ?? '';
       _executionMode = values[3] as String? ?? 'local';
       _cloudConsent = values[4] as bool? ?? false;
+      _transcriptionTool = values[5] as String? ?? 'auto';
+      _annotationTool = values[6] as String? ?? 'auto';
+      _deepgramKeySaved = values[7] as bool? ?? false;
+      _deepgramModelController.text = values[8] as String? ?? 'nova-3';
+      _audioCloudConsent = values[9] as bool? ?? false;
     });
   }
 
@@ -377,6 +401,7 @@ class _ModelsPageState extends State<ModelsPage> {
       if (mounted) {
         setState(() {
           _selectedRemoteModel = value;
+          _modelIdController.text = value;
           _providerMessage = 'تم حفظ النموذج الافتراضي لهذا المزوّد.';
         });
       }
@@ -419,6 +444,187 @@ class _ModelsPageState extends State<ModelsPage> {
       if (mounted) {
         setState(() => _remoteBusy = false);
       }
+    }
+  }
+
+  Future<void> _findModelById() async {
+    final modelId = _modelIdController.text.trim();
+    if (modelId.isEmpty || _remoteBusy) return;
+    setState(() {
+      _remoteBusy = true;
+      _providerMessage = null;
+      _error = null;
+    });
+    try {
+      final model = await _gateway.findModelById(
+        _provider,
+        modelId: modelId,
+      );
+      await _credentials.saveSelectedModel(_provider, model.id);
+      await _credentials.saveActiveProvider(_provider);
+      if (!mounted) return;
+      setState(() {
+        _selectedRemoteModel = model.id;
+        _remoteModels = [
+          model,
+          ..._remoteModels.where((item) => item.id != model.id),
+        ];
+        _providerMessage =
+            'تم العثور على المعرّف الدقيق ${model.id}. اختبر الاتصال قبل اعتماده للمهمة.';
+      });
+    } catch (error) {
+      if (mounted) {
+        setState(() => _error = 'تعذّر العثور على معرّف النموذج: $error');
+      }
+    } finally {
+      if (mounted) setState(() => _remoteBusy = false);
+    }
+  }
+
+  Future<void> _changeTaskTool(String task, String? next) async {
+    if (next == null) return;
+    final current = task == 'transcription'
+        ? _transcriptionTool
+        : _annotationTool;
+    if (next == current) return;
+    final title = task == 'transcription'
+        ? 'تغيير أداة التفريغ'
+        : 'تغيير أداة التعليق التحريري';
+    final selectedLabel = switch (next) {
+      'auto' => 'تلقائي',
+      'whisper' => 'Whisper المحلي',
+      'deepgram' => 'Deepgram السحابي',
+      'qwen' => 'Qwen المحلي',
+      'cloud' => 'المزوّد السحابي المحدد',
+      _ => next,
+    };
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(cutawanText(dialogContext, title)),
+        content: Text(
+          cutawanText(
+            dialogContext,
+            'هل تريد تغيير الأداة لهذه المهمة إلى $selectedLabel؟ سيُستخدم الاختيار الجديد في عمليات المعالجة التالية.',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(cutawanText(dialogContext, 'إلغاء')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(cutawanText(dialogContext, 'تأكيد التبديل')),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      await _credentials.saveTaskTool(task, next);
+      if (!mounted) return;
+      setState(() {
+        if (task == 'transcription') {
+          _transcriptionTool = next;
+        } else {
+          _annotationTool = next;
+        }
+        _providerMessage = 'تم حفظ اختيار الأداة للمهمة.';
+      });
+    } catch (error) {
+      if (mounted) setState(() => _error = 'تعذّر حفظ اختيار الأداة: $error');
+    }
+  }
+
+  Future<void> _saveDeepgramSettings() async {
+    if (_remoteBusy) return;
+    setState(() {
+      _remoteBusy = true;
+      _providerMessage = null;
+      _error = null;
+    });
+    try {
+      final token = _deepgramKeyController.text.trim();
+      if (token.isNotEmpty) {
+        await _credentials.saveDeepgramApiKey(token);
+        _deepgramKeyController.clear();
+      }
+      final model = _deepgramModelController.text.trim();
+      await _credentials.saveDeepgramModel(model);
+      final saved = await _credentials.hasDeepgramApiKey();
+      if (!saved) {
+        throw StateError('أدخل مفتاح Deepgram ثم احفظه.');
+      }
+      if (mounted) {
+        setState(() {
+          _deepgramKeySaved = true;
+          _providerMessage = 'حُفظ مفتاح Deepgram ومعرّف نموذج التفريغ في التخزين الآمن.';
+        });
+      }
+    } catch (error) {
+      if (mounted) {
+        setState(() => _error = 'تعذّر حفظ إعدادات Deepgram: $error');
+      }
+    } finally {
+      if (mounted) setState(() => _remoteBusy = false);
+    }
+  }
+
+  Future<void> _loadDeepgramModels() async {
+    if (_remoteBusy) return;
+    setState(() {
+      _remoteBusy = true;
+      _providerMessage = null;
+      _error = null;
+    });
+    try {
+      final models = await DeepgramTranscriptionService.listModels();
+      if (mounted) {
+        setState(() {
+          _deepgramModels = models;
+          _providerMessage =
+              'عُثر على ${models.length} نموذجاً عاماً للتعرف على الكلام من Deepgram.';
+        });
+      }
+    } catch (error) {
+      if (mounted) {
+        setState(() => _error = 'تعذّر جلب نماذج Deepgram: $error');
+      }
+    } finally {
+      if (mounted) setState(() => _remoteBusy = false);
+    }
+  }
+
+  Future<void> _setAudioCloudConsent(bool enabled) async {
+    await _credentials.saveAudioCloudConsent(enabled);
+    if (!enabled && _transcriptionTool == 'deepgram') {
+      await _credentials.saveTaskTool('transcription', 'auto');
+    }
+    if (mounted) {
+      setState(() {
+        _audioCloudConsent = enabled;
+        if (!enabled && _transcriptionTool == 'deepgram') {
+          _transcriptionTool = 'auto';
+          _providerMessage =
+              'أُلغيت موافقة إرسال الصوت؛ عاد اختيار التفريغ إلى تلقائي.';
+        }
+      });
+    }
+  }
+
+  Future<void> _removeDeepgramKey() async {
+    await _credentials.deleteDeepgramApiKey();
+    if (_transcriptionTool == 'deepgram') {
+      await _credentials.saveTaskTool('transcription', 'auto');
+    }
+    if (mounted) {
+      setState(() {
+        _deepgramKeySaved = false;
+        _deepgramModels = [];
+        if (_transcriptionTool == 'deepgram') _transcriptionTool = 'auto';
+        _providerMessage = 'حُذف مفتاح Deepgram من التخزين الآمن.';
+      });
     }
   }
 
@@ -484,6 +690,160 @@ class _ModelsPageState extends State<ModelsPage> {
                       fontWeight: FontWeight.w900,
                     ),
                   ),
+                  const SizedBox(height: 12),
+                  Text(
+                    cutawanText(context, 'اختيار الأداة لكل مهمة'),
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                  Text(
+                    cutawanText(
+                      context,
+                      'اختر الأداة المناسبة لكل وظيفة، أو اترك الوضع تلقائياً ليستخدم CUTAWAN أفضل خيار متاح مع احترام موافقات الخصوصية.',
+                    ),
+                    style: theme.textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: 10),
+                  DropdownButtonFormField<String>(
+                    key: ValueKey('transcription-tool-$_transcriptionTool'),
+                    initialValue: _transcriptionTool,
+                    isExpanded: true,
+                    decoration: InputDecoration(
+                      labelText: cutawanText(context, 'أداة استخراج الكلمات والتوقيت'),
+                      prefixIcon: const Icon(Icons.graphic_eq_rounded),
+                    ),
+                    items: [
+                      DropdownMenuItem(
+                        value: 'auto',
+                        child: Text(cutawanText(context, 'تلقائي — الأفضل حسب الجهاز والاتصال')),
+                      ),
+                      DropdownMenuItem(
+                        value: 'whisper',
+                        child: Text(cutawanText(context, 'Whisper — محلي على الجهاز')),
+                      ),
+                      DropdownMenuItem(
+                        value: 'deepgram',
+                        child: Text(cutawanText(context, 'Deepgram — سحابي')),
+                      ),
+                    ],
+                    onChanged: _remoteBusy ? null : (value) => _changeTaskTool('transcription', value),
+                  ),
+                  const SizedBox(height: 10),
+                  DropdownButtonFormField<String>(
+                    key: ValueKey('annotation-tool-$_annotationTool'),
+                    initialValue: _annotationTool,
+                    isExpanded: true,
+                    decoration: InputDecoration(
+                      labelText: cutawanText(context, 'أداة التعليق واقتراح العناوين'),
+                      prefixIcon: const Icon(Icons.auto_awesome_rounded),
+                    ),
+                    items: [
+                      DropdownMenuItem(
+                        value: 'auto',
+                        child: Text(cutawanText(context, 'تلقائي — محلي أولاً ثم سحابي عند الحاجة')),
+                      ),
+                      DropdownMenuItem(
+                        value: 'qwen',
+                        child: Text(cutawanText(context, 'Qwen — محلي على الجهاز')),
+                      ),
+                      DropdownMenuItem(
+                        value: 'cloud',
+                        child: Text(cutawanText(context, 'النموذج السحابي المحدد أدناه')),
+                      ),
+                    ],
+                    onChanged: _remoteBusy ? null : (value) => _changeTaskTool('annotation', value),
+                  ),
+                  const Divider(height: 32),
+                  Text(
+                    cutawanText(context, 'Deepgram — تفريغ صوتي بتوقيت الكلمات'),
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                  Text(
+                    cutawanText(
+                      context,
+                      'يُرسل ملف الصوت WAV المستخرج فقط إلى Deepgram، ولا يُرفع ملف الفيديو. يحتاج هذا إلى موافقة صوتية مستقلة.',
+                    ),
+                    style: theme.textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: _deepgramKeyController,
+                    obscureText: true,
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    decoration: InputDecoration(
+                      labelText: cutawanText(context, 'Deepgram API token'),
+                      hintText: _deepgramKeySaved
+                          ? cutawanText(context, 'المفتاح محفوظ — أدخل بديلاً عند الحاجة')
+                          : cutawanText(context, 'أدخل مفتاح Deepgram'),
+                      prefixIcon: const Icon(Icons.key_rounded),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: _deepgramModelController,
+                    autocorrect: false,
+                    decoration: InputDecoration(
+                      labelText: cutawanText(context, 'معرّف نموذج التفريغ'),
+                      hintText: 'nova-3',
+                      prefixIcon: const Icon(Icons.model_training_outlined),
+                    ),
+                  ),
+                  CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    value: _audioCloudConsent,
+                    onChanged: _remoteBusy
+                        ? null
+                        : (value) => _setAudioCloudConsent(value ?? false),
+                    title: Text(cutawanText(context, 'أوافق على إرسال الصوت المستخرج إلى Deepgram')),
+                    subtitle: Text(cutawanText(context, 'هذه الموافقة مستقلة عن إرسال نص التفريغ إلى مزوّد النماذج.')),
+                  ),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      FilledButton.tonalIcon(
+                        onPressed: _remoteBusy ? null : _saveDeepgramSettings,
+                        icon: const Icon(Icons.lock_outline),
+                        label: Text(cutawanText(context, 'حفظ إعدادات Deepgram')),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: _remoteBusy ? null : _loadDeepgramModels,
+                        icon: const Icon(Icons.sync),
+                        label: Text(cutawanText(context, 'جلب نماذج الكلام')),
+                      ),
+                      if (_deepgramKeySaved)
+                        TextButton.icon(
+                          onPressed: _remoteBusy ? null : _removeDeepgramKey,
+                          icon: const Icon(Icons.delete_outline),
+                          label: Text(cutawanText(context, 'حذف مفتاح Deepgram')),
+                        ),
+                    ],
+                  ),
+                  if (_deepgramModels.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    DropdownButtonFormField<String>(
+                      initialValue: _deepgramModels.any((m) => m.id == _deepgramModelController.text)
+                          ? _deepgramModelController.text
+                          : null,
+                      isExpanded: true,
+                      decoration: InputDecoration(
+                        labelText: cutawanText(context, 'نماذج Deepgram المتاحة'),
+                      ),
+                      items: _deepgramModels.map((model) => DropdownMenuItem(
+                        value: model.id,
+                        child: Text(model.id, overflow: TextOverflow.ellipsis),
+                      )).toList(),
+                      onChanged: (value) {
+                        if (value != null) {
+                          setState(() => _deepgramModelController.text = value);
+                        }
+                      },
+                    ),
+                  ],
           if (_error != null) ...[
             const SizedBox(height: 12),
             CutawanStatusNote(text: _error!),
@@ -631,6 +991,27 @@ class _ModelsPageState extends State<ModelsPage> {
                 label: Text(cutawanText(context, 'جلب النماذج')),
               ),
             ],
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _modelIdController,
+            autocorrect: false,
+            enableSuggestions: false,
+            decoration: InputDecoration(
+              labelText: cutawanText(context, 'معرّف النموذج الدقيق'),
+              hintText: _provider == AiProviderId.huggingFace
+                  ? 'owner/model'
+                  : _provider == AiProviderId.gemini
+                      ? 'gemini-2.5-flash'
+                      : 'model-id',
+              prefixIcon: const Icon(Icons.tag_rounded),
+            ),
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: _remoteBusy ? null : _findModelById,
+            icon: const Icon(Icons.search_rounded),
+            label: Text(cutawanText(context, 'البحث عن المعرّف مباشرة')),
           ),
           if (_remoteModels.isNotEmpty) ...[
             const SizedBox(height: 14),
