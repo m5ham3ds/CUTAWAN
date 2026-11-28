@@ -47,4 +47,28 @@ void main() {
 
     expect(find.text('Group 2 of 5 · 00:10–00:20'), findsOneWidget);
   });
+  testWidgets('Arabic locale reverses English navigation and dynamic labels', (tester) async {
+    await tester.pumpWidget(
+      _localizationHarness(const Locale('ar'), 'Dashboard'),
+    );
+    expect(find.text('الرئيسية'), findsOneWidget);
+
+    await tester.pumpWidget(
+      _localizationHarness(const Locale('ar'), 'Frame at 00:04'),
+    );
+    expect(find.text('إطار عند 00:04'), findsOneWidget);
+  });
+
+  testWidgets('dynamic pipeline summaries are translated as a complete sentence', (tester) async {
+    await tester.pumpWidget(
+      _localizationHarness(
+        const Locale('en'),
+        'اكتمل خط المعالجة: 2 ملف MP4 جديد، 1 نتيجة مستعادة، 3 مقطع مقترح.',
+      ),
+    );
+    expect(
+      find.text('Processing completed: 2 new MP4 files, 1 recovered results, and 3 suggested clips.'),
+      findsOneWidget,
+    );
+  });
 }
