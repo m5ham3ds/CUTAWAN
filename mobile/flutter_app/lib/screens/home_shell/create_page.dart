@@ -408,7 +408,7 @@ class _CreatePageState extends State<CreatePage> {
               ClipDurationMode.seconds30To60 => '30–60 ثانية',
               ClipDurationMode.seconds60To90 => '60–90 ثانية',
               ClipDurationMode.custom => 'مدة مخصصة',
-            }),
+            })),
           )).toList(),
           onChanged: _busy ? null : (value) {
             if (value != null) {
