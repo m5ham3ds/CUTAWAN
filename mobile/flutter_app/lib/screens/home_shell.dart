@@ -38,6 +38,7 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
   late final AnimationController _navigationGlow;
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   int _selectedIndex = 0;
+  bool _drawerOpen = false;
   bool _didRecoverJobs = false;
   String? _requestedReviewProjectId;
 
@@ -132,7 +133,7 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
 
   void _handleSystemBack() {
     final scaffold = _scaffoldKey.currentState;
-    if (scaffold?.isDrawerOpen ?? false) {
+    if (_drawerOpen || (scaffold?.isDrawerOpen ?? false)) {
       scaffold?.closeDrawer();
       return;
     }
@@ -234,13 +235,16 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
       ),
     ];
     return CutawanBackNavigationScope(
-      canPop: _selectedIndex == 0,
+      canPop: _selectedIndex == 0 && !_drawerOpen,
       onBlockedPop: _handleSystemBack,
       child: Directionality(
         textDirection: Localizations.localeOf(context).languageCode == 'ar' ? TextDirection.rtl : TextDirection.ltr,
         child: Scaffold(
         key: _scaffoldKey,
         extendBody: true,
+        onDrawerChanged: (isOpen) {
+          if (_drawerOpen != isOpen) setState(() => _drawerOpen = isOpen);
+        },
         drawer: CutawanNavigationDrawer(
           selectedIndex: _selectedIndex,
           destinations: destinations,
