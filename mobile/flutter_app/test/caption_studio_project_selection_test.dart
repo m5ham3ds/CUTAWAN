@@ -188,6 +188,8 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
+          locale: const Locale('ar'),
+          supportedLocales: const [Locale('ar'), Locale('en')],
           home: Scaffold(
             body: TickerMode(
               enabled: false,
@@ -398,7 +400,7 @@ void main() {
         greaterThan(collapsedHeight + 40),
       );
       expect(find.textContaining('Karaoke Fill'), findsOneWidget);
-      expect(find.textContaining('Live video playback synchronisation'), findsOneWidget);
+      expect(find.textContaining('مزامنة تشغيل الفيديو المباشر ليست جزءاً من هذه الصفحة.'), findsOneWidget);
 
       await tester.ensureVisible(previewHintToggle);
       await tester.pumpAndSettle();
