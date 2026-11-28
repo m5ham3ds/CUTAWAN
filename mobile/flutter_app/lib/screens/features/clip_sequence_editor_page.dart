@@ -181,7 +181,7 @@ class _ClipSequenceEditorPageState extends State<ClipSequenceEditorPage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    candidate.title.isEmpty ? 'مقطع مقترح' : candidate.title,
+                    candidate.title.isEmpty ? cutawanText(context, 'مقطع مقترح') : candidate.title,
                     style: const TextStyle(fontWeight: FontWeight.w800),
                   ),
                   SizedBox(height: 3),
@@ -532,7 +532,7 @@ class _ClipSequenceEditorPageState extends State<ClipSequenceEditorPage> {
                 ),
                 IconButton(
                   key: ValueKey<String>('sequence-add-clip-${track.id}'),
-                  tooltip: 'إضافة مقطع إلى ${track.name}',
+                  tooltip: cutawanText(context, 'إضافة مقطع إلى ${track.name}'),
                   onPressed: _saving ? null : () => _addClip(track.id),
                   icon: Icon(Icons.add_circle_outline_rounded),
                 ),
@@ -612,7 +612,7 @@ class _ClipSequenceEditorPageState extends State<ClipSequenceEditorPage> {
               if (canTransition)
                 PopupMenuButton<int>(
                   key: ValueKey<String>('sequence-transition-${item.id}'),
-                  tooltip: 'انتقال بصري إلى المقطع التالي',
+                  tooltip: cutawanText(context, 'انتقال بصري إلى المقطع التالي'),
                   initialValue: item.transitionAfter?.durationMs ?? 0,
                   onSelected: (durationMs) =>
                       _setTransition(item.id, durationMs),
@@ -638,21 +638,21 @@ class _ClipSequenceEditorPageState extends State<ClipSequenceEditorPage> {
                 ),
               IconButton(
                 key: ValueKey<String>('sequence-move-left-${item.id}'),
-                tooltip: 'تقديم 0.5 ثانية',
+                tooltip: cutawanText(context, 'تقديم 0.5 ثانية'),
                 visualDensity: VisualDensity.compact,
                 onPressed: _saving ? null : () => _moveClip(item, -500),
                 icon: Icon(Icons.chevron_right_rounded),
               ),
               IconButton(
                 key: ValueKey<String>('sequence-move-right-${item.id}'),
-                tooltip: 'تأخير 0.5 ثانية',
+                tooltip: cutawanText(context, 'تأخير 0.5 ثانية'),
                 visualDensity: VisualDensity.compact,
                 onPressed: _saving ? null : () => _moveClip(item, 500),
                 icon: Icon(Icons.chevron_left_rounded),
               ),
               IconButton(
                 key: ValueKey<String>('sequence-remove-${item.id}'),
-                tooltip: 'إزالة المقطع من التسلسل',
+                tooltip: cutawanText(context, 'إزالة المقطع من التسلسل'),
                 visualDensity: VisualDensity.compact,
                 onPressed: _saving ? null : () => _removeClip(item.id),
                 icon: Icon(Icons.delete_outline_rounded, color: scheme.error),
@@ -684,7 +684,7 @@ class _ClipSequenceEditorPageState extends State<ClipSequenceEditorPage> {
         actions: [
           IconButton(
             key: const ValueKey('sequence-save-button'),
-            tooltip: 'حفظ التسلسل',
+            tooltip: cutawanText(context, 'حفظ التسلسل'),
             onPressed: _loading || _saving || _exporting || !_dirty ? null : _saveSequence,
             icon: _saving
                 ? SizedBox(
@@ -796,7 +796,7 @@ class _ClipSequenceEditorPageState extends State<ClipSequenceEditorPage> {
                       key: const ValueKey('sequence-save-bottom-button'),
                       onPressed: _saving || _exporting || !_dirty ? null : _saveSequence,
                       icon: Icon(Icons.save_rounded),
-                      label: Text(_saving ? 'جارٍ الحفظ…' : 'حفظ التسلسل'),
+                      label: Text(cutawanText(context, _saving ? 'جارٍ الحفظ…' : 'حفظ التسلسل')),
                     ),
                     SizedBox(height: 10),
                     FilledButton.icon(
@@ -812,7 +812,7 @@ class _ClipSequenceEditorPageState extends State<ClipSequenceEditorPage> {
                             )
                           : Icon(Icons.video_file_rounded),
                       label: Text(
-                        _exporting ? 'جارٍ تصدير المسارات…' : 'تصدير MP4 مركّب',
+                        cutawanText(context, _exporting ? 'جارٍ تصدير المسارات…' : 'تصدير MP4 مركّب'),
                       ),
                     ),
                     if (_exporting) ...[
