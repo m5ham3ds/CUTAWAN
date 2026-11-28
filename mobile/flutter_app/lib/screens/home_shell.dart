@@ -8,6 +8,7 @@ import '../services/app_preferences_store.dart';
 import '../services/direct_video_downloader.dart';
 import '../services/local_project_repository.dart';
 import '../services/processing_job_service.dart';
+import '../services/notification_navigation_service.dart';
 import 'device_acceptance_page.dart';
 import 'features/dashboard_page.dart';
 import 'features/settings_page.dart';
@@ -56,6 +57,8 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
     _settingsStore = widget.settingsStore ?? AppPreferencesStore.inMemory();
     unawaited(_settingsStore.load());
     _navigationGlow = AnimationController(vsync: this, duration: const Duration(milliseconds: 360), value: 1);
+    NotificationNavigationService.bind(_openNotificationProject);
+    unawaited(_consumeNotificationProject());
     _reloadProjects();
   }
 
@@ -80,6 +83,22 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
       _selectedIndex = 3;
     });
     _animateNavigation();
+  }
+
+  Future<void> _consumeNotificationProject() async {
+    final projectId =
+        await NotificationNavigationService.consumePendingProject();
+    if (projectId != null) _openNotificationProject(projectId);
+  }
+
+  void _openNotificationProject(String projectId) {
+    if (!mounted || projectId.trim().isEmpty) return;
+    setState(() {
+      _requestedReviewProjectId = projectId;
+      _selectedIndex = 3;
+    });
+    _animateNavigation();
+    unawaited(_reloadProjects());
   }
 
   Future<void> _reloadProjects() async {
@@ -146,6 +165,7 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
 
   @override
   void dispose() {
+    NotificationNavigationService.unbind();
     _navigationGlow.dispose();
     _projects.dispose();
     if (_ownsSettingsStore) _settingsStore.dispose();
