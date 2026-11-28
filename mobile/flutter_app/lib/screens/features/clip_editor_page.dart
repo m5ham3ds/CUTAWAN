@@ -875,7 +875,7 @@ class _ClipEditorPageState extends State<ClipEditorPage> {
     return _sectionPanel(
       context: context,
       title: 'معاينة المقطع',
-      subtitle: 'المقطع المحدد · ${_formatTime(_startMs)} — ${_formatTime(_endMs)}',
+      subtitle: cutawanText(context, 'المقطع المحدد · ${_formatTime(_startMs)} — ${_formatTime(_endMs)}'),
       icon: Icons.play_circle_outline_rounded,
       child: Column(
         children: [
