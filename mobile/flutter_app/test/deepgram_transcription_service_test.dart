@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:cutawan_mobile/services/deepgram_transcription_service.dart';
+import 'package:cutawan_mobile/domain/transcript_contract.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -68,8 +69,14 @@ void main() {
       },
       sourceDurationMs: 3000,
       modelId: 'nova-3',
+      audioEnergy: const [
+        AudioEnergyWindow(startMs: 0, endMs: 1000, rms: 0.42),
+        AudioEnergyWindow(startMs: 1000, endMs: 2000, rms: 0.18),
+      ],
     );
 
+    expect(transcript.audioEnergy, hasLength(2));
+    expect(transcript.audioEnergy.first.rms, closeTo(0.42, 0.001));
     expect(transcript.language, 'ar');
     expect(transcript.text, 'مرحبا بالعالم.');
     expect(transcript.wordTimingReliable, isTrue);
