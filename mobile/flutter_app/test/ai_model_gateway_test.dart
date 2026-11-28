@@ -281,6 +281,95 @@ void main() {
     gateway.close();
   });
 
+
+  test('task tool preferences are independent and default to automatic', () async {
+    final storage = MemorySecretStorage();
+    final credentials = AiCredentialStore(storage: storage);
+    expect(await credentials.readTaskTool('transcription'), 'auto');
+    expect(await credentials.readTaskTool('annotation'), 'auto');
+    await credentials.saveTaskTool('transcription', 'deepgram');
+    await credentials.saveTaskTool('annotation', 'qwen');
+    expect(await credentials.readTaskTool('transcription'), 'deepgram');
+    expect(await credentials.readTaskTool('annotation'), 'qwen');
+    await expectLater(
+      credentials.saveTaskTool('transcription', 'qwen'),
+      throwsA(isA<FormatException>()),
+    );
+  });
+
+  test('Deepgram credentials, model ID, and audio consent are isolated', () async {
+    final storage = MemorySecretStorage();
+    final credentials = AiCredentialStore(storage: storage);
+    expect(await credentials.hasDeepgramApiKey(), isFalse);
+    expect(await credentials.readDeepgramModel(), 'nova-3');
+    expect(await credentials.hasAudioCloudConsent(), isFalse);
+
+    await credentials.saveDeepgramApiKey('deepgram-test-token');
+    await credentials.saveDeepgramModel('nova-3-general');
+    await credentials.saveAudioCloudConsent(true);
+    expect(await credentials.hasDeepgramApiKey(), isTrue);
+    expect(await credentials.readDeepgramApiKey(), 'deepgram-test-token');
+    expect(await credentials.readDeepgramModel(), 'nova-3-general');
+    expect(await credentials.hasAudioCloudConsent(), isTrue);
+
+    await credentials.deleteDeepgramApiKey();
+    expect(await credentials.hasDeepgramApiKey(), isFalse);
+    expect(await credentials.hasCloudConsent(), isFalse);
+  });
+
+  test('exact model ID lookup works independently of the full catalog', () async {
+    final storage = MemorySecretStorage();
+    final credentials = AiCredentialStore(storage: storage);
+    await credentials.saveApiKey(AiProviderId.openAi, 'mock-openai-key');
+    await credentials.saveCloudConsent(true);
+    final requests = <http.Request>[];
+    final gateway = AiModelGateway(
+      credentials: credentials,
+      client: MockClient((request) async {
+        requests.add(request);
+        return http.Response(jsonEncode({
+          'id': 'gpt-4.1-mini',
+          'object': 'model',
+          'owned_by': 'openai',
+        }), 200);
+      }),
+    );
+    final model = await gateway.findModelById(
+      AiProviderId.openAi,
+      modelId: 'gpt-4.1-mini',
+    );
+    expect(model.id, 'gpt-4.1-mini');
+    expect(requests.single.url.path, '/v1/models/gpt-4.1-mini');
+    expect(requests.single.headers['authorization'], 'Bearer mock-openai-key');
+    gateway.close();
+  });
+
+  test('Hugging Face exact ID lookup preserves owner/model path segments', () async {
+    final credentials = AiCredentialStore(storage: MemorySecretStorage());
+    await credentials.saveApiKey(AiProviderId.huggingFace, 'mock-hf-token');
+    await credentials.saveCloudConsent(true);
+    http.Request? captured;
+    final gateway = AiModelGateway(
+      credentials: credentials,
+      client: MockClient((request) async {
+        captured = request;
+        return http.Response(jsonEncode({
+          'id': 'Qwen/Qwen3-32B',
+          'pipeline_tag': 'text-generation',
+          'inference': 'warm',
+        }), 200);
+      }),
+    );
+    final model = await gateway.findModelById(
+      AiProviderId.huggingFace,
+      modelId: 'Qwen/Qwen3-32B',
+    );
+    expect(model.id, 'Qwen/Qwen3-32B');
+    expect(captured!.url.path, '/api/models/Qwen/Qwen3-32B');
+    expect(captured!.url.queryParameters['expand'], 'inference');
+    gateway.close();
+  });
+
   test('deleting a provider model removes only that provider selection', () async {
     final storage = MemorySecretStorage();
     final credentials = AiCredentialStore(storage: storage);
