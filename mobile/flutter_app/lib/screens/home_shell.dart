@@ -111,7 +111,7 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
       if (mounted) _projects.value = projects;
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذّر قراءة سجل المشاريع: $error')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(cutawanText(context, 'تعذّر قراءة سجل المشاريع: $error'))));
       }
     }
   }
