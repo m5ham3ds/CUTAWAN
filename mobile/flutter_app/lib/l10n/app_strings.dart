@@ -579,6 +579,18 @@ const Map<String, String> _pageEnglish = {
   "إضافة مقطع إلى ": "Add clip to ",
   "تقدم ": "Progress: ",
   "تقدم المعالجة": "Processing progress",
+  "تستخدم المعاينة كلمات التفريغ المحفوظة.": "The preview uses the saved transcript words.",
+  "هذه الحركة مدعومة في معاينة الاستوديو وتصدير MP4.": "This motion is supported in Studio preview and MP4 export.",
+  "هذه الحركة للمعاينة فقط؛ تصدير MP4 يدعم حالياً Static وKaraoke Fill.": "This motion is preview-only. MP4 export currently supports Static and Karaoke Fill.",
+  "مزامنة تشغيل الفيديو المباشر ليست جزءاً من هذه الصفحة.": "Live video playback synchronisation is not part of this page.",
+  "تستخدم المعاينة كلمات التفريغ المحفوظة. مزامنة تشغيل الفيديو المباشر ليست جزءاً من هذه الصفحة.": "The preview uses the saved transcript words. Live video playback synchronisation is not part of this page.",
+  "الإنجليزية · من اليسار إلى اليمين": "English · left to right",
+  "العربية · من اليمين إلى اليسار": "Arabic · right to left",
+  "توجد تعديلات غير محفوظة على المشروع المحدد.": "The selected project has unsaved changes.",
+  "مثال بصري فقط؛ سيحفظ تأثير التصدير على Static.": "Preview example only; export will use the Static effect.",
+  "متاح في ملف MP4.": "Available in the MP4 file.",
+  "اكتمل إخراج المقطع المحدد: ": "Selected clip export completed: ",
+  "تتبع المعالجة": "Processing progress",
 };
 
 const Map<String, String> _dynamicPrefixes = {
@@ -814,6 +826,69 @@ String? _translateDynamicEnglish(String source) {
   const downloadedPrefix = 'تم تنزيل ';
   if (source.startsWith(downloadedPrefix)) {
     return 'Downloaded ' + source.substring(downloadedPrefix.length);
+  }
+
+  const downloadPrefix = 'تم تنزيل ';
+  if (source.startsWith(downloadPrefix)) {
+    final value = source.substring(downloadPrefix.length);
+    final parts = value.split(' من ');
+    if (parts.length == 2) {
+      return 'Downloaded ' + parts[0] + ' of ' + parts[1];
+    }
+    return 'Downloaded ' + value;
+  }
+
+  const selectedClipPrefix = 'المقطع المحدد · ';
+  if (source.startsWith(selectedClipPrefix)) {
+    return 'Selected clip · ' + source.substring(selectedClipPrefix.length);
+  }
+
+  const addClipPrefix = 'إضافة مقطع إلى ';
+  if (source.startsWith(addClipPrefix)) {
+    return 'Add clip to ' + source.substring(addClipPrefix.length);
+  }
+
+  const historyErrorPrefix = 'تعذّر قراءة سجل المشاريع: ';
+  if (source.startsWith(historyErrorPrefix)) {
+    return 'Could not read project history: ' +
+        source.substring(historyErrorPrefix.length);
+  }
+
+  const cleanupErrorPrefix = 'تعذّر تنظيف ';
+  const cleanupErrorSuffix = ' نسخة قديمة؛ بقيت محفوظة لإعادة المحاولة.';
+  if (source.startsWith(cleanupErrorPrefix) &&
+      source.endsWith(cleanupErrorSuffix)) {
+    final count = source.substring(
+      cleanupErrorPrefix.length,
+      source.length - cleanupErrorSuffix.length,
+    );
+    return 'Could not clean ' + count +
+        ' old exports; they remain available for retry.';
+  }
+
+  const faceAnalysisPrefix = 'تم تحليل الوجه في ';
+  const faceAnalysisSuffix =
+      ' عينة وحُفظت خطة التأطير. هذا ليس تصنيفاً صوتياً مؤكداً للمتحدث النشط.';
+  if (source.startsWith(faceAnalysisPrefix) &&
+      source.endsWith(faceAnalysisSuffix)) {
+    final count = source.substring(
+      faceAnalysisPrefix.length,
+      source.length - faceAnalysisSuffix.length,
+    );
+    return 'Face analysis used ' + count +
+        ' samples and saved a framing plan. This is not confirmed audio-based active-speaker classification.';
+  }
+
+  const safeFramingPrefix = 'وضع آمن: إظهار المشهد كاملاً. ';
+  if (source.startsWith(safeFramingPrefix)) {
+    return 'Safe fallback: show the full scene. ' +
+        source.substring(safeFramingPrefix.length);
+  }
+
+  const trackConfidencePrefix = 'مسار وجه أمامي · ثقة ';
+  if (source.startsWith(trackConfidencePrefix)) {
+    return 'Front-facing face track · confidence ' +
+        source.substring(trackConfidencePrefix.length);
   }
 
   const enginePrefix = 'اكتمل التفريغ عبر ';
