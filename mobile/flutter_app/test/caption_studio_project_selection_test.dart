@@ -252,6 +252,13 @@ void main() {
       await tester.pumpAndSettle();
       var pinnedTitleTop = tester.getTopLeft(previewTitle).dy;
       expect(pinnedTitleTop, inInclusiveRange(0, 40));
+      expect(
+        tester.getTopLeft(
+          find.byKey(const ValueKey('caption-preview-card')),
+        ).dy,
+        closeTo(0, 1),
+      );
+      expect(tester.getSize(preview).height, lessThan(400));
 
       await tester.drag(scrollable, const Offset(0, -3600));
       await tester.pumpAndSettle();
@@ -367,9 +374,14 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
 
       final previewText = find.byKey(const ValueKey('caption-preview-hint-text'));
+      final previewExtent = find.byKey(
+        const ValueKey('caption-preview-pinned'),
+      );
       expect(previewText, findsOneWidget);
       expect(tester.widget<Text>(previewText).maxLines, 1);
       expect(find.textContaining('اختر مشروعاً بعد إنشائه'), findsOneWidget);
+      final collapsedHeight = tester.getSize(previewExtent).height;
+      expect(collapsedHeight, lessThan(400));
 
       final previewHintToggle = find.byKey(
         const ValueKey('caption-preview-hint-toggle'),
@@ -379,6 +391,10 @@ void main() {
       await tester.tap(previewHintToggle);
       await tester.pumpAndSettle();
       expect(tester.widget<Text>(previewText).maxLines, isNull);
+      expect(
+        tester.getSize(previewExtent).height,
+        greaterThan(collapsedHeight + 40),
+      );
       expect(find.textContaining('Karaoke Fill'), findsOneWidget);
       expect(find.textContaining('Live video playback synchronisation'), findsOneWidget);
 
@@ -387,6 +403,10 @@ void main() {
       await tester.tap(previewHintToggle);
       await tester.pumpAndSettle();
       expect(tester.widget<Text>(previewText).maxLines, 1);
+      expect(
+        tester.getSize(previewExtent).height,
+        closeTo(collapsedHeight, 1),
+      );
       expect(tester.takeException(), isNull);
     },
   );

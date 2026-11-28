@@ -134,7 +134,7 @@ class _CaptionStudioPageState extends State<CaptionStudioPage>
       _previewGroups.isEmpty ? null : _previewGroups[_previewGroupIndex];
 
   double get _previewHeaderExtent =>
-      426 +
+      380 +
       (_previewGroups.isNotEmpty ? 48 : 0) +
       (_previewHintExpanded ? 100 : 0) +
       (_error != null ? 70 : 0);
@@ -1091,8 +1091,9 @@ class _CaptionStudioPageState extends State<CaptionStudioPage>
             child: KeyedSubtree(
               key: const ValueKey('caption-preview-pinned'),
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
                 child: CutawanPanel(
+                  key: const ValueKey('caption-preview-card'),
                   padding: const EdgeInsets.all(14),
                   child: _buildPreview(context),
                 ),
