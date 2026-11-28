@@ -914,7 +914,7 @@ class _CaptionStudioPageState extends State<CaptionStudioPage>
           key: const ValueKey('caption-font-family'),
           initialValue: _fontFamily,
           isExpanded: true,
-          decoration: const InputDecoration(labelText: 'عائلة الخط'),
+          decoration: InputDecoration(labelText: cutawanText(context, 'عائلة الخط')),
           items: const [
             DropdownMenuItem(value: 'Anton', child: Text('Anton')),
             DropdownMenuItem(value: 'Poppins', child: Text('Poppins')),
@@ -1132,7 +1132,12 @@ class _CaptionStudioPageState extends State<CaptionStudioPage>
                 contentPadding: EdgeInsets.zero,
                 title: Text(cutawanText(context, 'اتجاه معاينة النص')),
                 subtitle: Text(
-                  _rtl ? 'العربية · من اليمين إلى اليسار' : 'English · left to right',
+                  cutawanText(
+                    context,
+                    _rtl
+                        ? 'العربية · من اليمين إلى اليسار'
+                        : 'الإنجليزية · من اليسار إلى اليمين',
+                  ),
                 ),
                 value: _rtl,
                 onChanged: (value) => setState(() => _rtl = value),
@@ -1157,9 +1162,12 @@ class _CaptionStudioPageState extends State<CaptionStudioPage>
                         child: CircularProgressIndicator(strokeWidth: 2),
                       ),
                 label: Text(
-                  _savingProjectId == null
-                      ? 'حفظ الإعدادات في المشروع المحدد'
-                      : 'جارٍ الحفظ…',
+                  cutawanText(
+                    context,
+                    _savingProjectId == null
+                        ? 'حفظ الإعدادات في المشروع المحدد'
+                        : 'جارٍ الحفظ…',
+                  ),
                 ),
               ),
               const SizedBox(height: 8),
