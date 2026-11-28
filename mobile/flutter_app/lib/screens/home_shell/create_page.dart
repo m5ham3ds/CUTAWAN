@@ -275,7 +275,7 @@ class _CreatePageState extends State<CreatePage> {
         if (change)
           IconButton(
             key: const ValueKey('create-change-source'),
-            tooltip: 'تغيير الفيديو',
+            tooltip: cutawanText(context, 'تغيير الفيديو'),
             onPressed: _busy ? null : () => setState(() => _step = 0),
             icon: const Icon(Icons.edit_outlined),
           )
@@ -302,10 +302,10 @@ class _CreatePageState extends State<CreatePage> {
           controller: _urlController,
           keyboardType: TextInputType.url,
           textInputAction: TextInputAction.done,
-          decoration: const InputDecoration(
-            labelText: 'رابط ملف الفيديو المباشر',
+          decoration: InputDecoration(
+            labelText: cutawanText(context, 'رابط ملف الفيديو المباشر'),
             hintText: 'https://example.com/video.mp4',
-            prefixIcon: Icon(Icons.link_rounded),
+            prefixIcon: const Icon(Icons.link_rounded),
           ),
           onSubmitted: (_) => _downloadVideo(),
         ),
