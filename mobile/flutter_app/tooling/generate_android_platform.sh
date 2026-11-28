@@ -348,6 +348,14 @@ if kts.is_file():
     )
     if not count:
         raise SystemExit(f"Could not locate minSdk in {path}")
+    source, target_count = re.subn(
+        r'(?m)^([ \\t]*)targetSdk[ \\t]*=[ \\t]*(?:flutter\\.targetSdkVersion|\\d+)[ \\t]*',
+        r'\\1targetSdk = 35',
+        source,
+        count=1,
+    )
+    if not target_count:
+        raise SystemExit(f"Could not locate targetSdk in {path}")
     source, ndk_count = re.subn(
         r'(?m)^([ \t]*)ndkVersion[ \t]*=.*',
         r'\1ndkVersion = "28.2.13676358"',
@@ -373,6 +381,14 @@ elif groovy.is_file():
     )
     if not count:
         raise SystemExit(f"Could not locate minSdkVersion in {path}")
+    source, target_count = re.subn(
+        r'(?m)^([ \\t]*)targetSdkVersion[ \\t]+(?:flutter\\.targetSdkVersion|\\d+)[ \\t]*',
+        r'\\1targetSdkVersion 35',
+        source,
+        count=1,
+    )
+    if not target_count:
+        raise SystemExit(f"Could not locate targetSdkVersion in {path}")
     source, ndk_count = re.subn(
         r'(?m)^([ \t]*)ndkVersion[ \t]*.*',
         r'\1ndkVersion "28.2.13676358"',
@@ -397,9 +413,15 @@ else:
     match = re.search(r'(?m)^[ \t]*minSdkVersion[ \t]+(\d+)', verify)
 if not match or int(match.group(1)) < 26:
     raise SystemExit(f"Android minSdk must be 26 or newer in {path}")
+if path.suffix == ".kts":
+    target_match = re.search(r'(?m)^[ \\t]*targetSdk[ \\t]*=[ \\t]*(\\d+)', verify)
+else:
+    target_match = re.search(r'(?m)^[ \\t]*targetSdkVersion[ \\t]+(\\d+)', verify)
+if not target_match or int(target_match.group(1)) < 33:
+    raise SystemExit(f"Android target SDK must be 33 or newer for runtime notification permission in {path}")
 if "28.2.13676358" not in verify:
     raise SystemExit(f"Android NDK 28.2.13676358 was not selected in {path}")
-print(f"Verified minSdk 26+ and NDK 28.2.13676358 in {path}")
+print(f"Verified minSdk 26+, targetSdk 35, and NDK 28.2.13676358 in {path}")
 PY
 
 flutter pub get
