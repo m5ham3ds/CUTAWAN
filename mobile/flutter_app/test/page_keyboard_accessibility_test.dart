@@ -560,26 +560,55 @@ Future<void> expectFullTabOrder(
   WidgetTester tester,
   List<Finder> targets, {
   int maxTabsPerTarget = 48,
-  Finder? scrollable,
+  Finder? listContainer,
 }) async {
-  final activeScrollable = scrollable ?? find.byType(Scrollable).first;
   for (final target in targets) {
-    final uniqueTarget = target;
-    await tester.scrollUntilVisible(
-      uniqueTarget,
-      220,
-      scrollable: activeScrollable,
-    );
-    await tester.pump();
+    if (listContainer != null) {
+      await revealModelsListTarget(tester, target);
+    } else {
+      await tester.scrollUntilVisible(
+        target,
+        220,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pump();
+    }
     await _tabUntilFocused(
       tester,
-      uniqueTarget,
+      target,
       maxTabs: maxTabsPerTarget,
     );
   }
 }
 
-Finder modelsPageScrollable() => find.byType(Scrollable).first;
+Finder modelsPageList() =>
+    find.byKey(const ValueKey('models-center-list'));
+
+Future<void> revealModelsListTarget(
+  WidgetTester tester,
+  Finder target,
+) async {
+  final list = modelsPageList();
+  expect(list, findsOneWidget);
+
+  for (var attempt = 0; attempt < 28; attempt++) {
+    if (target.evaluate().isNotEmpty) {
+      await tester.ensureVisible(target.first);
+      await tester.pumpAndSettle();
+      return;
+    }
+    await tester.drag(list, const Offset(0, -320));
+    await tester.pumpAndSettle();
+  }
+
+  expect(
+    target,
+    findsOneWidget,
+    reason: 'The requested Models Center control was not built after scrolling.',
+  );
+  await tester.ensureVisible(target.first);
+  await tester.pumpAndSettle();
+}
 
 Finder pageTile(String label) => find.ancestor(
       of: find.text(label),
@@ -700,12 +729,7 @@ void fullPageTabOrderTests() {
       'Qwen2.5-0.5B-Instruct Q4_K_M',
     ]) {
       final titleFinder = find.text(modelTitle);
-      await tester.scrollUntilVisible(
-        titleFinder,
-        220,
-        scrollable: modelsPageScrollable(),
-      );
-      await tester.pump();
+      await revealModelsListTarget(tester, titleFinder);
       final modelCard = find.ancestor(
         of: titleFinder,
         matching: find.byType(Card),
@@ -721,12 +745,7 @@ void fullPageTabOrderTests() {
 
     // Build the lazy list item before entering the composite control.
     final segment = find.byType(SegmentedButton<String>);
-    await tester.scrollUntilVisible(
-      segment,
-      220,
-      scrollable: modelsPageScrollable(),
-    );
-    await tester.pump();
+    await revealModelsListTarget(tester, segment);
     await tabUntilFocusWithin(tester, segment);
 
     await expectFullTabOrder(tester, [
@@ -748,7 +767,7 @@ void fullPageTabOrderTests() {
         of: find.text('تحديث حالة النماذج'),
         matching: find.byType(TextButton),
       ),
-    ], maxTabsPerTarget: 64, scrollable: modelsPageScrollable());
+    ], maxTabsPerTarget: 64, scrollable: modelsPageList());
 
     expect(tester.takeException(), isNull);
     semantics.dispose();
@@ -786,7 +805,7 @@ void fullPageTabOrderTests() {
         await tester.scrollUntilVisible(
           titleFinder,
           220,
-          scrollable: modelsPageScrollable(),
+          listContainer: modelsPageList(),
         );
         await tester.pump();
         final modelCard = find.ancestor(
@@ -817,12 +836,7 @@ void fullPageTabOrderTests() {
         // The model center uses a lazy ListView. Build the text child first,
         // then resolve its enclosing Material button.
         final label = find.text(control.label);
-        await tester.scrollUntilVisible(
-          label,
-          220,
-          scrollable: modelsPageScrollable(),
-        );
-        await tester.pump();
+        await revealModelsListTarget(tester, label);
         expect(label, findsOneWidget);
         final target = find.ancestor(
           of: label,
@@ -866,12 +880,7 @@ void fullPageTabOrderTests() {
       // Models Center is a lazy ListView; build the provider controls before
       // resolving or tapping them.
       final fetchModelsLabel = find.text('جلب النماذج');
-      await tester.scrollUntilVisible(
-        fetchModelsLabel,
-        240,
-        scrollable: modelsPageScrollable(),
-      );
-      await tester.pump();
+      await revealModelsListTarget(tester, fetchModelsLabel);
       expect(fetchModelsLabel, findsOneWidget);
       await tester.tap(fetchModelsLabel);
       await tester.pumpAndSettle();
@@ -881,12 +890,7 @@ void fullPageTabOrderTests() {
       // focuses on the conditional action that only exists after a model is
       // returned by the provider.
       final testModelLabel = find.text('اختبار الاتصال');
-      await tester.scrollUntilVisible(
-        testModelLabel,
-        220,
-        scrollable: modelsPageScrollable(),
-      );
-      await tester.pump();
+      await revealModelsListTarget(tester, testModelLabel);
       expect(testModelLabel, findsOneWidget);
       final testModelButton = find.ancestor(
         of: testModelLabel,
