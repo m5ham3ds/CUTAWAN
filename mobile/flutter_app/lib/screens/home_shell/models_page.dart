@@ -506,10 +506,12 @@ class _ModelsPageState extends State<ModelsPage> {
       builder: (dialogContext) => AlertDialog(
         title: Text(cutawanText(dialogContext, title)),
         content: Text(
-          cutawanText(
-            dialogContext,
-            'هل تريد تغيير الأداة لهذه المهمة إلى $selectedLabel؟ سيُستخدم الاختيار الجديد في عمليات المعالجة التالية.',
-          ),
+          cutawanText(dialogContext, 'هل تريد تغيير الأداة لهذه المهمة إلى ') +
+              cutawanText(dialogContext, selectedLabel) +
+              cutawanText(
+                dialogContext,
+                '؟ سيُستخدم الاختيار الجديد في عمليات المعالجة التالية.',
+              ),
         ),
         actions: [
           TextButton(
