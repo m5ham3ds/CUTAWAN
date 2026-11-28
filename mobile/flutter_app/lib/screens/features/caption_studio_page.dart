@@ -601,17 +601,23 @@ class _CaptionStudioPageState extends State<CaptionStudioPage>
     final style = _preset;
     final preview = _previewText;
     final previewNotice = _previewGroups.isNotEmpty
-        ? 'تستخدم المعاينة كلمات التفريغ المحفوظة.'
+        ? cutawanText(context, 'تستخدم المعاينة كلمات التفريغ المحفوظة.')
         : _selectedProject == null
             ? cutawanText(context, 'معاينة تجريبية · اختر مشروعاً بعد إنشائه لعرض الكلمات المحفوظة.')
             : cutawanText(context, 'معاينة تجريبية · أنشئ تفريغاً موثوقاً لهذا المشروع لعرض توقيت كلماته.');
     final previewGuidance = [
       previewNotice,
-      _animationExports
-          ? 'هذه الحركة مدعومة في معاينة الاستوديو وتصدير MP4.'
-          : 'هذه الحركة للمعاينة فقط؛ تصدير MP4 يدعم حالياً Static وKaraoke Fill.',
-      cutawanText(context, 'تستخدم المعاينة كلمات التفريغ المحفوظة. مزامنة تشغيل الفيديو المباشر ليست جزءاً من هذه الصفحة.'),
-    ].join('\n');
+      cutawanText(
+        context,
+        _animationExports
+            ? 'هذه الحركة مدعومة في معاينة الاستوديو وتصدير MP4.'
+            : 'هذه الحركة للمعاينة فقط؛ تصدير MP4 يدعم حالياً Static وKaraoke Fill.',
+      ),
+      cutawanText(
+        context,
+        'تستخدم المعاينة كلمات التفريغ المحفوظة. مزامنة تشغيل الفيديو المباشر ليست جزءاً من هذه الصفحة.',
+      ),
+    ].join('\\n');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
