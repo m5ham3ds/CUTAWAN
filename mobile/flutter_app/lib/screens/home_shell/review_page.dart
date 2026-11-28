@@ -569,8 +569,8 @@ class _ReviewPageState extends State<ReviewPage> {
           SnackBar(
             content: Text(
               transcript.wordTimingReliable
-                  ? 'اكتمل التفريغ عبر $engineLabel وحُفظ توقيت الكلمات.'
-                  : 'حُفظ النص، لكن توقيت الكلمات غير كافٍ لاكتشاف المقاطع.',
+                  ? cutawanText(context, 'اكتمل التفريغ عبر $engineLabel وحُفظ توقيت الكلمات.')
+                  : cutawanText(context, 'حُفظ النص، لكن توقيت الكلمات غير كافٍ لاكتشاف المقاطع.'),
             ),
           ),
         );
@@ -685,10 +685,10 @@ class _ReviewPageState extends State<ReviewPage> {
           SnackBar(
             content: Text(
               candidateSet.candidates.isEmpty
-                  ? 'لم يعثر التحليل على مقاطع مكتملة ضمن المدة المحددة؛ لم تتم إضافة مقاطع وهمية.'
+                  ? cutawanText(context, 'لم يعثر التحليل على مقاطع مكتملة ضمن المدة المحددة؛ لم تتم إضافة مقاطع وهمية.')
                   : modelUsedLabel.isNotEmpty
-                      ? 'تم حفظ ${candidateSet.candidates.length} اقتراحًا مع تعليقات $modelUsedLabel.'
-                      : 'تم حفظ ${candidateSet.candidates.length} اقتراحًا من أدلة التفريغ والصوت والصورة.',
+                      ? cutawanText(context, 'تم حفظ ${candidateSet.candidates.length} اقتراحًا مع تعليقات $modelUsedLabel.')
+                      : cutawanText(context, 'تم حفظ ${candidateSet.candidates.length} اقتراحًا من أدلة التفريغ والصوت والصورة.'),
             ),
           ),
         );
@@ -740,8 +740,8 @@ class _ReviewPageState extends State<ReviewPage> {
       if (!mounted) { return; }
       setState(() => _reframePlans[project.id] = plan);
       final message = plan.focusTrack == null
-          ? 'لم تتوفر ثقة كافية لتحديد وجه مستمر؛ حُفظت خطة إظهار المشهد كاملاً.'
-          : 'تم تحليل الوجه في ${plan.focusTrack!.keyframes.length} عينة وحُفظت خطة التأطير. هذا ليس تصنيفاً صوتياً مؤكداً للمتحدث النشط.';
+          ? cutawanText(context, 'لم تتوفر ثقة كافية لتحديد وجه مستمر؛ حُفظت خطة إظهار المشهد كاملاً.')
+          : cutawanText(context, 'تم تحليل الوجه في ${plan.focusTrack!.keyframes.length} عينة وحُفظت خطة التأطير. هذا ليس تصنيفاً صوتياً مؤكداً للمتحدث النشط.');
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(message)),
       );
@@ -1121,7 +1121,7 @@ class _ReviewPageState extends State<ReviewPage> {
                       Text(project.title, maxLines: 2, overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900)),
                       const SizedBox(height: 4),
-                      Text(_workflowStageLabel(project),
+                      Text(cutawanText(context, _workflowStageLabel(project)),
                           style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
                     ],
                   ),
@@ -1318,13 +1318,13 @@ class _ReviewPageState extends State<ReviewPage> {
               child: ExpansionTile(
                 key: ValueKey<String>('review-transcript-${project.id}'),
                 leading: const Icon(Icons.graphic_eq_rounded),
-                title: Text(transcript == null ? 'التفريغ الصوتي' : 'التفريغ الصوتي · ${transcript.words.length} كلمة'),
+                title: Text(cutawanText(context, transcript == null ? 'التفريغ الصوتي' : 'التفريغ الصوتي · ${transcript.words.length} كلمة')),
                 subtitle: Text(
                   transcript == null
-                      ? 'لم يتم التفريغ بعد'
+                      ? cutawanText(context, 'لم يتم التفريغ بعد')
                       : transcript.wordTimingReliable
-                          ? '${transcript.language} · توقيت الكلمات موثوق'
-                          : '${transcript.language} · توقيت الكلمات غير موثوق',
+                          ? cutawanText(context, '${transcript.language} · توقيت الكلمات موثوق')
+                          : cutawanText(context, '${transcript.language} · توقيت الكلمات غير موثوق'),
                 ),
                 childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                 children: [
@@ -1334,7 +1334,7 @@ class _ReviewPageState extends State<ReviewPage> {
                     Align(
                       alignment: AlignmentDirectional.centerStart,
                       child: Text(
-                        transcript.text.isEmpty ? 'لم ينتج المحرك نصًا قابلًا للعرض.' : transcript.text,
+                        transcript.text.isEmpty ? cutawanText(context, 'لم ينتج المحرك نصًا قابلًا للعرض.') : transcript.text,
                         textDirection: transcript.language.toLowerCase().startsWith('ar')
                             ? TextDirection.rtl
                             : TextDirection.ltr,
@@ -1343,8 +1343,8 @@ class _ReviewPageState extends State<ReviewPage> {
                     const SizedBox(height: 8),
                     Text(
                       transcript.wordTimingReliable
-                          ? 'يمكن استخدام توقيت الكلمات في اكتشاف المقاطع.'
-                          : 'حُفظ النص، لكن اكتشاف المقاطع معطّل لحماية دقة القصّ.',
+                          ? cutawanText(context, 'يمكن استخدام توقيت الكلمات في اكتشاف المقاطع.')
+                          : cutawanText(context, 'حُفظ النص، لكن اكتشاف المقاطع معطّل لحماية دقة القصّ.'),
                       style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
                     ),
                   ],
@@ -1369,8 +1369,8 @@ class _ReviewPageState extends State<ReviewPage> {
                   else ...[
                     Text(
                       reframePlan.focusTrack == null
-                          ? 'وضع آمن: إظهار المشهد كاملاً. ${reframePlan.fallbackReason ?? ''}'
-                          : 'مسار وجه أمامي · ثقة ${(reframePlan.focusTrack!.averageConfidence * 100).round()}% · تغطية ${(reframePlan.focusTrack!.coverage * 100).round()}% · ${reframePlan.focusTrack!.keyframes.length} نقطة تركيز',
+                          ? cutawanText(context, 'وضع آمن: إظهار المشهد كاملاً. ${reframePlan.fallbackReason ?? ''}')
+                          : cutawanText(context, 'مسار وجه أمامي · ثقة ${(reframePlan.focusTrack!.averageConfidence * 100).round()}% · تغطية ${(reframePlan.focusTrack!.coverage * 100).round()}% · ${reframePlan.focusTrack!.keyframes.length} نقطة تركيز'),
                     ),
                     const SizedBox(height: 6),
                     Text(cutawanText(context, 'التحليل البصري يتتبع موضع الوجه الأمامي فقط؛ لا يثبت هوية المتحدث النشط من الصوت والصورة.'),
