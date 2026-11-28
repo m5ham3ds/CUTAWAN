@@ -823,11 +823,6 @@ String? _translateDynamicEnglish(String source) {
     return 'Progress: ' + source.substring(progressPrefix.length);
   }
 
-  const downloadedPrefix = 'تم تنزيل ';
-  if (source.startsWith(downloadedPrefix)) {
-    return 'Downloaded ' + source.substring(downloadedPrefix.length);
-  }
-
   const downloadPrefix = 'تم تنزيل ';
   if (source.startsWith(downloadPrefix)) {
     final value = source.substring(downloadPrefix.length);
@@ -889,6 +884,48 @@ String? _translateDynamicEnglish(String source) {
   if (source.startsWith(trackConfidencePrefix)) {
     return 'Front-facing face track · confidence ' +
         source.substring(trackConfidencePrefix.length);
+  }
+
+  const pipelinePrefix = 'اكتمل خط المعالجة: ';
+  const newFileSeparator = ' ملف MP4 جديد، ';
+  const restoredSeparator = ' نتيجة مستعادة، ';
+  const candidatesSuffix = ' مقطع مقترح.';
+  if (source.startsWith(pipelinePrefix) && source.endsWith(candidatesSuffix)) {
+    final parts = source.substring(pipelinePrefix.length).split(newFileSeparator);
+    if (parts.length == 2) {
+      final counts = parts[1].split(restoredSeparator);
+      if (counts.length == 2 && counts[1].endsWith(candidatesSuffix)) {
+        final suggested = counts[1].substring(
+          0,
+          counts[1].length - candidatesSuffix.length,
+        );
+        return 'Processing completed: ' + parts[0] +
+            ' new MP4 files, ' + counts[0] +
+            ' recovered results, and ' + suggested + ' suggested clips.';
+      }
+    }
+  }
+
+  const selectedExportPrefix = 'اكتمل إخراج المقطع المحدد: ';
+  const selectedNewFilesSeparator = ' ملف جديد؛ تم الاحتفاظ بـ ';
+  const selectedOldFilesSuffix = ' مخرجاً آخر بعد التحقق منه.';
+  if (source.startsWith(selectedExportPrefix) &&
+      source.endsWith(selectedOldFilesSuffix)) {
+    final parts = source.substring(selectedExportPrefix.length)
+        .split(selectedNewFilesSeparator);
+    if (parts.length == 2 && parts[1].endsWith(selectedOldFilesSuffix)) {
+      final retained = parts[1].substring(
+        0,
+        parts[1].length - selectedOldFilesSuffix.length,
+      );
+      return 'Selected clip export completed: ' + parts[0] +
+          ' new files; retained ' + retained + ' other verified outputs.';
+    }
+  }
+
+  const failedStagePrefix = 'تعذّر في ';
+  if (source.startsWith(failedStagePrefix)) {
+    return 'Failed during ' + source.substring(failedStagePrefix.length);
   }
 
   const enginePrefix = 'اكتمل التفريغ عبر ';
