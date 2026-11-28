@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../design/app_palette.dart';
 import '../../design/app_tokens.dart';
 import '../../domain/project_contract.dart';
+import '../../l10n/app_strings.dart';
 
 String formatCutawanBytes(int bytes) {
   if (bytes <= 0) return 'غير متاح';
@@ -39,7 +40,7 @@ class CutawanStatusNote extends StatelessWidget {
           const SizedBox(width: 11),
           Expanded(
             child: Text(
-              text,
+              cutawanText(context, text),
               style: theme.textTheme.bodySmall?.copyWith(
                 color: palette.secondaryText,
               ),
@@ -75,7 +76,7 @@ class CutawanEyebrow extends StatelessWidget {
           const SizedBox(width: 7),
         ],
         Text(
-          text.toUpperCase(),
+          cutawanText(context, text).toUpperCase(),
           style: AppType.kicker.copyWith(color: palette.mutedText),
         ),
       ],
@@ -128,14 +129,14 @@ class CutawanSummaryLine extends StatelessWidget {
         children: [
           Expanded(
             child: Text(
-              label,
+              cutawanText(context, label),
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                     color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
             ),
           ),
           const SizedBox(width: 12),
-          Text(value, style: Theme.of(context).textTheme.labelLarge),
+          Text(cutawanText(context, value), style: Theme.of(context).textTheme.labelLarge),
         ],
       ),
     );
@@ -186,7 +187,7 @@ class CutawanMetricCard extends StatelessWidget {
           ),
           const SizedBox(height: 3),
           Text(
-            label,
+            cutawanText(context, label),
             style: theme.textTheme.labelSmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
@@ -235,7 +236,7 @@ class CutawanStatusBadge extends StatelessWidget {
           ),
           const SizedBox(width: 7),
           Text(
-            label,
+            cutawanText(context, label),
             style: theme.textTheme.labelSmall?.copyWith(
               color: color,
               fontWeight: FontWeight.w800,
@@ -283,13 +284,13 @@ class CutawanEmptyState extends StatelessWidget {
           ),
           const SizedBox(height: 17),
           Text(
-            title,
+            cutawanText(context, title),
             textAlign: TextAlign.center,
             style: theme.textTheme.titleLarge,
           ),
           const SizedBox(height: 7),
           Text(
-            description,
+            cutawanText(context, description),
             textAlign: TextAlign.center,
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
@@ -299,7 +300,7 @@ class CutawanEmptyState extends StatelessWidget {
             const SizedBox(height: 19),
             FilledButton.tonal(
               onPressed: onAction,
-              child: Text(action!),
+              child: Text(cutawanText(context, action!)),
             ),
           ],
         ],
