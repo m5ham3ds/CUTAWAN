@@ -177,6 +177,7 @@ class MainActivity : FlutterActivity() {
             .setMethodCallHandler { call, result ->
                 when (call.method) {
                     "requestNotificationPermission" -> requestNotificationPermission(result)
+                    "openNotificationSettings" -> openNotificationSettings(result)
                     "setNotificationLanguage" -> setNotificationLanguage(call, result)
                     "showProcessingNotification" -> showProcessingNotification(call, result)
                     "finishProcessingNotification" -> finishProcessingNotification(call, result)
@@ -2758,6 +2759,31 @@ class MainActivity : FlutterActivity() {
                 error.message ?: "Could not finish the processing notification.",
                 null
             )
+        }
+    }
+
+    private fun openNotificationSettings(result: MethodChannel.Result) {
+        try {
+            val settingsIntent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+            }
+            startActivity(settingsIntent)
+            result.success(true)
+        } catch (error: Exception) {
+            try {
+                val appDetailsIntent = Intent(
+                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.fromParts("package", packageName, null)
+                )
+                startActivity(appDetailsIntent)
+                result.success(true)
+            } catch (fallbackError: Exception) {
+                result.error(
+                    "NOTIFICATION_SETTINGS_UNAVAILABLE",
+                    fallbackError.message ?: error.message ?: "Could not open app notification settings.",
+                    null
+                )
+            }
         }
     }
 
