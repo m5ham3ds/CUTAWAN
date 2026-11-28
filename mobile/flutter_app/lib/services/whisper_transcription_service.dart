@@ -23,6 +23,11 @@ class WhisperTranscriptionService {
   static const _energyWindowSamples = _sampleRate;
   static const _energyProgressWeight = 10;
 
+  Future<bool> hasInstalledModel() async =>
+      await _modelManager.findCatalogModel(model) != null;
+
+  void close() => _modelManager.close();
+
   Future<CutawanTranscript> transcribeVideo({
     required String sourceUri,
     required int sourceDurationMs,
