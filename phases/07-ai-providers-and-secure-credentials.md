@@ -117,3 +117,50 @@ Automated evidence:
 - APK artifact ID `14687879427`, size 57,695,187 bytes, archive SHA-256 `c7e914e2bd3f6bc6f97acf58b56d7835c4886449963723eac5ff215e70484d47`.
 
 Still required before Phase 7 device acceptance: verify real Android Keystore encryption, backup behavior, key rotation/deletion and remote-consent interaction on an Android device. Mock-store unit tests and CI compilation are not substitutes for those checks.
+
+## Implementation addendum — task-level routing, direct IDs and Deepgram (2026-11-28)
+
+**Code committed to `main`; the matching ARM64 workflow is pending. This addendum records code, not physical/account acceptance.**
+
+### Task-level tool selection
+
+- `AiCredentialStore` persists separate preferences for `transcription` and `annotation`; both default to `auto`.
+- Transcription can explicitly select on-device Whisper or cloud Deepgram. In automatic mode, the pipeline prefers installed local Whisper and uses Deepgram only when Whisper is unavailable and both the Deepgram credential and the separate audio-consent flag are present.
+- Editorial annotation can explicitly select local Qwen or the selected cloud provider. Automatic mode uses local Qwen when installed, and otherwise uses the cloud model only when the provider model, credential/configuration and text-consent gate are ready.
+- Changing either task selection requires an explicit confirmation dialog. The two tasks are independent.
+- The transcription-engine identity is included in the transcription checkpoint fingerprint so a saved Whisper transcript is not silently reused after choosing Deepgram (or vice versa).
+- Candidate discovery remains deterministic. If optional Qwen/cloud annotation fails, the deterministic candidate set is retained and the error is surfaced.
+
+### Exact model-ID resolution
+
+The Models Center now accepts an exact model ID even when a provider's account-wide list cannot be fetched or does not show that entry:
+
+- OpenAI: retrieve `/models/{model_id}` on the fixed OpenAI API host.
+- Gemini: retrieve `/models/{model_id}` from the fixed `v1beta` Generative Language API host; the `models/` resource prefix is normalized.
+- Hugging Face: retrieve the exact `owner/model` Hub record with inference metadata using `/api/models/{owner}/{model}?expand=inference`. The ID is then available for the usual model completion test; a Hub record alone does not prove that it is currently routable or supports chat completion.
+- OpenAI-compatible services: retrieve `/models/{model_id}` against the configured endpoint, including an endpoint value currently entered in the screen.
+
+The user should run **اختبار الاتصال** after locating a model. Discovering model metadata is not a guarantee of chat-task compatibility, quota, price or account entitlement.
+
+### Deepgram speech-to-text
+
+- Added `DeepgramTranscriptionService` as a distinct speech transcription adapter, not as an editorial-annotation provider.
+- The Models Center stores the Deepgram API key using the same secure credential storage boundary and supports model-ID editing/catalog selection.
+- Public STT catalog discovery calls `GET https://api.deepgram.com/v1/models`; Deepgram documents that this public catalog endpoint does not require a key and returns canonical model names. See [Deepgram Model Metadata](https://developers.deepgram.com/guides/fundamentals/model-metadata).
+- A transcription request requires both a saved key and a separate user consent for audio upload. It uses the `Authorization: Token` header and sends only the extracted WAV bytes to `/v1/listen`; the original video is not uploaded. Deepgram's authentication format is documented at [Deepgram Authentication](https://developers.deepgram.com/guides/fundamentals/authenticating).
+- The response parser converts Deepgram's word-level `start`, `end` and confidence values into CUTAWAN's transcript contract, rebuilds sentence/pause segments, and retains the on-device visual samples returned by audio extraction.
+- Temporary WAV audio is deleted after the request, including failed requests. Provider response bodies and tokens are not written to logs.
+
+### New automated coverage
+
+- Task preference defaults, separate stored choices, and invalid task/tool combinations.
+- Deepgram API-key/model storage and separate audio consent isolation.
+- Direct ID retrieval for OpenAI, Gemini, Hugging Face and a configured local compatible endpoint.
+- Deepgram public model catalog parsing, word-level timing conversion, contract validation, and rejection of responses without word timings.
+
+### Boundaries still open
+
+- The Deepgram catalog lists public STT models. Private custom project models and project-specific model metadata are not yet exposed by the UI.
+- No production Deepgram, OpenAI, Gemini or Hugging Face account/key has been used for real-billing acceptance in this code change. Model access, language quality (especially Arabic), rate limits and costs require account-level testing.
+- The current adapter treats Deepgram output as a word-timed transcript. It does not yet attach speaker diarization to the transcript contract.
+- Physical Android Keystore/key-rotation, audio-consent revocation during an in-flight upload, network interruption, long-file memory/thermal behavior and real Arabic word-time accuracy remain acceptance work.
