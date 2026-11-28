@@ -862,8 +862,8 @@ class _ModelsPageState extends State<ModelsPage> {
             const SizedBox(height: 6),
             Text(
               _progress == null
-                  ? 'جارٍ تجهيز النموذج…'
-                  : 'اكتمل ${(_progress! * 100).round()}%',
+                  ? cutawanText(context, 'جارٍ تجهيز النموذج…')
+                  : cutawanText(context, 'اكتمل ${(_progress! * 100).round()}%'),
               style: theme.textTheme.bodySmall,
             ),
           ],
@@ -935,7 +935,7 @@ class _ModelsPageState extends State<ModelsPage> {
             initialValue: _provider,
             isExpanded: true,
             decoration: const InputDecoration(
-              labelText: 'المزوّد',
+              labelText: cutawanText(context, 'المزوّد'),
               prefixIcon: Icon(Icons.cloud_queue_outlined),
             ),
             items: AiProviderCatalog.providers.map((item) =>
@@ -952,7 +952,7 @@ class _ModelsPageState extends State<ModelsPage> {
               controller: _baseUrlController,
               keyboardType: TextInputType.url,
               decoration: const InputDecoration(
-                labelText: 'عنوان الخدمة',
+                labelText: cutawanText(context, 'عنوان الخدمة'),
                 hintText: 'https://provider.example.com/v1/',
                 prefixIcon: Icon(Icons.link),
               ),
@@ -966,9 +966,9 @@ class _ModelsPageState extends State<ModelsPage> {
             enableSuggestions: false,
             decoration: InputDecoration(
               labelText: provider.keyLabel,
-              hintText: _keySaved
+              hintText: cutawanText(context, _keySaved
                   ? 'المفتاح محفوظ — أدخل مفتاحاً جديداً للاستبدال'
-                  : 'أدخل مفتاح API',
+                  : 'أدخل مفتاح API'),
               prefixIcon: const Icon(Icons.key_outlined),
             ),
           ),
@@ -1025,7 +1025,7 @@ class _ModelsPageState extends State<ModelsPage> {
               initialValue: _selectedRemoteModel,
               isExpanded: true,
               decoration: const InputDecoration(
-                labelText: 'النموذج الافتراضي',
+                labelText: cutawanText(context, 'النموذج الافتراضي'),
                 prefixIcon: Icon(Icons.auto_awesome),
               ),
               items: _remoteModels.map((model) {
@@ -1090,13 +1090,13 @@ class _ModelsPageState extends State<ModelsPage> {
             LayoutBuilder(
               builder: (context, constraints) {
                 final titleWidget = Text(
-                  title,
+                  cutawanText(context, title),
                   style: theme.textTheme.titleMedium
                       ?.copyWith(fontWeight: FontWeight.w800),
                 );
                 final statusChip = Chip(
                   visualDensity: VisualDensity.compact,
-                  label: Text(installed ? 'متحقق' : 'غير مثبت'),
+                  label: Text(cutawanText(context, installed ? 'متحقق' : 'غير مثبت')),
                 );
                 if (constraints.maxWidth < 360) {
                   return Column(
@@ -1135,10 +1135,10 @@ class _ModelsPageState extends State<ModelsPage> {
               },
             ),
             const SizedBox(height: 8),
-            Text(description),
+            Text(cutawanText(context, description)),
             const SizedBox(height: 6),
             Text(
-              metadata,
+              cutawanText(context, metadata),
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -1148,7 +1148,7 @@ class _ModelsPageState extends State<ModelsPage> {
               FilledButton.tonalIcon(
                 onPressed: _busy ? null : installed ? null : onInstall,
                 icon: const Icon(Icons.download_outlined),
-                label: Text(installed ? 'مثبت' : 'تنزيل والتحقق'),
+                label: Text(cutawanText(context, installed ? 'مثبت' : 'تنزيل والتحقق')),
               ),
               if (installed) ...[
                 TextButton.icon(
