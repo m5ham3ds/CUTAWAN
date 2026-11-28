@@ -153,10 +153,11 @@ String cutawanJobStatusLabel(ProjectJobStatus status) => switch (status) {
 };
 
 String cutawanStageLabel(BuildContext context, String stage) {
-  final label = switch (stage.toLowerCase()) {
+  final normalized = stage.toLowerCase().split('_').first;
+  final label = switch (normalized) {
     'queued' || 'pending' => 'في قائمة الانتظار',
-    'inspecting' => 'فحص الفيديو',
-    'transcribing' => 'التفريغ الصوتي',
+    'inspecting' || 'measuring' => 'فحص الفيديو',
+    'transcribing' || 'extracting' || 'uploading' => 'التفريغ الصوتي',
     'discovering' || 'candidates' => 'اكتشاف المقاطع',
     'reframing' || 'reframe' => 'تحليل التأطير',
     'captioning' => 'إعداد الترجمة',
@@ -165,6 +166,7 @@ String cutawanStageLabel(BuildContext context, String stage) {
     'complete' || 'completed' => 'مكتمل',
     'failed' => 'فشل',
     'cancelled' => 'متوقف',
+    'source' || 'prepared' => 'جاهز لبدء المعالجة',
     _ => stage,
   };
   return cutawanText(context, label);
