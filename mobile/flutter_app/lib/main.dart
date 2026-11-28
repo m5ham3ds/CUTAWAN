@@ -1,10 +1,24 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:video_player/video_player.dart';
 
 import 'app.dart';
 
+const _skipIntroForIntegrationTests = bool.fromEnvironment(
+  'CUTAWAN_DISABLE_INTRO',
+);
+
 Future<void> main() async {
   final binding = WidgetsFlutterBinding.ensureInitialized();
+
+  // Emulator parity tests exercise rendering, not the branded video intro.
+  // Starting directly avoids holding Flutter's first frame while the
+  // emulator initializes an unrelated video-player texture.
+  if (_skipIntroForIntegrationTests) {
+    runApp(const CutawanApp());
+    return;
+  }
 
   // Keep Android's plain launch background visible until the first video
   // frame is ready. This prevents a still logo or placeholder screen.
@@ -21,7 +35,7 @@ Future<void> main() async {
     await controller.setVolume(0);
   } catch (_) {
     try {
-      await introController?.dispose();
+      await introController?.dispose().timeout(const Duration(seconds: 3));
     } catch (_) {
       // Continue to the dashboard if the intro asset cannot be prepared.
     }
