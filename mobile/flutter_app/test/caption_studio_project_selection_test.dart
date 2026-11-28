@@ -260,7 +260,9 @@ void main() {
       );
       expect(tester.getSize(preview).height, lessThan(400));
 
-      await tester.drag(scrollable, const Offset(0, -3600));
+      final scrollPosition =
+          tester.state<ScrollableState>(scrollable).position;
+      scrollPosition.jumpTo(scrollPosition.pixels + 240);
       await tester.pumpAndSettle();
       pinnedTitleTop = tester.getTopLeft(previewTitle).dy;
       expect(pinnedTitleTop, inInclusiveRange(0, 40));
