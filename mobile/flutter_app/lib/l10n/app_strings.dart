@@ -563,6 +563,22 @@ const Map<String, String> _pageEnglish = {
   "حالة تصدير المقاطع في CUTAWAN": "CUTAWAN video export progress",
   "المعالجة": "Processing",
   "مكتمل": "Completed",
+  "فحص الفيديو": "Inspecting video",
+  "اكتشاف المقاطع": "Discovering clips",
+  "تحليل التأطير": "Analysing framing",
+  "إعداد الترجمة": "Preparing captions",
+  "التصدير": "Exporting",
+  "التحقق من النتائج": "Validating results",
+  "في قائمة الانتظار": "Queued",
+  "جارٍ حساب المساحة…": "Calculating storage…",
+  "تعذّر قراءة مساحة التخزين": "Could not read storage usage",
+  "تعذّر قراءة سجل المشاريع: ": "Could not read project history: ",
+  "غير متاح": "Not available",
+  "إيقاف": "Off",
+  "المقطع المحدد · ": "Selected clip · ",
+  "إضافة مقطع إلى ": "Add clip to ",
+  "تقدم ": "Progress: ",
+  "تقدم المعالجة": "Processing progress",
 };
 
 const Map<String, String> _dynamicPrefixes = {
