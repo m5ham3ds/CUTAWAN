@@ -908,7 +908,14 @@ String cutawanText(BuildContext context, String source) {
   final locale = Localizations.localeOf(context);
 
   if (locale.languageCode == 'ar') {
-    return _arabicByEnglish[source] ?? source;
+    final direct = _arabicByEnglish[source];
+    if (direct != null) return direct;
+    for (final entry in _dynamicPrefixes.entries) {
+      if (source.startsWith(entry.value)) {
+        return entry.key + source.substring(entry.value.length);
+      }
+    }
+    return source;
   }
 
   // Standalone widget tests use Flutter's en_US default unless they opt into
