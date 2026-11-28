@@ -742,11 +742,11 @@ void fullPageTabOrderTests() {
       find.ancestor(
         of: find.text('حفظ'),
         matching: find.byType(FilledButton),
-      ).first,
+      ),
       find.ancestor(
         of: find.text('جلب النماذج'),
         matching: find.byType(OutlinedButton),
-      ).first,
+      ),
       find.ancestor(
         of: find.text('تحديث حالة النماذج'),
         matching: find.byType(TextButton),
