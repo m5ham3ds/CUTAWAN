@@ -4,6 +4,7 @@ import 'package:cutawan_mobile/domain/transcript_contract.dart';
 import 'package:cutawan_mobile/screens/features/caption_studio_page.dart';
 import 'package:cutawan_mobile/services/local_project_repository.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class _MemoryCaptionRepository extends LocalProjectRepository {
@@ -190,6 +191,11 @@ void main() {
         MaterialApp(
           locale: const Locale('ar'),
           supportedLocales: const [Locale('ar'), Locale('en')],
+          localizationsDelegates: const [
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
           home: Scaffold(
             body: TickerMode(
               enabled: false,
