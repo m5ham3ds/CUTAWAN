@@ -19,6 +19,7 @@ void main() {
       switch (call.method) {
         case 'requestNotificationPermission':
           return notificationsEnabled;
+        case 'openNotificationSettings':
         case 'setNotificationLanguage':
         case 'showProcessingNotification':
         case 'finishProcessingNotification':
@@ -49,6 +50,11 @@ void main() {
 
     expect(calls.single.method, 'setNotificationLanguage');
     expect(calls.single.arguments, {'language': 'ar'});
+  });
+
+  test('blocked permission can open the Android notification settings page', () async {
+    expect(await NotificationPermissionService.openSettings(), isTrue);
+    expect(calls.single.method, 'openNotificationSettings');
   });
 
   test('processing notifications carry the project, stage and bounded progress', () async {
