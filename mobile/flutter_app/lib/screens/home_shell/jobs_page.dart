@@ -171,9 +171,12 @@ class _JobsPageState extends State<JobsPage> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              backgroundCancellationRequested
-                  ? 'تم حفظ الإيقاف وإرسال أمر إلغاء عامل الخلفية لهذا المشروع.'
-                  : 'تم حفظ طلب الإيقاف؛ لم يتأكد الاتصال بعامل الخلفية، وستُراجع حالة المهمة عند العودة إلى التطبيق.',
+              cutawanText(
+                context,
+                backgroundCancellationRequested
+                    ? 'تم حفظ الإيقاف وإرسال أمر إلغاء عامل الخلفية لهذا المشروع.'
+                    : 'تم حفظ طلب الإيقاف؛ لم يتأكد الاتصال بعامل الخلفية، وستُراجع حالة المهمة عند العودة إلى التطبيق.',
+              ),
             ),
           ),
         );
@@ -200,9 +203,12 @@ class _JobsPageState extends State<JobsPage> {
       builder: (dialogContext) => AlertDialog(
         title: Text(cutawanText(context, 'حذف المشروع')),
         content: Text(
-          isDownloadedFile
-              ? 'سيُحذف المشروع ونسخة الفيديو التي نزّلها Cutawan من مساحة التطبيق. لا يمكن التراجع عن ذلك.'
-              : 'سيُحذف سجل المشروع فقط. ملفك الأصلي في مزود الملفات لن يتغير.',
+          cutawanText(
+            context,
+            isDownloadedFile
+                ? 'سيُحذف المشروع ونسخة الفيديو التي نزّلها Cutawan من مساحة التطبيق. لا يمكن التراجع عن ذلك.'
+                : 'سيُحذف سجل المشروع فقط. ملفك الأصلي في مزود الملفات لن يتغير.',
+          ),
         ),
         actions: [
           TextButton(
@@ -492,15 +498,18 @@ class _JobsPageState extends State<JobsPage> {
                   ),
                   const SizedBox(height: 7),
                   Text(
-                    status == ProjectJobStatus.running
-                        ? 'يتم تحديث الحالة مع تقدم المعالجة.'
-                        : status == ProjectJobStatus.failed
-                            ? 'احتفظ التطبيق بالمرحلة السابقة؛ افتح المراجعة لمحاولة الاستئناف.'
-                            : status == ProjectJobStatus.cancelled
-                                ? 'يمكن العودة إلى المراجعة وتشغيل خط المعالجة مجدداً.'
-                                : status == ProjectJobStatus.completed
-                                    ? 'اكتملت المعالجة؛ افتح المراجعة لمشاهدة المقاطع المُخرجة.'
-                                    : 'المشروع محفوظ وجاهز لبدء خط المعالجة من صفحة المراجعة.',
+                    cutawanText(
+                      context,
+                      status == ProjectJobStatus.running
+                          ? 'يتم تحديث الحالة مع تقدم المعالجة.'
+                          : status == ProjectJobStatus.failed
+                              ? 'احتفظ التطبيق بالمرحلة السابقة؛ افتح المراجعة لمحاولة الاستئناف.'
+                              : status == ProjectJobStatus.cancelled
+                                  ? 'يمكن العودة إلى المراجعة وتشغيل خط المعالجة مجدداً.'
+                                  : status == ProjectJobStatus.completed
+                                      ? 'اكتملت المعالجة؛ افتح المراجعة لمشاهدة المقاطع المُخرجة.'
+                                      : 'المشروع محفوظ وجاهز لبدء خط المعالجة من صفحة المراجعة.',
+                    ),
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: scheme.onSurfaceVariant,
                     ),
@@ -530,7 +539,7 @@ class _JobsPageState extends State<JobsPage> {
                   key: ValueKey('open-review-${project.id}'),
                   onPressed: busy ? null : widget.onOpenReview,
                   icon: Icon(actionIcon),
-                  label: Text(_actionLabel(status)),
+                  label: Text(cutawanText(context, _actionLabel(status))),
                 ),
                 IconButton.outlined(
                   key: ValueKey('delete-project-${project.id}'),
