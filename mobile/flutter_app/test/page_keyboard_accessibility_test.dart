@@ -887,9 +887,15 @@ void fullPageTabOrderTests() {
       await tester.pumpAndSettle();
       expect(gateway.listCalls, 1);
 
-      // Fetch is already covered in the page-wide Tab inventory. This test
-      // focuses on the conditional action that only exists after a model is
-      // returned by the provider.
+      // Fetching the catalog only discovers choices. The user selects the
+      // model explicitly before the conditional connection-test action appears.
+      final modelPicker = find.byType(DropdownButtonFormField<String>).last;
+      await revealModelsListTarget(tester, modelPicker);
+      await tester.tap(modelPicker);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('CUTAWAN test model').last);
+      await tester.pumpAndSettle();
+
       final testModelLabel = find.text('اختبار الاتصال');
       await revealModelsListTarget(tester, testModelLabel);
       expect(testModelLabel, findsOneWidget);

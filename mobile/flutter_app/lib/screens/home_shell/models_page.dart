@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 
@@ -8,6 +9,8 @@ import 'package:whisper_cpp_flutter_plus/whisper_cpp_flutter_plus.dart';
 import '../../services/ai_model_gateway.dart';
 import '../../services/deepgram_transcription_service.dart';
 import '../../services/android_video_picker.dart';
+import '../../services/model_download_service.dart';
+import '../../services/notification_permission_service.dart';
 import '../../services/qwen_model_manager.dart';
 import 'shared_ui_primitives.dart';
 
@@ -53,6 +56,8 @@ class _ModelsPageState extends State<ModelsPage> {
   AiProviderId _provider = AiProviderId.openAi;
   List<AiModelChoice> _remoteModels = [];
   String? _selectedRemoteModel;
+  AiModelChoice? _pendingRemoteModel;
+  bool _remoteModelTestPassed = false;
   String _executionMode = 'local';
   String? _providerMessage;
   String? _providerError;
@@ -73,12 +78,15 @@ class _ModelsPageState extends State<ModelsPage> {
   bool _audioCloudConsent = false;
   List<DeepgramModelChoice> _deepgramModels = [];
   double? _progress;
+  String? _activeDownloadModelId;
+  Timer? _downloadStatusTimer;
 
   @override
   void initState() {
     super.initState();
     _refreshModels();
     _loadProviderPreferences();
+    _restoreModelDownloadState();
   }
 
   @override
@@ -88,6 +96,9 @@ class _ModelsPageState extends State<ModelsPage> {
     _modelIdController.dispose();
     _deepgramKeyController.dispose();
     _deepgramModelController.dispose();
+    _downloadStatusTimer?.cancel();
+    // Disposing this screen only stops UI polling. WorkManager owns the
+    // download and continues it when the route or app is closed.
     _whisper.close();
     _gateway.close();
     super.dispose();
@@ -136,6 +147,8 @@ class _ModelsPageState extends State<ModelsPage> {
       _provider = provider;
       _remoteModels = [];
       _selectedRemoteModel = null;
+      _pendingRemoteModel = null;
+      _remoteModelTestPassed = false;
       _providerMessage = null;
       _providerError = null;
       _error = null;
@@ -183,64 +196,192 @@ class _ModelsPageState extends State<ModelsPage> {
   }
 
   Future<void> _downloadWhisper() async {
-    if (_busy) {
-      return;
+    final model = WhisperModelCatalog.base;
+    final root = await _whisper.directory;
+    await _startManagedModelDownload(
+      modelId: 'whisper-base',
+      displayName: 'Whisper Base',
+      url: model.url,
+      targetPath: '${root.path}${Platform.pathSeparator}${model.fileName}',
+      expectedBytes: model.approximateBytes,
+      expectedSha256: model.sha256,
+      requiredBytes: model.approximateBytes + 96 * 1024 * 1024,
+    );
+  }
+
+  Future<void> _downloadQwen() async {
+    final root = await _qwen.directory;
+    await _startManagedModelDownload(
+      modelId: QwenModelManager.modelId,
+      displayName: 'Qwen2.5 0.5B Instruct',
+      url: QwenModelManager.modelUrl,
+      targetPath:
+          '${root.path}${Platform.pathSeparator}${QwenModelManager.fileName}',
+      expectedBytes: QwenModelManager.modelBytes,
+      expectedSha256: QwenModelManager.sha256Hex,
+      requiredBytes: QwenModelManager.minimumFreeBytes,
+    );
+  }
+
+  Future<void> _startManagedModelDownload({
+    required String modelId,
+    required String displayName,
+    required String url,
+    required String targetPath,
+    required int expectedBytes,
+    required String expectedSha256,
+    required int requiredBytes,
+  }) async {
+    if (_busy) return;
+    if (!await _hasFreeSpace(requiredBytes)) return;
+
+    final notificationsEnabled = await NotificationPermissionService.request();
+    if (!mounted) return;
+    if (!notificationsEnabled) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(cutawanText(
+            context,
+            'لم تُمنح أذونات الإشعارات. سيستمر تنزيل النموذج في الخلفية، لكن قد لا يظهر إشعار التقدم.',
+          )),
+          action: SnackBarAction(
+            label: cutawanText(context, 'إعدادات الإشعارات'),
+            onPressed: () {
+              unawaited(NotificationPermissionService.openSettings());
+            },
+          ),
+        ),
+      );
     }
-    final required = WhisperModelCatalog.base.approximateBytes +
-        96 * 1024 * 1024;
-    if (!await _hasFreeSpace(required)) {
-      return;
-    }
+
     setState(() {
       _busy = true;
+      _activeDownloadModelId = modelId;
       _progress = 0;
       _error = null;
     });
     try {
-      await for (final update
-          in _whisper.downloadCatalogModel(WhisperModelCatalog.base)) {
-        if (mounted) {
-          setState(() => _progress = update.fraction);
-        }
+      await ModelDownloadService.start(
+        modelId: modelId,
+        displayName: displayName,
+        url: url,
+        targetPath: targetPath,
+        expectedBytes: expectedBytes,
+        expectedSha256: expectedSha256,
+      );
+      await _pollActiveModelDownload();
+      if (mounted && _activeDownloadModelId != null) {
+        _downloadStatusTimer?.cancel();
+        _downloadStatusTimer = Timer.periodic(
+          const Duration(seconds: 1),
+          (_) => unawaited(_pollActiveModelDownload()),
+        );
       }
-      await _refreshModels();
     } catch (error) {
       if (mounted) {
-        setState(() => _error = 'فشل تنزيل/التحقق من Whisper: $error');
-      }
-    } finally {
-      if (mounted) {
-        setState(() { _busy = false; _progress = null; });
+        setState(() {
+          _busy = false;
+          _activeDownloadModelId = null;
+          _progress = null;
+          _error = 'تعذّر بدء تنزيل $displayName: $error';
+        });
       }
     }
   }
 
-  Future<void> _downloadQwen() async {
-    if (_busy) {
-      return;
-    }
-    if (!await _hasFreeSpace(QwenModelManager.minimumFreeBytes)) {
-      return;
-    }
-    setState(() {
-      _busy = true;
-      _progress = 0;
-      _error = null;
-    });
+  Future<void> _restoreModelDownloadState() async {
     try {
-      await _qwen.download(onProgress: (update) {
-        if (mounted) {
-          setState(() => _progress = update.fraction);
+      final snapshots = await Future.wait([
+        ModelDownloadService.status('whisper-base'),
+        ModelDownloadService.status(QwenModelManager.modelId),
+      ]);
+      final activeDownloads =
+          snapshots.where((snapshot) => snapshot.isActive).toList();
+      if (!mounted) return;
+      if (activeDownloads.isEmpty) {
+        final failed = snapshots.where(
+          (snapshot) => snapshot.state == ModelDownloadState.failed,
+        ).toList();
+        if (failed.isNotEmpty && mounted) {
+          setState(() => _error =
+              'فشل تنزيل النموذج والتحقق من سلامته: ${failed.first.error ?? 'خطأ غير معروف'}');
+        }
+        return;
+      }
+      final active = activeDownloads.first;
+      setState(() {
+        _busy = true;
+        _activeDownloadModelId = active.modelId;
+        _progress = active.progress;
+      });
+      _downloadStatusTimer?.cancel();
+      _downloadStatusTimer = Timer.periodic(
+        const Duration(seconds: 1),
+        (_) => unawaited(_pollActiveModelDownload()),
+      );
+    } catch (_) {
+      // Non-Android test targets do not have a native WorkManager channel.
+    }
+  }
+
+  Future<void> _pollActiveModelDownload() async {
+    final modelId = _activeDownloadModelId;
+    if (modelId == null) return;
+    try {
+      final snapshot = await ModelDownloadService.status(modelId);
+      if (!mounted || _activeDownloadModelId != modelId) return;
+      if (snapshot.isActive) {
+        setState(() {
+          _busy = true;
+          _progress = snapshot.progress;
+        });
+        return;
+      }
+
+      _downloadStatusTimer?.cancel();
+      _downloadStatusTimer = null;
+      setState(() {
+        _busy = false;
+        _activeDownloadModelId = null;
+        _progress = null;
+        if (snapshot.state == ModelDownloadState.failed) {
+          _error = 'فشل تنزيل النموذج والتحقق من سلامته: ${snapshot.error ?? 'خطأ غير معروف'}';
+        } else if (snapshot.state == ModelDownloadState.cancelled) {
+          _error = 'أُلغي تنزيل النموذج.';
+        } else if (snapshot.state == ModelDownloadState.notFound) {
+          _error = 'تعذّر استعادة حالة تنزيل النموذج من Android.';
         }
       });
-      await _refreshModels();
+      if (snapshot.state == ModelDownloadState.succeeded) {
+        await _refreshModels();
+      }
     } catch (error) {
       if (mounted) {
-        setState(() => _error = 'فشل تنزيل/التحقق من Qwen: $error');
+        setState(() {
+          _busy = false;
+          _activeDownloadModelId = null;
+          _progress = null;
+          _error = 'تعذّر قراءة تقدم التنزيل: $error';
+        });
       }
-    } finally {
+      _downloadStatusTimer?.cancel();
+      _downloadStatusTimer = null;
+    }
+  }
+
+  Future<void> _cancelModelDownload() async {
+    final modelId = _activeDownloadModelId;
+    if (modelId == null) return;
+    try {
+      await ModelDownloadService.cancel(modelId);
       if (mounted) {
-        setState(() { _busy = false; _progress = null; });
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(cutawanText(context, 'أُرسل طلب إلغاء التنزيل.'))),
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        setState(() => _error = 'تعذّر إلغاء تنزيل النموذج: $error');
       }
     }
   }
@@ -299,6 +440,8 @@ class _ModelsPageState extends State<ModelsPage> {
       if (key.isNotEmpty) {
         await _credentials.saveApiKey(_provider, key);
         _apiKeyController.clear();
+        _remoteModelTestPassed = false;
+        _providerError = null;
       }
       final hasKey = await _credentials.hasApiKey(_provider);
       if (definition.keyRequired && !hasKey) {
@@ -342,6 +485,8 @@ class _ModelsPageState extends State<ModelsPage> {
           _keySaved = false;
           _remoteModels = [];
           _selectedRemoteModel = null;
+          _pendingRemoteModel = null;
+          _remoteModelTestPassed = false;
           if (switchedToLocal) _executionMode = 'local';
           _providerMessage = switchedToLocal
               ? 'حُذف مفتاح المزوّد والنموذج المحدد؛ عاد التنفيذ إلى المحلي.'
@@ -373,10 +518,12 @@ class _ModelsPageState extends State<ModelsPage> {
             : null,
       );
       final saved = await _credentials.readSelectedModel(_provider);
-      final selected = models.any((model) => model.id == saved)
-          ? saved
-          : models.first.id;
-      await _credentials.saveSelectedModel(_provider, selected!);
+      final selected = models.any((model) => model.id == saved) ? saved : null;
+      if (selected != null) {
+        await _credentials.saveSelectedModel(_provider, selected);
+      } else {
+        await _credentials.deleteSelectedModel(_provider);
+      }
       await _credentials.saveActiveProvider(_provider);
       if (!mounted) {
       return;
@@ -384,8 +531,10 @@ class _ModelsPageState extends State<ModelsPage> {
       setState(() {
         _remoteModels = models;
         _selectedRemoteModel = selected;
+        _remoteModelTestPassed = false;
+        _modelIdController.text = selected ?? '';
         _providerMessage =
-            'جُلبت ${models.length} نتيجة نموذج من حساب المزوّد. ليست كل النتائج بالضرورة نماذج محادثة.';
+            'جُلبت ${models.length} نتيجة. اختر النموذج الذي تريده ثم اختبر الاتصال قبل استخدامه.';
       });
     } catch (error) {
       if (mounted) {
@@ -408,6 +557,8 @@ class _ModelsPageState extends State<ModelsPage> {
       if (mounted) {
         setState(() {
           _selectedRemoteModel = value;
+          _pendingRemoteModel = null;
+          _remoteModelTestPassed = false;
           _modelIdController.text = value;
           _providerMessage = 'تم حفظ النموذج الافتراضي لهذا المزوّد.';
           _providerError = null;
@@ -442,11 +593,18 @@ class _ModelsPageState extends State<ModelsPage> {
         final excerpt = result.length > 220
             ? result.substring(0, 220)
             : result;
-        setState(() => _providerMessage = 'نجح الاتصال مع $model\n$excerpt');
+        setState(() {
+          _remoteModelTestPassed = true;
+          _providerMessage = 'نجح الاتصال مع $model\n$excerpt';
+          _providerError = null;
+        });
       }
     } catch (error) {
       if (mounted) {
-        setState(() => _providerError = 'فشل اختبار النموذج: $error');
+        setState(() {
+          _remoteModelTestPassed = false;
+          _providerError = 'فشل اختبار النموذج: $error';
+        });
       }
     } finally {
       if (mounted) {
@@ -461,7 +619,7 @@ class _ModelsPageState extends State<ModelsPage> {
         return 'رفض المزوّد الطلب. تحقق من صحة المفتاح وصلاحياته وإمكانية الوصول إلى النموذج.';
       }
       if (error.statusCode == 404 && _provider == AiProviderId.huggingFace) {
-        return 'لم يُعثر على هذا المعرّف ضمن نماذج المحادثة المتاحة عبر Hugging Face Inference Providers. وجود مستودع في Hub وحده لا يعني أن Router يقدّم له خدمة استدلال.';
+        return 'تعذّر العثور على مستودع بهذا المعرّف في Hugging Face Hub. تأكد من كتابة المعرّف ومن أن المستودع عام أو أن الرمز يملك صلاحية الوصول إليه.';
       }
       if (error.statusCode == 404) {
         return 'لم يعثر المزوّد على هذا النموذج ضمن النماذج المتاحة لمفتاحك أو مشروعك.';
@@ -497,6 +655,7 @@ class _ModelsPageState extends State<ModelsPage> {
     setState(() {
       _remoteBusy = true;
       _findingModel = true;
+      _pendingRemoteModel = null;
       _providerMessage = null;
       _providerError = null;
     });
@@ -508,17 +667,11 @@ class _ModelsPageState extends State<ModelsPage> {
             ? _baseUrlController.text.trim()
             : null,
       );
-      await _credentials.saveSelectedModel(_provider, model.id);
-      await _credentials.saveActiveProvider(_provider);
       if (!mounted) return;
       setState(() {
-        _selectedRemoteModel = model.id;
-        _remoteModels = [
-          model,
-          ..._remoteModels.where((item) => item.id != model.id),
-        ];
-        _providerMessage =
-            'تم العثور على المعرّف الدقيق ${model.id}. اختبر الاتصال قبل اعتماده للمهمة.';
+        // Discovery is deliberately non-destructive: do not save the model or
+        // switch the active provider until the user confirms Add.
+        _pendingRemoteModel = model;
       });
     } catch (error) {
       if (mounted) {
@@ -532,6 +685,83 @@ class _ModelsPageState extends State<ModelsPage> {
         });
       }
     }
+  }
+
+  Future<void> _addPendingRemoteModel() async {
+    final model = _pendingRemoteModel;
+    if (model == null || _remoteBusy) return;
+    final availabilityWarning =
+        _provider == AiProviderId.huggingFace &&
+        model.isAvailableForInference != true;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(cutawanText(dialogContext, 'تأكيد إضافة النموذج')),
+        content: Text(
+          cutawanText(dialogContext, 'هل تريد إضافة النموذج التالي إلى قائمة النماذج؟') +
+              '\n\n${model.id}' +
+              (availabilityWarning
+                  ? '\n\n' +
+                      cutawanText(
+                        dialogContext,
+                        'المستودع موجود في Hugging Face Hub، لكن لم يؤكد Router وجود مزوّد محادثة مباشر له. يمكنك إضافته كمرشح، لكن يجب أن ينجح اختبار الاتصال قبل استخدامه.',
+                      )
+                  : '\n\n' +
+                      cutawanText(
+                        dialogContext,
+                        'الإضافة تحفظ اختيارك فقط؛ اختبر الاتصال قبل استخدام النموذج في المعالجة.',
+                      )),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(cutawanText(dialogContext, 'إلغاء')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(cutawanText(dialogContext, 'إضافة')),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() {
+      _remoteBusy = true;
+      _providerError = null;
+      _providerMessage = null;
+    });
+    try {
+      await _credentials.saveSelectedModel(_provider, model.id);
+      await _credentials.saveActiveProvider(_provider);
+      if (!mounted) return;
+      setState(() {
+        _selectedRemoteModel = model.id;
+        _modelIdController.text = model.id;
+        _pendingRemoteModel = null;
+        _remoteModelTestPassed = false;
+        _remoteModels = [
+          model,
+          ..._remoteModels.where((item) => item.id != model.id),
+        ];
+        _providerMessage =
+            'أُضيف النموذج إلى القائمة. اختبر الاتصال قبل تشغيل المعالجة السحابية.';
+      });
+    } catch (error) {
+      if (mounted) {
+        setState(() => _providerError = 'تعذّرت إضافة النموذج: $error');
+      }
+    } finally {
+      if (mounted) setState(() => _remoteBusy = false);
+    }
+  }
+
+  void _cancelPendingRemoteModel() {
+    if (_pendingRemoteModel == null) return;
+    setState(() {
+      _pendingRemoteModel = null;
+      _providerError = null;
+      _providerMessage = 'أُلغيت إضافة النموذج؛ لم يتم تغيير النموذج المحدد.';
+    });
   }
 
   Future<void> _openKeyCreationPage(String url, {bool deepgram = false}) async {
@@ -707,6 +937,10 @@ class _ModelsPageState extends State<ModelsPage> {
     }
     if (mode == 'remote' && _selectedRemoteModel == null) {
       setState(() => _providerError = 'ابحث عن نموذج صالح أو اجلب النماذج واختر نموذجاً افتراضياً أولاً.');
+      return;
+    }
+    if (mode == 'remote' && !_remoteModelTestPassed) {
+      setState(() => _providerError = 'اختبر اتصال النموذج المحدد بنجاح قبل تفعيل المعالجة السحابية.');
       return;
     }
     await _credentials.saveExecutionMode(mode);
@@ -944,11 +1178,24 @@ class _ModelsPageState extends State<ModelsPage> {
             const SizedBox(height: 16),
             LinearProgressIndicator(value: _progress, color: Theme.of(context).colorScheme.primary),
             const SizedBox(height: 6),
-            Text(
-              _progress == null
-                  ? cutawanText(context, 'جارٍ تجهيز النموذج…')
-                  : cutawanText(context, 'اكتمل ${(_progress! * 100).round()}%'),
-              style: theme.textTheme.bodySmall,
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    _progress == null
+                        ? cutawanText(context, 'جارٍ تجهيز النموذج…')
+                        : cutawanText(context, 'اكتمل ${(_progress! * 100).round()}%'),
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ),
+                if (_activeDownloadModelId != null)
+                  TextButton.icon(
+                    key: const ValueKey('cancel-model-download'),
+                    onPressed: _cancelModelDownload,
+                    icon: const Icon(Icons.close_rounded),
+                    label: Text(cutawanText(context, 'إلغاء التنزيل')),
+                  ),
+              ],
             ),
           ],
           const SizedBox(height: 18),
@@ -1142,6 +1389,63 @@ class _ModelsPageState extends State<ModelsPage> {
               _findingModel ? 'جارٍ البحث عن النموذج…' : 'البحث عن المعرّف مباشرة',
             )),
           ),
+          if (_pendingRemoteModel != null) ...[
+            const SizedBox(height: 12),
+            Card(
+              key: const ValueKey('provider-model-candidate'),
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      cutawanText(context, 'نموذج تم العثور عليه'),
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    SelectableText(
+                      _pendingRemoteModel!.id,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    if (_provider == AiProviderId.huggingFace)
+                      CutawanStatusNote(
+                        text: _pendingRemoteModel!.isAvailableForInference == true
+                            ? 'مُدرج عبر Hugging Face Inference Providers: ${_pendingRemoteModel!.inferenceProviders.join(', ')}. اختبر الاتصال قبل الاستخدام.'
+                            : 'تم التحقق من وجود المستودع في Hub، لكن لم يؤكد Router وجود مزوّد محادثة مباشر. يمكن إضافته كمرشح فقط، ولن تُفعّل المعالجة السحابية قبل نجاح اختبار الاتصال.',
+                      )
+                    else
+                      CutawanStatusNote(
+                        text: 'تم التحقق من معرّف النموذج لدى المزوّد. أضفه ثم اختبر الاتصال قبل الاستخدام.',
+                      ),
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        FilledButton.icon(
+                          key: const ValueKey('provider-add-model-candidate'),
+                          onPressed: _remoteBusy ? null : _addPendingRemoteModel,
+                          icon: const Icon(Icons.add_rounded),
+                          label: Text(cutawanText(context, 'إضافة')),
+                        ),
+                        OutlinedButton.icon(
+                          key: const ValueKey('provider-cancel-model-candidate'),
+                          onPressed: _remoteBusy ? null : _cancelPendingRemoteModel,
+                          icon: const Icon(Icons.close_rounded),
+                          label: Text(cutawanText(context, 'إلغاء')),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
           if (_providerError != null) ...[
             const SizedBox(height: 10),
             CutawanStatusNote(text: _providerError!),
@@ -1176,7 +1480,10 @@ class _ModelsPageState extends State<ModelsPage> {
             ),
             const SizedBox(height: 8),
             FilledButton.icon(
-              onPressed: _remoteBusy ? null : _testRemoteModel,
+              key: const ValueKey('provider-test-model'),
+              onPressed: _remoteBusy || _selectedRemoteModel == null
+                  ? null
+                  : _testRemoteModel,
               icon: _remoteBusy
                   ? const SizedBox(
                       height: 18,
@@ -1184,7 +1491,10 @@ class _ModelsPageState extends State<ModelsPage> {
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
                   : const Icon(Icons.wifi_tethering),
-              label: Text(cutawanText(context, 'اختبار الاتصال')),
+              label: Text(cutawanText(
+                context,
+                _remoteModelTestPassed ? 'تم التحقق من الاتصال' : 'اختبار الاتصال',
+              )),
             ),
           ],
           const SizedBox(height: 14),

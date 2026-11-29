@@ -170,6 +170,7 @@ mkdir -p "$MAIN_ACTIVITY_DIR"
 install -m 0644 "$SCRIPT_DIR/android/MainActivity.kt" "$MAIN_ACTIVITY_DIR/MainActivity.kt"
 install -m 0644 "$SCRIPT_DIR/android/NativeRenderEngine.kt" "$MAIN_ACTIVITY_DIR/NativeRenderEngine.kt"
 install -m 0644 "$SCRIPT_DIR/android/NativeRenderWorker.kt" "$MAIN_ACTIVITY_DIR/NativeRenderWorker.kt"
+install -m 0644 "$SCRIPT_DIR/android/ModelDownloadWorker.kt" "$MAIN_ACTIVITY_DIR/ModelDownloadWorker.kt"
 
 # Preserve the Media3 instrumentation test and its deterministic source fixture.
 ANDROID_TEST_DIR="android/app/src/androidTest/kotlin/com/m5ham3ds/cutawan_mobile"

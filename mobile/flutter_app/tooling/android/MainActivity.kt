@@ -81,9 +81,12 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import androidx.work.BackoffPolicy
+import androidx.work.Constraints
 import androidx.work.Data
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequest
+import androidx.work.NetworkType
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import java.util.UUID
@@ -182,6 +185,9 @@ class MainActivity : FlutterActivity() {
                     "setNotificationLanguage" -> setNotificationLanguage(call, result)
                     "showProcessingNotification" -> showProcessingNotification(call, result)
                     "finishProcessingNotification" -> finishProcessingNotification(call, result)
+                    "startModelDownload" -> startModelDownload(call, result)
+                    "getModelDownloadStatus" -> getModelDownloadStatus(call, result)
+                    "cancelModelDownload" -> cancelModelDownload(call, result)
                     "pickVideo" -> openVideoPicker(result)
                     "openExternalUrl" -> openExternalUrl(call, result)
                     "getAvailableStorageBytes" -> {
@@ -1369,6 +1375,279 @@ class MainActivity : FlutterActivity() {
                         "RENDER_START_FAILED",
                         error.message ?: "Could not queue the background render.",
                         null
+                    )
+                }
+            }
+        }
+    }
+
+    private fun modelDownloadPreferences() =
+        getSharedPreferences("cutawan_model_downloads", MODE_PRIVATE)
+
+    private fun modelDownloadPreferenceKey(modelId: String) = "work_id_$modelId"
+
+    private fun isSupportedModelDownload(modelId: String) =
+        modelId == "whisper-base" ||
+            modelId == "qwen2.5-0.5b-instruct-q4_k_m"
+
+    private fun modelDownloadState(info: WorkInfo): String = when (info.state) {
+        WorkInfo.State.ENQUEUED, WorkInfo.State.BLOCKED -> "queued"
+        WorkInfo.State.RUNNING -> "running"
+        WorkInfo.State.SUCCEEDED -> "succeeded"
+        WorkInfo.State.FAILED -> "failed"
+        WorkInfo.State.CANCELLED -> "cancelled"
+    }
+
+    private fun startModelDownload(
+        call: io.flutter.plugin.common.MethodCall,
+        reply: MethodChannel.Result
+    ) {
+        val modelId = call.argument<String>("modelId")?.trim()
+        val displayName = call.argument<String>("displayName")?.trim()
+        val rawUrl = call.argument<String>("url")?.trim()
+        val rawTargetPath = call.argument<String>("targetPath")?.trim()
+        val expectedBytes = call.argument<Number>("expectedBytes")?.toLong()
+        val expectedSha256 = call.argument<String>("expectedSha256")?.lowercase(Locale.ROOT)
+        if (modelId.isNullOrBlank() ||
+            !isSupportedModelDownload(modelId) ||
+            displayName.isNullOrBlank() ||
+            displayName.length > 100 ||
+            rawUrl.isNullOrBlank() ||
+            rawTargetPath.isNullOrBlank() ||
+            expectedBytes == null ||
+            expectedBytes !in 1_000_000L..2_000_000_000L ||
+            expectedSha256.isNullOrBlank() ||
+            !expectedSha256.matches(Regex("^[a-f0-9]{64}$"))
+        ) {
+            reply.error("INVALID_MODEL_DOWNLOAD", "The model download manifest is invalid.", null)
+            return
+        }
+
+        try {
+            val uri = Uri.parse(rawUrl)
+            if (uri.scheme != "https" ||
+                uri.host?.lowercase(Locale.ROOT) != "huggingface.co" ||
+                !uri.userInfo.isNullOrEmpty() ||
+                (uri.port != -1 && uri.port != 443)
+            ) {
+                throw IllegalArgumentException("Model downloads must use approved HTTPS Hugging Face URLs.")
+            }
+            val target = File(rawTargetPath).canonicalFile
+            val filesRoot = filesDir.canonicalFile
+            val prefix = filesRoot.path.trimEnd(File.separatorChar) + File.separator
+            if (!target.path.startsWith(prefix) ||
+                target.name.endsWith(".part", ignoreCase = true) ||
+                (modelId == "whisper-base" && target.name != "ggml-base.bin") ||
+                (modelId == "qwen2.5-0.5b-instruct-q4_k_m" &&
+                    target.name != "qwen2.5-0.5b-instruct-q4_k_m.gguf")
+            ) {
+                throw IllegalArgumentException("The model target must be an approved file inside app-private storage.")
+            }
+        } catch (error: Exception) {
+            reply.error(
+                "INVALID_MODEL_TARGET",
+                error.message ?: "The model destination is invalid.",
+                null
+            )
+            return
+        }
+
+        val workManager = WorkManager.getInstance(applicationContext)
+        val uniqueName = "cutawan-model-download-$modelId"
+        ioExecutor.execute {
+            try {
+                val active = workManager.getWorkInfosForUniqueWork(uniqueName)
+                    .get(20, TimeUnit.SECONDS)
+                    .firstOrNull { info ->
+                        info.state == WorkInfo.State.ENQUEUED ||
+                            info.state == WorkInfo.State.BLOCKED ||
+                            info.state == WorkInfo.State.RUNNING
+                    }
+                if (active != null) {
+                    mainHandler.post {
+                        reply.success(mapOf("workId" to active.id.toString()))
+                    }
+                    return@execute
+                }
+
+                val workId = UUID.randomUUID()
+                val request = OneTimeWorkRequest.Builder(ModelDownloadWorker::class.java)
+                    .setId(workId)
+                    .setInputData(
+                        Data.Builder()
+                            .putString(ModelDownloadWorker.KEY_MODEL_ID, modelId)
+                            .putString(ModelDownloadWorker.KEY_DISPLAY_NAME, displayName)
+                            .putString(ModelDownloadWorker.KEY_URL, rawUrl)
+                            .putString(ModelDownloadWorker.KEY_TARGET_PATH, rawTargetPath)
+                            .putLong(ModelDownloadWorker.KEY_EXPECTED_BYTES, expectedBytes)
+                            .putString(ModelDownloadWorker.KEY_EXPECTED_SHA256, expectedSha256)
+                            .build()
+                    )
+                    .setConstraints(
+                        Constraints.Builder()
+                            .setRequiredNetworkType(NetworkType.CONNECTED)
+                            .build()
+                    )
+                    .setBackoffCriteria(
+                        BackoffPolicy.EXPONENTIAL,
+                        30,
+                        TimeUnit.SECONDS
+                    )
+                    .addTag("cutawan-model-download")
+                    .addTag("cutawan-model-$modelId")
+                    .build()
+
+                val preferences = modelDownloadPreferences()
+                if (!preferences.edit()
+                        .putString(modelDownloadPreferenceKey(modelId), workId.toString())
+                        .commit()
+                ) {
+                    throw IllegalStateException("Could not persist the model download identity.")
+                }
+                try {
+                    workManager.enqueueUniqueWork(
+                        uniqueName,
+                        ExistingWorkPolicy.REPLACE,
+                        request
+                    ).result.get(20, TimeUnit.SECONDS)
+                } catch (error: Exception) {
+                    preferences.edit().remove(modelDownloadPreferenceKey(modelId)).commit()
+                    throw error
+                }
+                mainHandler.post {
+                    reply.success(mapOf("workId" to workId.toString()))
+                }
+            } catch (error: Exception) {
+                mainHandler.post {
+                    reply.error(
+                        "MODEL_DOWNLOAD_START_FAILED",
+                        error.message ?: "Could not schedule the background model download.",
+                        modelId
+                    )
+                }
+            }
+        }
+    }
+
+    private fun getModelDownloadStatus(
+        call: io.flutter.plugin.common.MethodCall,
+        reply: MethodChannel.Result
+    ) {
+        val modelId = call.argument<String>("modelId")?.trim()
+        if (modelId.isNullOrBlank() || !isSupportedModelDownload(modelId)) {
+            reply.error("INVALID_MODEL_ID", "The model ID is not in the managed download catalog.", null)
+            return
+        }
+        val rawId = modelDownloadPreferences().getString(modelDownloadPreferenceKey(modelId), null)
+        if (rawId.isNullOrBlank()) {
+            reply.success(
+                mapOf(
+                    "modelId" to modelId,
+                    "state" to "notFound",
+                    "progress" to 0,
+                    "receivedBytes" to 0,
+                    "totalBytes" to 0
+                )
+            )
+            return
+        }
+        val workId = try {
+            UUID.fromString(rawId)
+        } catch (_: IllegalArgumentException) {
+            reply.error("INVALID_MODEL_DOWNLOAD_ID", "The saved model download identity is invalid.", null)
+            return
+        }
+        val future = WorkManager.getInstance(applicationContext).getWorkInfoById(workId)
+        future.addListener(
+            {
+                try {
+                    val info = future.get()
+                    if (info == null) {
+                        mainHandler.post {
+                            reply.success(
+                                mapOf(
+                                    "modelId" to modelId,
+                                    "state" to "notFound",
+                                    "progress" to 0,
+                                    "receivedBytes" to 0,
+                                    "totalBytes" to 0
+                                )
+                            )
+                        }
+                        return@addListener
+                    }
+                    val state = modelDownloadState(info)
+                    val progress = if (state == "succeeded") 100 else
+                        info.progress.getInt(ModelDownloadWorker.KEY_PROGRESS, 0).coerceIn(0, 100)
+                    val received = info.progress.getLong(
+                        ModelDownloadWorker.KEY_RECEIVED_BYTES,
+                        0L
+                    )
+                    val total = info.progress.getLong(
+                        ModelDownloadWorker.KEY_TOTAL_BYTES,
+                        0L
+                    )
+                    val error = info.outputData.getString(ModelDownloadWorker.KEY_ERROR).orEmpty()
+                    mainHandler.post {
+                        reply.success(
+                            mapOf(
+                                "modelId" to modelId,
+                                "workId" to workId.toString(),
+                                "state" to state,
+                                "progress" to progress,
+                                "receivedBytes" to received,
+                                "totalBytes" to total,
+                                "error" to error
+                            )
+                        )
+                    }
+                } catch (error: Exception) {
+                    mainHandler.post {
+                        reply.error(
+                            "MODEL_DOWNLOAD_STATUS_FAILED",
+                            error.message ?: "Could not read the model download status.",
+                            modelId
+                        )
+                    }
+                }
+            },
+            ContextCompat.getMainExecutor(this)
+        )
+    }
+
+    private fun cancelModelDownload(
+        call: io.flutter.plugin.common.MethodCall,
+        reply: MethodChannel.Result
+    ) {
+        val modelId = call.argument<String>("modelId")?.trim()
+        if (modelId.isNullOrBlank() || !isSupportedModelDownload(modelId)) {
+            reply.error("INVALID_MODEL_ID", "The model ID is not in the managed download catalog.", null)
+            return
+        }
+        val rawId = modelDownloadPreferences().getString(modelDownloadPreferenceKey(modelId), null)
+        if (rawId.isNullOrBlank()) {
+            reply.success(false)
+            return
+        }
+        val workId = try {
+            UUID.fromString(rawId)
+        } catch (_: IllegalArgumentException) {
+            reply.error("INVALID_MODEL_DOWNLOAD_ID", "The saved model download identity is invalid.", null)
+            return
+        }
+        ioExecutor.execute {
+            try {
+                WorkManager.getInstance(applicationContext)
+                    .cancelWorkById(workId)
+                    .result
+                    .get(20, TimeUnit.SECONDS)
+                mainHandler.post { reply.success(true) }
+            } catch (error: Exception) {
+                mainHandler.post {
+                    reply.error(
+                        "MODEL_DOWNLOAD_CANCEL_FAILED",
+                        error.message ?: "Could not cancel the model download.",
+                        modelId
                     )
                 }
             }

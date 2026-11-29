@@ -344,15 +344,27 @@ void main() {
     gateway.close();
   });
 
-  test('Hugging Face exact ID lookup preserves owner/model path segments', () async {
+  test('Hugging Face exact lookup verifies Hub mapping and Router metadata', () async {
     final credentials = AiCredentialStore(storage: MemorySecretStorage());
     await credentials.saveApiKey(AiProviderId.huggingFace, 'mock-hf-token');
     await credentials.saveCloudConsent(true);
-    http.Request? captured;
+    final requests = <http.Request>[];
     final gateway = AiModelGateway(
       credentials: credentials,
       client: MockClient((request) async {
-        captured = request;
+        requests.add(request);
+        if (request.url.host == 'huggingface.co') {
+          return http.Response(jsonEncode({
+            'id': 'Qwen/Qwen3-32B',
+            'inferenceProviderMapping': {
+              'fireworks-ai': {
+                'status': 'live',
+                'task': 'conversational',
+                'providerId': 'Qwen/Qwen3-32B',
+              }
+            },
+          }), 200);
+        }
         return http.Response(jsonEncode({
           'id': 'Qwen/Qwen3-32B',
           'object': 'model',
@@ -374,10 +386,110 @@ void main() {
     expect(model.id, 'Qwen/Qwen3-32B');
     expect(model.isFreeTrial, isTrue);
     expect(model.contextLength, 32768);
-    expect(captured!.url.host, 'router.huggingface.co');
-    expect(captured!.url.path, '/v1/models/Qwen/Qwen3-32B');
-    expect(captured!.url.queryParameters, isEmpty);
-    expect(captured!.headers['authorization'], 'Bearer mock-hf-token');
+    expect(model.isAvailableForInference, isTrue);
+    expect(model.inferenceProviders, ['fireworks-ai']);
+    expect(requests, hasLength(2));
+    expect(requests[0].url.host, 'huggingface.co');
+    expect(requests[0].url.path, '/api/models/Qwen/Qwen3-32B');
+    expect(
+      requests[0].url.queryParameters['expand'],
+      'inferenceProviderMapping',
+    );
+    expect(requests[0].headers['authorization'], 'Bearer mock-hf-token');
+    expect(requests[1].url.host, 'router.huggingface.co');
+    expect(requests[1].url.path, '/v1/models/Qwen/Qwen3-32B');
+    expect(requests[1].url.queryParameters, isEmpty);
+    expect(requests[1].headers['authorization'], 'Bearer mock-hf-token');
+    gateway.close();
+  });
+
+  test('Hugging Face cross-checks provider catalog when Hub mapping is empty', () async {
+    final credentials = AiCredentialStore(storage: MemorySecretStorage());
+    await credentials.saveApiKey(AiProviderId.huggingFace, 'mock-hf-token');
+    await credentials.saveCloudConsent(true);
+    final requests = <http.Request>[];
+    final gateway = AiModelGateway(
+      credentials: credentials,
+      client: MockClient((request) async {
+        requests.add(request);
+        if (request.url.path == '/api/models/deepseek-ai/DeepSeek-R1') {
+          return http.Response(jsonEncode({
+            'id': 'deepseek-ai/DeepSeek-R1',
+            'inferenceProviderMapping': <String, dynamic>{},
+          }), 200);
+        }
+        if (request.url.path == '/api/models') {
+          expect(request.url.queryParameters['inference_provider'], 'all');
+          expect(request.url.queryParameters['search'], 'deepseek-ai/DeepSeek-R1');
+          return http.Response(jsonEncode([
+            {
+              'id': 'deepseek-ai/DeepSeek-R1',
+              'inferenceProviderMapping': {
+                'fireworks-ai': {
+                  'status': 'live',
+                  'task': 'conversational',
+                  'providerId': 'deepseek-ai/DeepSeek-R1',
+                }
+              },
+            }
+          ]), 200);
+        }
+        expect(request.url.host, 'router.huggingface.co');
+        return http.Response(jsonEncode({
+          'id': 'deepseek-ai/DeepSeek-R1',
+          'object': 'model',
+          'providers': [
+            {
+              'provider': 'fireworks-ai',
+              'status': 'live',
+              'context_length': 65536,
+            }
+          ],
+        }), 200);
+      }),
+    );
+
+    final model = await gateway.findModelById(
+      AiProviderId.huggingFace,
+      modelId: 'deepseek-ai/DeepSeek-R1',
+    );
+    expect(model.id, 'deepseek-ai/DeepSeek-R1');
+    expect(model.isAvailableForInference, isTrue);
+    expect(model.inferenceProviders, ['fireworks-ai']);
+    expect(requests, hasLength(3));
+    gateway.close();
+  });
+
+  test('Hugging Face returns a Hub candidate when the Router does not serve it', () async {
+    final credentials = AiCredentialStore(storage: MemorySecretStorage());
+    await credentials.saveApiKey(AiProviderId.huggingFace, 'mock-hf-token');
+    await credentials.saveCloudConsent(true);
+    final gateway = AiModelGateway(
+      credentials: credentials,
+      client: MockClient((request) async {
+        if (request.url.path.startsWith('/api/models/')) {
+          return http.Response(jsonEncode({
+            'id': 'owner/model-without-provider',
+            'inferenceProviderMapping': <String, dynamic>{},
+          }), 200);
+        }
+        if (request.url.path == '/api/models') {
+          return http.Response('[]', 200);
+        }
+        return http.Response(
+          jsonEncode({'error': {'message': 'Model not served'}}),
+          404,
+        );
+      }),
+    );
+
+    final model = await gateway.findModelById(
+      AiProviderId.huggingFace,
+      modelId: 'owner/model-without-provider',
+    );
+    expect(model.id, 'owner/model-without-provider');
+    expect(model.isAvailableForInference, isFalse);
+    expect(model.inferenceProviders, isEmpty);
     gateway.close();
   });
 
@@ -425,6 +537,29 @@ void main() {
     expect(captured!.url.path, '/v1beta/models/gemini-2.5-flash');
     expect(captured!.headers['x-goog-api-key'], 'mock-gemini-key');
     expect(captured!.url.queryParameters, isEmpty);
+    gateway.close();
+  });
+
+  test('Gemini rejects a model resource without a supported chat generation method', () async {
+    final credentials = AiCredentialStore(storage: MemorySecretStorage());
+    await credentials.saveApiKey(AiProviderId.gemini, 'mock-gemini-key');
+    await credentials.saveCloudConsent(true);
+    final gateway = AiModelGateway(
+      credentials: credentials,
+      client: MockClient((request) async => http.Response(jsonEncode({
+        'name': 'models/gemini-embedding-001',
+        'displayName': 'Gemini Embedding',
+        'supportedGenerationMethods': ['embedContent'],
+      }), 200)),
+    );
+
+    await expectLater(
+      gateway.findModelById(
+        AiProviderId.gemini,
+        modelId: 'gemini-embedding-001',
+      ),
+      throwsA(isA<FormatException>()),
+    );
     gateway.close();
   });
 

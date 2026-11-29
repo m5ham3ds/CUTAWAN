@@ -14,6 +14,8 @@ class AiModelChoice {
     this.label,
     this.isFreeTrial,
     this.contextLength,
+    this.isAvailableForInference,
+    this.inferenceProviders = const [],
   });
 
   final String id;
@@ -21,6 +23,8 @@ class AiModelChoice {
   final String? label;
   final bool? isFreeTrial;
   final int? contextLength;
+  final bool? isAvailableForInference;
+  final List<String> inferenceProviders;
 
   String get displayName =>
       label == null || label!.isEmpty ? id : label!;
@@ -39,6 +43,12 @@ class AiModelChoice {
     final freeTrial = providerEntries.any(
       (item) => item is Map<String, dynamic> && item['is_free'] == true,
     );
+    final liveProviders = providerEntries
+        .whereType<Map<String, dynamic>>()
+        .where((item) => item['status'] == 'live')
+        .map((item) => item['provider'])
+        .whereType<String>()
+        .toList(growable: false);
     final contextLength = providerEntries
         .whereType<Map<String, dynamic>>()
         .map((item) => item['context_length'])
@@ -53,6 +63,12 @@ class AiModelChoice {
       label: json['name'] is String ? json['name'] as String : null,
       isFreeTrial: freeTrial || json['is_free'] == true,
       contextLength: contextLength,
+      isAvailableForInference: provider == AiProviderId.huggingFace
+          ? providerEntries.isEmpty
+              ? null
+              : liveProviders.isNotEmpty
+          : null,
+      inferenceProviders: liveProviders,
     );
   }
 }
@@ -457,56 +473,197 @@ class AiModelGateway {
     final base = await _resolveBase(provider, baseUrlOverride);
     await _requireConsentForEndpoint(provider, base);
 
-    late final Uri uri;
     if (provider == AiProviderId.huggingFace) {
-      final pathSegments = id.split('/');
-      if (pathSegments.length != 2 ||
-          pathSegments.any((segment) => segment.trim().isEmpty)) {
-        throw const FormatException(
-          'اكتب معرّف Hugging Face كاملاً بصيغة owner/model.',
-        );
-      }
-      // A Hub repository can exist without being served by an inference
-      // provider. Resolve through the OpenAI-compatible Inference Router.
-      final pathId = pathSegments.map(Uri.encodeComponent).join('/');
-      uri = base.resolve('models/$pathId');
-    } else {
-      final normalizedId = provider == AiProviderId.gemini
-          ? id.replaceFirst(RegExp(r'^models/'), '')
-          : id;
-      uri = base.resolve('models/${Uri.encodeComponent(normalizedId)}');
+      return _findHuggingFaceModel(
+        id,
+        key: key,
+        routerBase: base,
+      );
     }
 
+    final normalizedId = provider == AiProviderId.gemini
+        ? id.replaceFirst(RegExp(r'^models/'), '')
+        : id;
+    if (normalizedId.isEmpty) {
+      throw const FormatException('Model ID is invalid.');
+    }
+    final uri = base.resolve('models/${Uri.encodeComponent(normalizedId)}');
     final response = await _client
         .get(uri, headers: _headers(provider, key))
         .timeout(const Duration(seconds: 25));
     final body = _decodeResponse(response);
     final returnedId = provider == AiProviderId.gemini
         ? (body['name'] as String? ?? '').replaceFirst('models/', '')
-        : body['id'] as String? ?? body['_id'] as String? ?? '';
-    final expectedId = provider == AiProviderId.gemini
-        ? id.replaceFirst(RegExp(r'^models/'), '')
-        : id;
-    if (returnedId.isEmpty || returnedId != expectedId) {
+        : body['id'] as String? ?? '';
+    if (returnedId.isEmpty || returnedId != normalizedId) {
       throw const FormatException(
-        'لم يؤكد المصدر وجود معرّف النموذج المطلوب.',
+        'Provider returned a different model ID than requested.',
       );
     }
-    if (provider == AiProviderId.huggingFace) {
-      return AiModelChoice.fromJson(
-        <String, dynamic>{...body, 'id': returnedId},
-        provider,
-      );
+
+    if (provider == AiProviderId.gemini) {
+      final methods = body['supportedGenerationMethods'];
+      if (methods is! List ||
+          (!methods.contains('generateContent') &&
+              !methods.contains('interactions'))) {
+        throw const FormatException(
+          'وجدنا نموذج Gemini، لكنه لا يعلن دعم generateContent أو Interactions، لذلك لا يناسب مهام المحادثة في CUTAWAN.',
+        );
+      }
     }
+
     return AiModelChoice(
       id: returnedId,
       provider: provider,
       label: body['displayName'] as String? ??
-          body['pipeline_tag'] as String? ??
+          body['baseModelId'] as String? ??
           body['name'] as String?,
       isFreeTrial: body['is_free'] as bool?,
-      contextLength: (body['context_length'] as num?)?.toInt(),
+      contextLength: (body['context_length'] as num?)?.toInt() ??
+          (body['inputTokenLimit'] as num?)?.toInt(),
     );
+  }
+
+  Future<AiModelChoice> _findHuggingFaceModel(
+    String id, {
+    required String? key,
+    required Uri routerBase,
+  }) async {
+    final segments = id.split('/');
+    if (segments.length != 2 ||
+        segments.any((segment) =>
+            segment.trim().isEmpty ||
+            segment == '.' ||
+            segment == '..' ||
+            segment.contains('\\') ||
+            segment.contains('?') ||
+            segment.contains('#'))) {
+      throw const FormatException(
+        'اكتب معرّف Hugging Face كاملاً بصيغة owner/model.',
+      );
+    }
+    final encodedId = segments.map(Uri.encodeComponent).join('/');
+    final headers = _headers(AiProviderId.huggingFace, key);
+
+    // First verify the canonical Hub repository. This distinguishes a real
+    // model repository from a router/provider availability failure.
+    final hubUri = Uri.https(
+      'huggingface.co',
+      '/api/models/${segments[0]}/${segments[1]}',
+      {'expand': 'inferenceProviderMapping'},
+    );
+    final hubResponse = await _client
+        .get(hubUri, headers: headers)
+        .timeout(const Duration(seconds: 25));
+    final hub = _decodeResponse(hubResponse);
+    final hubId = hub['id'] as String? ?? hub['_id'] as String? ?? '';
+    if (hubId != id) {
+      throw const FormatException(
+        'أعاد Hugging Face مستودعاً بمعرّف مختلف عن المعرّف المطلوب.',
+      );
+    }
+
+    var mappedProviders = _hubConversationalProviders(
+      hub['inferenceProviderMapping'],
+    );
+
+    // The model-specific expansion can be temporarily incomplete while the
+    // provider-filtered catalog already lists the model. Cross-check the
+    // current provider catalog before declaring the model unavailable.
+    if (mappedProviders.isEmpty) {
+      final catalogUri = Uri.https(
+        'huggingface.co',
+        '/api/models',
+        {
+          'inference_provider': 'all',
+          'search': id,
+          'expand': 'inferenceProviderMapping',
+        },
+      );
+      try {
+        final catalogResponse = await _client
+            .get(catalogUri, headers: headers)
+            .timeout(const Duration(seconds: 25));
+        if (catalogResponse.statusCode >= 200 &&
+            catalogResponse.statusCode < 300) {
+          final decoded = jsonDecode(catalogResponse.body);
+          if (decoded is List) {
+            for (final item in decoded.whereType<Map<String, dynamic>>()) {
+              if (item['id'] == id) {
+                mappedProviders = _hubConversationalProviders(
+                  item['inferenceProviderMapping'],
+                );
+                break;
+              }
+            }
+          }
+        }
+      } on TimeoutException {
+        // The direct Router lookup below remains the final availability check.
+      } on FormatException {
+        // Never turn a catalog-format issue into a false "Hub model missing".
+      }
+    }
+
+    final routerUri = routerBase.resolve('models/$encodedId');
+    try {
+      final routerResponse = await _client
+          .get(routerUri, headers: headers)
+          .timeout(const Duration(seconds: 25));
+      final router = _decodeResponse(routerResponse);
+      final routerId = router['id'] as String? ?? '';
+      if (routerId.isNotEmpty && routerId != id) {
+        throw const FormatException(
+          'أعاد Hugging Face Router نموذجاً بمعرّف مختلف.',
+        );
+      }
+      final choice = AiModelChoice.fromJson(
+        <String, dynamic>{...router, 'id': id},
+        AiProviderId.huggingFace,
+      );
+      final liveProviders = choice.inferenceProviders.isNotEmpty
+          ? choice.inferenceProviders
+          : mappedProviders;
+      return AiModelChoice(
+        id: id,
+        provider: AiProviderId.huggingFace,
+        label: hub['id'] as String? ?? choice.label ?? id,
+        isFreeTrial: choice.isFreeTrial,
+        contextLength: choice.contextLength,
+        isAvailableForInference: choice.isAvailableForInference ??
+            mappedProviders.isNotEmpty,
+        inferenceProviders: liveProviders,
+      );
+    } on AiProviderRequestException catch (error) {
+      if (error.statusCode != 404) rethrow;
+      // Hub existence is still a valid discovery result. Keep it as a
+      // candidate, but mark it as unavailable on the compatible Router.
+      return AiModelChoice(
+        id: id,
+        provider: AiProviderId.huggingFace,
+        label: id,
+        isAvailableForInference: false,
+        inferenceProviders: mappedProviders,
+      );
+    }
+  }
+
+  List<String> _hubConversationalProviders(Object? rawMapping) {
+    if (rawMapping is! Map) return const [];
+    final providers = <String>[];
+    for (final entry in rawMapping.entries) {
+      final providerName = entry.key;
+      final details = entry.value;
+      if (providerName is! String ||
+          details is! Map ||
+          details['status'] != 'live' ||
+          details['task'] != 'conversational') {
+        continue;
+      }
+      providers.add(providerName);
+    }
+    providers.sort();
+    return providers;
   }
 
   Future<String> testModel(

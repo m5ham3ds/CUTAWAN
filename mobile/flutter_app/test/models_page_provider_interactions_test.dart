@@ -219,10 +219,112 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      final candidate = find.byKey(
+        const ValueKey('provider-model-candidate'),
+      );
+      expect(candidate, findsOneWidget);
+      expect(find.text('deepseek-ai/DeepSeek-R1'), findsWidgets);
       expect(
-        find.textContaining(
-          'تم العثور على المعرّف الدقيق deepseek-ai/DeepSeek-R1',
+        find.byKey(const ValueKey('provider-add-model-candidate')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('provider-cancel-model-candidate')),
+        findsOneWidget,
+      );
+      expect(
+        await credentials.readSelectedModel(AiProviderId.huggingFace),
+        isNull,
+        reason: 'Discovery must not save a model before the user confirms Add.',
+      );
+
+      await tester.tap(
+        find.byKey(const ValueKey('provider-cancel-model-candidate')),
+      );
+      await tester.pumpAndSettle();
+      expect(candidate, findsNothing);
+      expect(
+        await credentials.readSelectedModel(AiProviderId.huggingFace),
+        isNull,
+      );
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets(
+    'adding an exact model requires an explicit confirmation',
+    (tester) async {
+      setPhoneViewport(tester);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final storage = _MemoryCredentialStorage();
+      final credentials = AiCredentialStore(storage: storage);
+      await credentials.saveApiKey(AiProviderId.openAi, 'mock-openai-key');
+      await credentials.saveCloudConsent(true);
+      final completer = Completer<AiModelChoice>();
+      final gateway = _ControlledLookupGateway(
+        credentials: credentials,
+        lookup: completer,
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: CutawanTheme.dark(),
+          home: ModelsPage(
+            credentials: credentials,
+            gateway: gateway,
+            checkWhisperInstalled: () async => false,
+            checkQwenInstalled: () async => false,
+          ),
         ),
+      );
+      await tester.pumpAndSettle();
+
+      final modelIdField = find.byKey(const ValueKey('provider-exact-model-id'));
+      await reveal(tester, modelIdField);
+      await tester.enterText(modelIdField, 'gpt-6-mini');
+
+      final search = find.byKey(const ValueKey('provider-find-model'));
+      await reveal(tester, search);
+      await tester.tap(search);
+      await tester.pump(const Duration(milliseconds: 80));
+      completer.complete(
+        const AiModelChoice(
+          id: 'gpt-6-mini',
+          provider: AiProviderId.openAi,
+          label: 'GPT-6 Mini',
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        await credentials.readSelectedModel(AiProviderId.openAi),
+        isNull,
+      );
+      await tester.tap(
+        find.byKey(const ValueKey('provider-add-model-candidate')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('تأكيد إضافة النموذج'), findsOneWidget);
+      expect(
+        await credentials.readSelectedModel(AiProviderId.openAi),
+        isNull,
+        reason: 'The confirmation dialog must appear before persistence.',
+      );
+
+      await tester.tap(find.text('إضافة').last);
+      await tester.pumpAndSettle();
+
+      expect(
+        await credentials.readSelectedModel(AiProviderId.openAi),
+        'gpt-6-mini',
+      );
+      expect(find.byKey(const ValueKey('provider-model-candidate')), findsNothing);
+      expect(
+        find.byKey(const ValueKey('provider-test-model')),
         findsOneWidget,
       );
       expect(tester.takeException(), isNull);
