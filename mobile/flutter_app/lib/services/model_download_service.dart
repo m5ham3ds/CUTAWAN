@@ -41,8 +41,11 @@ class ModelDownloadSnapshot {
     final received = (map['receivedBytes'] as num?)?.toInt() ?? 0;
     final total = (map['totalBytes'] as num?)?.toInt() ?? 0;
     final rawProgress = (map['progress'] as num?)?.toDouble();
-    final fraction = rawProgress ??
-        (total <= 0 ? 0 : received / total);
+    final fraction = rawProgress == null
+        ? (total <= 0 ? 0 : received / total)
+        : rawProgress > 1
+            ? rawProgress / 100
+            : rawProgress;
     return ModelDownloadSnapshot(
       modelId: map['modelId'] as String? ?? '',
       state: state,

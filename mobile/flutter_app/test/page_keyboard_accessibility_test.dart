@@ -101,6 +101,19 @@ class _StaticAiModelGateway extends AiModelGateway {
   }
 
   @override
+  Future<AiModelChoice> findModelById(
+    AiProviderId provider, {
+    required String modelId,
+    String? baseUrlOverride,
+  }) async {
+    return AiModelChoice(
+      id: modelId,
+      provider: provider,
+      label: 'CUTAWAN test model',
+    );
+  }
+
+  @override
   Future<String> testModel(
     AiProviderId provider, {
     required String modelId,
@@ -887,13 +900,29 @@ void fullPageTabOrderTests() {
       await tester.pumpAndSettle();
       expect(gateway.listCalls, 1);
 
-      // Fetching the catalog only discovers choices. The user selects the
-      // model explicitly before the conditional connection-test action appears.
-      final modelPicker = find.byType(DropdownButtonFormField<String>).last;
-      await revealModelsListTarget(tester, modelPicker);
-      await tester.tap(modelPicker);
+      // Resolve an exact model ID, then require the user to confirm
+      // adding the candidate before the connection-test action is enabled.
+      final modelIdField =
+          find.byKey(const ValueKey('provider-exact-model-id'));
+      await revealModelsListTarget(tester, modelIdField);
+      await tester.enterText(modelIdField, 'cutawan-test-model');
+
+      final findModel = find.byKey(const ValueKey('provider-find-model'));
+      await revealModelsListTarget(tester, findModel);
+      await tester.tap(findModel);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('CUTAWAN test model').last);
+      expect(
+        find.byKey(const ValueKey('provider-model-candidate')),
+        findsOneWidget,
+      );
+
+      final addModel =
+          find.byKey(const ValueKey('provider-add-model-candidate'));
+      await revealModelsListTarget(tester, addModel);
+      await tester.tap(addModel);
+      await tester.pumpAndSettle();
+      expect(find.text('تأكيد إضافة النموذج'), findsOneWidget);
+      await tester.tap(find.text('إضافة').last);
       await tester.pumpAndSettle();
 
       final testModelLabel = find.text('اختبار الاتصال');

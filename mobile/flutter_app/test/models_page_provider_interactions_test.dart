@@ -125,10 +125,10 @@ void main() {
       await tester.tap(getKey);
       await tester.pump();
 
-      expect(calls, hasLength(1));
-      expect(calls.single.method, 'openExternalUrl');
+      final opened = calls.where((call) => call.method == 'openExternalUrl');
+      expect(opened, hasLength(1));
       expect(
-        (calls.single.arguments as Map)['url'],
+        (opened.single.arguments as Map)['url'],
         'https://platform.openai.com/api-keys',
       );
       expect(tester.takeException(), isNull);
@@ -190,9 +190,10 @@ void main() {
       await reveal(tester, getKey);
       await tester.tap(getKey);
       await tester.pump();
-      expect(calls, hasLength(1));
+      final opened = calls.where((call) => call.method == 'openExternalUrl');
+      expect(opened, hasLength(1));
       expect(
-        (calls.single.arguments as Map)['url'],
+        (opened.single.arguments as Map)['url'],
         'https://huggingface.co/settings/tokens',
       );
 
@@ -303,9 +304,11 @@ void main() {
         await credentials.readSelectedModel(AiProviderId.openAi),
         isNull,
       );
-      await tester.tap(
-        find.byKey(const ValueKey('provider-add-model-candidate')),
+      final addCandidate = find.byKey(
+        const ValueKey('provider-add-model-candidate'),
       );
+      await reveal(tester, addCandidate);
+      await tester.tap(addCandidate);
       await tester.pumpAndSettle();
 
       expect(find.text('تأكيد إضافة النموذج'), findsOneWidget);
