@@ -8,6 +8,8 @@ enum AiProviderId { openAi, gemini, huggingFace, compatible }
 
 enum AiApiKind { openAiChat, geminiInteractions }
 
+enum AiModelCategory { text, image, video, audio, embedding, multimodal, other }
+
 class AiModelChoice {
   const AiModelChoice({
     required this.id,
@@ -17,6 +19,9 @@ class AiModelChoice {
     this.contextLength,
     this.isAvailableForInference,
     this.inferenceProviders = const [],
+    this.category = AiModelCategory.text,
+    this.inputModalities = const ['text'],
+    this.outputModalities = const ['text'],
   });
 
   final String id;
@@ -26,6 +31,9 @@ class AiModelChoice {
   final int? contextLength;
   final bool? isAvailableForInference;
   final List<String> inferenceProviders;
+  final AiModelCategory category;
+  final List<String> inputModalities;
+  final List<String> outputModalities;
 
   String get displayName =>
       label == null || label!.isEmpty ? id : label!;
@@ -70,6 +78,47 @@ class AiModelChoice {
               : liveProviders.isNotEmpty
           : null,
       inferenceProviders: liveProviders,
+    );
+  }
+
+  factory AiModelChoice.fromPublicCatalog(
+    String id,
+    Map<String, dynamic> json,
+    AiProviderId provider,
+  ) {
+    final rawModalities = json['modalities'];
+    final input = rawModalities is Map && rawModalities['input'] is List
+        ? (rawModalities['input'] as List).whereType<String>().toList()
+        : <String>['text'];
+    final output = rawModalities is Map && rawModalities['output'] is List
+        ? (rawModalities['output'] as List).whereType<String>().toList()
+        : <String>['text'];
+    final normalizedOutput = output.map((value) => value.toLowerCase()).toSet();
+    final category = normalizedOutput.contains('video')
+        ? AiModelCategory.video
+        : normalizedOutput.contains('image')
+            ? AiModelCategory.image
+            : normalizedOutput.contains('audio')
+                ? AiModelCategory.audio
+                : normalizedOutput.contains('embedding')
+                    ? AiModelCategory.embedding
+                    : normalizedOutput.contains('text') && output.length > 1
+                        ? AiModelCategory.multimodal
+                        : normalizedOutput.contains('text')
+                            ? AiModelCategory.text
+                            : AiModelCategory.other;
+    return AiModelChoice(
+      id: id,
+      provider: provider,
+      label: json['name'] as String? ?? id,
+      contextLength: (json['limit'] is Map
+              ? (json['limit'] as Map)['context']
+              : null) is num
+          ? ((json['limit'] as Map)['context'] as num).toInt()
+          : null,
+      category: category,
+      inputModalities: input.isEmpty ? const ['text'] : input,
+      outputModalities: output.isEmpty ? const ['text'] : output,
     );
   }
 }
@@ -402,7 +451,7 @@ class AiModelGateway {
     final definition = AiProviderCatalog.byId(provider);
     final key = apiKeyOverride ?? await credentials.readApiKey(provider);
     if (definition.keyRequired && (key == null || key.isEmpty)) {
-      throw StateError('احفظ مفتاح API لهذا المزوّد أولاً.');
+      return _listPublicCatalogModels(provider);
     }
     final base = await _resolveBase(provider, baseUrlOverride);
     await _requireConsentForEndpoint(provider, base);
@@ -453,6 +502,56 @@ class AiModelGateway {
     return result;
   }
 
+  /// Public model discovery is deliberately independent from API credentials.
+  /// Models.dev publishes provider/model metadata without exposing account secrets.
+  Future<List<AiModelChoice>> _listPublicCatalogModels(
+    AiProviderId provider,
+  ) async {
+    const providerKeys = {
+      AiProviderId.openAi: 'openai',
+      AiProviderId.gemini: 'google',
+      AiProviderId.huggingFace: 'huggingface',
+    };
+    final providerKey = providerKeys[provider];
+    if (providerKey == null) {
+      throw StateError(
+        'أدخل عنوان الخادم المحلي أو المتوافق قبل اكتشاف نماذجه.',
+      );
+    }
+    final response = await _client
+        .get(Uri.https('models.dev', '/api.json'))
+        .timeout(const Duration(seconds: 30));
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw AiProviderRequestException(response.statusCode, null);
+    }
+    final decoded = jsonDecode(response.body);
+    if (decoded is! Map<String, dynamic>) {
+      throw const FormatException('كتالوج النماذج العام غير صالح.');
+    }
+    final providerData = decoded[providerKey];
+    if (providerData is! Map || providerData['models'] is! Map) {
+      throw const FormatException('لم يعثر الكتالوج العام على المزوّد المطلوب.');
+    }
+    final models = <AiModelChoice>[];
+    for (final entry in (providerData['models'] as Map).entries) {
+      if (entry.key is! String || entry.value is! Map) continue;
+      try {
+        models.add(AiModelChoice.fromPublicCatalog(
+          entry.key as String,
+          Map<String, dynamic>.from(entry.value as Map),
+          provider,
+        ));
+      } on FormatException {
+        continue;
+      }
+    }
+    models.sort((a, b) => a.displayName.compareTo(b.displayName));
+    if (models.isEmpty) {
+      throw const FormatException('لا توجد نماذج منشورة لهذا المزوّد في الكتالوج العام.');
+    }
+    return models;
+  }
+
   /// Resolves an exact provider model ID without depending on the full catalog
   /// endpoint. The caller should still send a test completion before use.
   Future<AiModelChoice> findModelById(
@@ -469,7 +568,13 @@ class AiModelGateway {
     final definition = AiProviderCatalog.byId(provider);
     final key = await credentials.readApiKey(provider);
     if (definition.keyRequired && (key == null || key.isEmpty)) {
-      throw StateError('احفظ مفتاح API لهذا المزوّد أولاً.');
+      final catalog = await _listPublicCatalogModels(provider);
+      return catalog.firstWhere(
+        (model) => model.id == id,
+        orElse: () => throw StateError(
+          'النموذج غير موجود في الكتالوج العام؛ أضف بيانات اعتماد المزوّد للتحقق من معرّف خاص بحسابك.',
+        ),
+      );
     }
     final base = await _resolveBase(provider, baseUrlOverride);
     await _requireConsentForEndpoint(provider, base);
