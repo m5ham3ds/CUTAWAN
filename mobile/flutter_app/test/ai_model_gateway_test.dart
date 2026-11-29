@@ -47,6 +47,66 @@ void main() {
     expect(await credentials.hasApiKey(AiProviderId.openAi), isFalse);
   });
 
+  test('removing provider credentials never removes the saved model choice', () async {
+    final storage = MemorySecretStorage();
+    final credentials = AiCredentialStore(storage: storage);
+    await credentials.saveApiKey(AiProviderId.openAi, 'temporary-secret');
+    await credentials.saveSelectedModel(AiProviderId.openAi, 'gpt-saved-model');
+    await credentials.deleteApiKey(AiProviderId.openAi);
+    expect(await credentials.hasApiKey(AiProviderId.openAi), isFalse);
+    expect(
+      await credentials.readSelectedModel(AiProviderId.openAi),
+      'gpt-saved-model',
+    );
+  });
+
+  test('public model catalog works without API keys and classifies output modality', () async {
+    final credentials = AiCredentialStore(storage: MemorySecretStorage());
+    final requests = <http.Request>[];
+    final client = MockClient((request) async {
+      requests.add(request);
+      expect(request.url.host, 'models.dev');
+      expect(request.url.path, '/api.json');
+      return http.Response(jsonEncode({
+        'openai': {
+          'models': {
+            'gpt-public': {
+              'name': 'Public text model',
+              'modalities': {'input': ['text'], 'output': ['text']},
+              'limit': {'context': 128000},
+            },
+            'image-public': {
+              'name': 'Public image generator',
+              'modalities': {'input': ['text'], 'output': ['image']},
+            },
+            'video-public': {
+              'name': 'Public video generator',
+              'modalities': {'input': ['text', 'image'], 'output': ['video']},
+            },
+          },
+        },
+      }), 200);
+    });
+    final gateway = AiModelGateway(credentials: credentials, client: client);
+    final models = await gateway.listModels(AiProviderId.openAi);
+    expect(models, hasLength(3));
+    expect(
+      models.firstWhere((model) => model.id == 'image-public').category,
+      AiModelCategory.image,
+    );
+    expect(
+      models.firstWhere((model) => model.id == 'video-public').category,
+      AiModelCategory.video,
+    );
+    expect(
+      models.firstWhere((model) => model.id == 'gpt-public').contextLength,
+      128000,
+    );
+    expect(requests, hasLength(1));
+    expect(await credentials.hasApiKey(AiProviderId.openAi), isFalse);
+    gateway.close();
+  });
+
   test('API key format and insecure remote endpoints are rejected', () async {
     final credentials = AiCredentialStore(storage: MemorySecretStorage());
     await expectLater(
