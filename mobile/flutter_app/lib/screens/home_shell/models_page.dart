@@ -695,34 +695,35 @@ class _ModelsPageState extends State<ModelsPage> {
         model.isAvailableForInference != true;
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(cutawanText(dialogContext, 'تأكيد إضافة النموذج')),
-        content: Text(
-          cutawanText(dialogContext, 'هل تريد إضافة النموذج التالي إلى قائمة النماذج؟') +
-              '\n\n${model.id}' +
-              (availabilityWarning
-                  ? '\n\n' +
-                      cutawanText(
-                        dialogContext,
-                        'المستودع موجود في Hugging Face Hub، لكن لم يؤكد Router وجود مزوّد محادثة مباشر له. يمكنك إضافته كمرشح، لكن يجب أن ينجح اختبار الاتصال قبل استخدامه.',
-                      )
-                  : '\n\n' +
-                      cutawanText(
-                        dialogContext,
-                        'الإضافة تحفظ اختيارك فقط؛ اختبر الاتصال قبل استخدام النموذج في المعالجة.',
-                      )),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: Text(cutawanText(dialogContext, 'إلغاء')),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: Text(cutawanText(dialogContext, 'إضافة')),
-          ),
-        ],
-      ),
+      builder: (dialogContext) {
+        final prompt = cutawanText(
+          dialogContext,
+          'هل تريد إضافة النموذج التالي إلى قائمة النماذج؟',
+        );
+        final detail = availabilityWarning
+            ? cutawanText(
+                dialogContext,
+                'المستودع موجود في Hugging Face Hub، لكن لم يؤكد Router وجود مزوّد محادثة مباشر له. يمكنك إضافته كمرشح، لكن يجب أن ينجح اختبار الاتصال قبل استخدامه.',
+              )
+            : cutawanText(
+                dialogContext,
+                'الإضافة تحفظ اختيارك فقط؛ اختبر الاتصال قبل استخدام النموذج في المعالجة.',
+              );
+        return AlertDialog(
+          title: Text(cutawanText(dialogContext, 'تأكيد إضافة النموذج')),
+          content: Text('$prompt\n\n${model.id}\n\n$detail'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: Text(cutawanText(dialogContext, 'إلغاء')),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: Text(cutawanText(dialogContext, 'إضافة')),
+            ),
+          ],
+        );
+      },
     );
     if (confirmed != true || !mounted) return;
     setState(() {
