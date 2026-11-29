@@ -239,9 +239,11 @@ void main() {
         reason: 'Discovery must not save a model before the user confirms Add.',
       );
 
-      await tester.tap(
-        find.byKey(const ValueKey('provider-cancel-model-candidate')),
+      final cancelCandidate = find.byKey(
+        const ValueKey('provider-cancel-model-candidate'),
       );
+      await reveal(tester, cancelCandidate);
+      await tester.tap(cancelCandidate);
       await tester.pumpAndSettle();
       expect(candidate, findsNothing);
       expect(
