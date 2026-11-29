@@ -473,8 +473,9 @@ class _ModelsPageState extends State<ModelsPage> {
     try {
       final activeProvider = await _credentials.readActiveProvider();
       final executionMode = await _credentials.readExecutionMode();
+      // Credentials and the user's model library/selection are independent.
+      // Removing a secret must never uninstall or forget a previously saved model.
       await _credentials.deleteApiKey(_provider);
-      await _credentials.deleteSelectedModel(_provider);
       final switchedToLocal =
           executionMode == 'remote' && activeProvider == _provider;
       if (switchedToLocal) {
@@ -483,14 +484,12 @@ class _ModelsPageState extends State<ModelsPage> {
       if (mounted) {
         setState(() {
           _keySaved = false;
-          _remoteModels = [];
-          _selectedRemoteModel = null;
           _pendingRemoteModel = null;
           _remoteModelTestPassed = false;
           if (switchedToLocal) _executionMode = 'local';
           _providerMessage = switchedToLocal
-              ? 'حُذف مفتاح المزوّد والنموذج المحدد؛ عاد التنفيذ إلى المحلي.'
-              : 'تم حذف مفتاح هذا المزوّد ونموذجه المحدد من التخزين الآمن.';
+              ? 'حُذف مفتاح المزوّد فقط؛ حُفظت النماذج والاختيارات، وعاد التنفيذ إلى المحلي.'
+              : 'حُذف مفتاح المزوّد فقط. بقيت النماذج المحفوظة والاختيار كما هي.';
         });
       }
     } catch (error) {
@@ -518,12 +517,9 @@ class _ModelsPageState extends State<ModelsPage> {
             : null,
       );
       final saved = await _credentials.readSelectedModel(_provider);
+      // A provider's live/account-specific response may be filtered or partial.
+      // Never delete the user's saved choice just because it is absent here.
       final selected = models.any((model) => model.id == saved) ? saved : null;
-      if (selected != null) {
-        await _credentials.saveSelectedModel(_provider, selected);
-      } else {
-        await _credentials.deleteSelectedModel(_provider);
-      }
       await _credentials.saveActiveProvider(_provider);
       if (!mounted) {
       return;
