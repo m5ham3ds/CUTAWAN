@@ -8,6 +8,30 @@ class AndroidVideoPicker {
   static const MethodChannel _channel =
       MethodChannel('com.cutawan.mobile/media');
 
+  static Future<void> openExternalUrl(String value) async {
+    const allowedHosts = <String>{
+      'platform.openai.com',
+      'aistudio.google.com',
+      'huggingface.co',
+      'console.deepgram.com',
+    };
+    final uri = Uri.tryParse(value);
+    if (uri == null ||
+        uri.scheme != 'https' ||
+        !allowedHosts.contains(uri.host.toLowerCase()) ||
+        uri.userInfo.isNotEmpty ||
+        (uri.hasPort && uri.port != 443)) {
+      throw const FormatException('External URL is not an approved HTTPS destination.');
+    }
+    final opened = await _channel.invokeMethod<bool>(
+      'openExternalUrl',
+      <String, Object?>{'url': uri.toString()},
+    );
+    if (opened != true) {
+      throw StateError('Android did not confirm that the external page was opened.');
+    }
+  }
+
   static Future<VideoAssetMetadata?> pickVideo() async {
     final result = await _channel.invokeMapMethod<String, Object?>('pickVideo');
     if (result == null) return null;

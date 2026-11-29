@@ -355,8 +355,15 @@ void main() {
         captured = request;
         return http.Response(jsonEncode({
           'id': 'Qwen/Qwen3-32B',
-          'pipeline_tag': 'text-generation',
-          'inference': 'warm',
+          'object': 'model',
+          'providers': [
+            {
+              'provider': 'fireworks-ai',
+              'status': 'live',
+              'is_free': true,
+              'context_length': 32768,
+            }
+          ],
         }), 200);
       }),
     );
@@ -365,11 +372,34 @@ void main() {
       modelId: 'Qwen/Qwen3-32B',
     );
     expect(model.id, 'Qwen/Qwen3-32B');
-    expect(captured!.url.path, '/api/models/Qwen/Qwen3-32B');
-    expect(captured!.url.queryParameters['expand'], 'inference');
+    expect(model.isFreeTrial, isTrue);
+    expect(model.contextLength, 32768);
+    expect(captured!.url.host, 'router.huggingface.co');
+    expect(captured!.url.path, '/v1/models/Qwen/Qwen3-32B');
+    expect(captured!.url.queryParameters, isEmpty);
+    expect(captured!.headers['authorization'], 'Bearer mock-hf-token');
     gateway.close();
   });
 
+
+  test('provider catalog exposes official API-key creation pages', () {
+    expect(
+      AiProviderCatalog.byId(AiProviderId.openAi).keyCreationUrl,
+      'https://platform.openai.com/api-keys',
+    );
+    expect(
+      AiProviderCatalog.byId(AiProviderId.gemini).keyCreationUrl,
+      'https://aistudio.google.com/app/apikey',
+    );
+    expect(
+      AiProviderCatalog.byId(AiProviderId.huggingFace).keyCreationUrl,
+      'https://huggingface.co/settings/tokens',
+    );
+    expect(
+      AiProviderCatalog.byId(AiProviderId.compatible).keyCreationUrl,
+      isNull,
+    );
+  });
 
   test('Gemini exact model ID uses the official model resource endpoint', () async {
     final credentials = AiCredentialStore(storage: MemorySecretStorage());

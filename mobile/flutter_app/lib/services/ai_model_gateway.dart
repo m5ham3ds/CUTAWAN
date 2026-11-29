@@ -67,6 +67,7 @@ class AiProviderDefinition {
     required this.apiKind,
     this.keyRequired = true,
     this.fixedEndpoint = false,
+    this.keyCreationUrl,
   });
 
   final AiProviderId id;
@@ -77,6 +78,7 @@ class AiProviderDefinition {
   final AiApiKind apiKind;
   final bool keyRequired;
   final bool fixedEndpoint;
+  final String? keyCreationUrl;
 }
 
 class AiProviderCatalog {
@@ -90,6 +92,7 @@ class AiProviderCatalog {
       keyLabel: 'OpenAI API key',
       apiKind: AiApiKind.openAiChat,
       fixedEndpoint: true,
+      keyCreationUrl: 'https://platform.openai.com/api-keys',
     ),
     AiProviderDefinition(
       id: AiProviderId.gemini,
@@ -101,6 +104,7 @@ class AiProviderCatalog {
       keyLabel: 'Gemini API key',
       apiKind: AiApiKind.geminiInteractions,
       fixedEndpoint: true,
+      keyCreationUrl: 'https://aistudio.google.com/app/apikey',
     ),
     AiProviderDefinition(
       id: AiProviderId.huggingFace,
@@ -111,6 +115,7 @@ class AiProviderCatalog {
       keyLabel: 'Hugging Face token',
       apiKind: AiApiKind.openAiChat,
       fixedEndpoint: true,
+      keyCreationUrl: 'https://huggingface.co/settings/tokens',
     ),
     AiProviderDefinition(
       id: AiProviderId.compatible,
@@ -454,17 +459,17 @@ class AiModelGateway {
 
     late final Uri uri;
     if (provider == AiProviderId.huggingFace) {
-      if (!id.contains('/')) {
+      final pathSegments = id.split('/');
+      if (pathSegments.length != 2 ||
+          pathSegments.any((segment) => segment.trim().isEmpty)) {
         throw const FormatException(
           'اكتب معرّف Hugging Face كاملاً بصيغة owner/model.',
         );
       }
-      final pathId = id.split('/').map(Uri.encodeComponent).join('/');
-      uri = Uri.https(
-        'huggingface.co',
-        '/api/models/$pathId',
-        {'expand': 'inference'},
-      );
+      // A Hub repository can exist without being served by an inference
+      // provider. Resolve through the OpenAI-compatible Inference Router.
+      final pathId = pathSegments.map(Uri.encodeComponent).join('/');
+      uri = base.resolve('models/$pathId');
     } else {
       final normalizedId = provider == AiProviderId.gemini
           ? id.replaceFirst(RegExp(r'^models/'), '')
@@ -479,11 +484,18 @@ class AiModelGateway {
     final returnedId = provider == AiProviderId.gemini
         ? (body['name'] as String? ?? '').replaceFirst('models/', '')
         : body['id'] as String? ?? body['_id'] as String? ?? '';
-    if (returnedId.isEmpty || returnedId != (provider == AiProviderId.gemini
+    final expectedId = provider == AiProviderId.gemini
         ? id.replaceFirst(RegExp(r'^models/'), '')
-        : id)) {
+        : id;
+    if (returnedId.isEmpty || returnedId != expectedId) {
       throw const FormatException(
         'لم يؤكد المصدر وجود معرّف النموذج المطلوب.',
+      );
+    }
+    if (provider == AiProviderId.huggingFace) {
+      return AiModelChoice.fromJson(
+        <String, dynamic>{...body, 'id': returnedId},
+        provider,
       );
     }
     return AiModelChoice(

@@ -183,6 +183,7 @@ class MainActivity : FlutterActivity() {
                     "showProcessingNotification" -> showProcessingNotification(call, result)
                     "finishProcessingNotification" -> finishProcessingNotification(call, result)
                     "pickVideo" -> openVideoPicker(result)
+                    "openExternalUrl" -> openExternalUrl(call, result)
                     "getAvailableStorageBytes" -> {
                         result.success(StatFs(filesDir.absolutePath).availableBytes)
                     }
@@ -306,6 +307,57 @@ class MainActivity : FlutterActivity() {
         } catch (error: ActivityNotFoundException) {
             pendingPickerResult = null
             result.error("PICKER_UNAVAILABLE", "No document picker is available.", error.message)
+        }
+    }
+
+    private fun openExternalUrl(
+        call: io.flutter.plugin.common.MethodCall,
+        reply: MethodChannel.Result
+    ) {
+        val rawUrl = call.argument<String>("url")
+        if (rawUrl.isNullOrBlank()) {
+            reply.error("INVALID_EXTERNAL_URL", "An HTTPS URL is required.", null)
+            return
+        }
+
+        try {
+            val uri = Uri.parse(rawUrl)
+            val allowedHosts = setOf(
+                "platform.openai.com",
+                "aistudio.google.com",
+                "huggingface.co",
+                "console.deepgram.com"
+            )
+            if (uri.scheme != "https" ||
+                uri.host?.lowercase(Locale.ROOT) !in allowedHosts ||
+                !uri.userInfo.isNullOrEmpty() ||
+                (uri.port != -1 && uri.port != 443)
+            ) {
+                reply.error(
+                    "EXTERNAL_URL_NOT_ALLOWED",
+                    "The requested external destination is not approved.",
+                    null
+                )
+                return
+            }
+
+            val intent = Intent(Intent.ACTION_VIEW, uri).apply {
+                addCategory(Intent.CATEGORY_BROWSABLE)
+            }
+            startActivity(intent)
+            reply.success(true)
+        } catch (error: ActivityNotFoundException) {
+            reply.error(
+                "EXTERNAL_BROWSER_UNAVAILABLE",
+                error.message ?: "No browser is available for this link.",
+                null
+            )
+        } catch (error: Exception) {
+            reply.error(
+                "EXTERNAL_URL_OPEN_FAILED",
+                error.message ?: "Could not open the external page.",
+                null
+            )
         }
     }
 

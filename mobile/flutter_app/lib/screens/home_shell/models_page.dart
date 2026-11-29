@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../l10n/app_strings.dart';
@@ -53,10 +55,14 @@ class _ModelsPageState extends State<ModelsPage> {
   String? _selectedRemoteModel;
   String _executionMode = 'local';
   String? _providerMessage;
+  String? _providerError;
+  String? _deepgramMessage;
+  String? _deepgramError;
   String? _error;
   bool _loading = true;
   bool _busy = false;
   bool _remoteBusy = false;
+  bool _findingModel = false;
   bool _whisperInstalled = false;
   bool _qwenInstalled = false;
   bool _keySaved = false;
@@ -131,6 +137,7 @@ class _ModelsPageState extends State<ModelsPage> {
       _remoteModels = [];
       _selectedRemoteModel = null;
       _providerMessage = null;
+      _providerError = null;
       _error = null;
       _apiKeyController.clear();
     });
@@ -281,7 +288,7 @@ class _ModelsPageState extends State<ModelsPage> {
     setState(() {
       _remoteBusy = true;
       _providerMessage = null;
-      _error = null;
+      _providerError = null;
     });
     try {
       final baseUrl = _baseUrlController.text.trim();
@@ -305,7 +312,7 @@ class _ModelsPageState extends State<ModelsPage> {
       }
     } catch (error) {
       if (mounted) {
-        setState(() => _error = 'تعذّر حفظ إعدادات المزوّد: $error');
+        setState(() => _providerError = 'تعذّر حفظ إعدادات المزوّد: $error');
       }
     } finally {
       if (mounted) {
@@ -318,7 +325,7 @@ class _ModelsPageState extends State<ModelsPage> {
     setState(() {
       _remoteBusy = true;
       _providerMessage = null;
-      _error = null;
+      _providerError = null;
     });
     try {
       final activeProvider = await _credentials.readActiveProvider();
@@ -343,7 +350,7 @@ class _ModelsPageState extends State<ModelsPage> {
       }
     } catch (error) {
       if (mounted) {
-        setState(() => _error = 'تعذّر حذف المفتاح: $error');
+        setState(() => _providerError = 'تعذّر حذف المفتاح: $error');
       }
     } finally {
       if (mounted) {
@@ -356,7 +363,7 @@ class _ModelsPageState extends State<ModelsPage> {
     setState(() {
       _remoteBusy = true;
       _providerMessage = null;
-      _error = null;
+      _providerError = null;
     });
     try {
       final models = await _gateway.listModels(
@@ -382,7 +389,7 @@ class _ModelsPageState extends State<ModelsPage> {
       });
     } catch (error) {
       if (mounted) {
-        setState(() => _error = 'تعذّر جلب النماذج: $error');
+        setState(() => _providerError = 'تعذّر جلب النماذج: $error');
       }
     } finally {
       if (mounted) {
@@ -403,11 +410,12 @@ class _ModelsPageState extends State<ModelsPage> {
           _selectedRemoteModel = value;
           _modelIdController.text = value;
           _providerMessage = 'تم حفظ النموذج الافتراضي لهذا المزوّد.';
+          _providerError = null;
         });
       }
     } catch (error) {
       if (mounted) {
-        setState(() => _error = 'تعذّر حفظ النموذج المحدد: $error');
+        setState(() => _providerError = 'تعذّر حفظ النموذج المحدد: $error');
       }
     }
   }
@@ -420,7 +428,7 @@ class _ModelsPageState extends State<ModelsPage> {
     setState(() {
       _remoteBusy = true;
       _providerMessage = 'جارٍ إرسال طلب اختبار نصي قصير…';
-      _error = null;
+      _providerError = null;
     });
     try {
       final result = await _gateway.testModel(
@@ -438,7 +446,7 @@ class _ModelsPageState extends State<ModelsPage> {
       }
     } catch (error) {
       if (mounted) {
-        setState(() => _error = 'فشل اختبار النموذج: $error');
+        setState(() => _providerError = 'فشل اختبار النموذج: $error');
       }
     } finally {
       if (mounted) {
@@ -447,13 +455,50 @@ class _ModelsPageState extends State<ModelsPage> {
     }
   }
 
+  String _providerRequestErrorText(Object error) {
+    if (error is AiProviderRequestException) {
+      if (error.statusCode == 401 || error.statusCode == 403) {
+        return 'رفض المزوّد الطلب. تحقق من صحة المفتاح وصلاحياته وإمكانية الوصول إلى النموذج.';
+      }
+      if (error.statusCode == 404 && _provider == AiProviderId.huggingFace) {
+        return 'لم يُعثر على هذا المعرّف ضمن نماذج المحادثة المتاحة عبر Hugging Face Inference Providers. وجود مستودع في Hub وحده لا يعني أن Router يقدّم له خدمة استدلال.';
+      }
+      if (error.statusCode == 404) {
+        return 'لم يعثر المزوّد على هذا النموذج ضمن النماذج المتاحة لمفتاحك أو مشروعك.';
+      }
+      if (error.statusCode == 429) {
+        return 'تجاوزت حد الطلبات أو الحصة المتاحة لدى المزوّد. راجع حدود الاستخدام ثم أعد المحاولة.';
+      }
+      if (error.statusCode >= 500) {
+        return 'خدمة المزوّد غير متاحة مؤقتاً. حاول مجدداً بعد قليل.';
+      }
+    }
+    if (error is TimeoutException) {
+      return 'انتهت مهلة البحث عن النموذج. تحقق من الاتصال ثم أعد المحاولة.';
+    }
+    if (error is FormatException) return error.message;
+    if (error is StateError) {
+      if (error.message.toString().contains('consent')) {
+        return 'فعّل موافقة الإرسال السحابي بعد قراءة التنبيه قبل استخدام نموذج خارجي.';
+      }
+      return error.message.toString();
+    }
+    return 'تعذّر الاتصال بالمزوّد. تحقق من المفتاح والاتصال بالإنترنت ثم أعد المحاولة.';
+  }
+
   Future<void> _findModelById() async {
     final modelId = _modelIdController.text.trim();
-    if (modelId.isEmpty || _remoteBusy) return;
+    if (_remoteBusy) return;
+    if (modelId.isEmpty) {
+      setState(() => _providerError = 'أدخل معرّف النموذج أولاً.');
+      return;
+    }
+    FocusScope.of(context).unfocus();
     setState(() {
       _remoteBusy = true;
+      _findingModel = true;
       _providerMessage = null;
-      _error = null;
+      _providerError = null;
     });
     try {
       final model = await _gateway.findModelById(
@@ -477,10 +522,30 @@ class _ModelsPageState extends State<ModelsPage> {
       });
     } catch (error) {
       if (mounted) {
-        setState(() => _error = 'تعذّر العثور على معرّف النموذج: $error');
+        setState(() => _providerError = _providerRequestErrorText(error));
       }
     } finally {
-      if (mounted) setState(() => _remoteBusy = false);
+      if (mounted) {
+        setState(() {
+          _findingModel = false;
+          _remoteBusy = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _openKeyCreationPage(String url, {bool deepgram = false}) async {
+    try {
+      await AndroidVideoPicker.openExternalUrl(url);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        if (deepgram) {
+          _deepgramError = 'تعذّر فتح صفحة الحصول على المفتاح في المتصفح.';
+        } else {
+          _providerError = 'تعذّر فتح صفحة الحصول على المفتاح في المتصفح.';
+        }
+      });
     }
   }
 
@@ -546,8 +611,8 @@ class _ModelsPageState extends State<ModelsPage> {
     if (_remoteBusy) return;
     setState(() {
       _remoteBusy = true;
-      _providerMessage = null;
-      _error = null;
+      _deepgramMessage = null;
+      _deepgramError = null;
     });
     try {
       final token = _deepgramKeyController.text.trim();
@@ -564,12 +629,12 @@ class _ModelsPageState extends State<ModelsPage> {
       if (mounted) {
         setState(() {
           _deepgramKeySaved = true;
-          _providerMessage = 'حُفظ مفتاح Deepgram ومعرّف نموذج التفريغ في التخزين الآمن.';
+          _deepgramMessage = 'حُفظ مفتاح Deepgram ومعرّف نموذج التفريغ في التخزين الآمن.';
         });
       }
     } catch (error) {
       if (mounted) {
-        setState(() => _error = 'تعذّر حفظ إعدادات Deepgram: $error');
+        setState(() => _deepgramError = 'تعذّر حفظ إعدادات Deepgram: $error');
       }
     } finally {
       if (mounted) setState(() => _remoteBusy = false);
@@ -580,21 +645,21 @@ class _ModelsPageState extends State<ModelsPage> {
     if (_remoteBusy) return;
     setState(() {
       _remoteBusy = true;
-      _providerMessage = null;
-      _error = null;
+      _deepgramMessage = null;
+      _deepgramError = null;
     });
     try {
       final models = await DeepgramTranscriptionService.listModels();
       if (mounted) {
         setState(() {
           _deepgramModels = models;
-          _providerMessage =
+          _deepgramMessage =
               'عُثر على ${models.length} نموذجاً عاماً للتعرف على الكلام من Deepgram.';
         });
       }
     } catch (error) {
       if (mounted) {
-        setState(() => _error = 'تعذّر جلب نماذج Deepgram: $error');
+        setState(() => _deepgramError = 'تعذّر جلب نماذج Deepgram: $error');
       }
     } finally {
       if (mounted) setState(() => _remoteBusy = false);
@@ -611,7 +676,7 @@ class _ModelsPageState extends State<ModelsPage> {
         _audioCloudConsent = enabled;
         if (!enabled && _transcriptionTool == 'deepgram') {
           _transcriptionTool = 'auto';
-          _providerMessage =
+          _deepgramMessage =
               'أُلغيت موافقة إرسال الصوت؛ عاد اختيار التفريغ إلى تلقائي.';
         }
       });
@@ -628,19 +693,20 @@ class _ModelsPageState extends State<ModelsPage> {
         _deepgramKeySaved = false;
         _deepgramModels = [];
         if (_transcriptionTool == 'deepgram') _transcriptionTool = 'auto';
-        _providerMessage = 'حُذف مفتاح Deepgram من التخزين الآمن.';
+        _deepgramMessage = 'حُذف مفتاح Deepgram من التخزين الآمن.';
+        _deepgramError = null;
       });
     }
   }
 
   Future<void> _setExecutionMode(String mode) async {
     if (mode == 'remote' && !_cloudConsent) {
-      setState(() => _error =
+      setState(() => _providerError =
           'فعّل موافقة الإرسال السحابي بعد قراءة التنبيه قبل استخدام نموذج خارجي.');
       return;
     }
     if (mode == 'remote' && _selectedRemoteModel == null) {
-      setState(() => _error = 'اجلب النماذج واختر نموذجاً افتراضياً أولاً.');
+      setState(() => _providerError = 'ابحث عن نموذج صالح أو اجلب النماذج واختر نموذجاً افتراضياً أولاً.');
       return;
     }
     await _credentials.saveExecutionMode(mode);
@@ -650,6 +716,7 @@ class _ModelsPageState extends State<ModelsPage> {
         _providerMessage = mode == 'local'
             ? 'سيستخدم CUTAWAN نموذج Qwen المحلي عند تثبيته.'
             : 'اختير النموذج الخارجي. ستُرسل مقتطفات النص فقط بموافقتك.';
+        _providerError = null;
       });
     }
   }
@@ -703,12 +770,9 @@ class _ModelsPageState extends State<ModelsPage> {
                       fontWeight: FontWeight.w900,
                     ),
                   ),
-                  Text(
-                    cutawanText(
-                      context,
-                      'اختر الأداة المناسبة لكل وظيفة، أو اترك الوضع تلقائياً ليستخدم CUTAWAN أفضل خيار متاح مع احترام موافقات الخصوصية.',
-                    ),
-                    style: theme.textTheme.bodySmall,
+                  _ExpandableHelpText(
+                    key: const ValueKey('models-help-task-tools'),
+                    text: 'اختر الأداة المناسبة لكل وظيفة، أو اترك الوضع تلقائياً ليستخدم CUTAWAN أفضل خيار متاح مع احترام موافقات الخصوصية.',
                   ),
                   const SizedBox(height: 10),
                   DropdownButtonFormField<String>(
@@ -767,12 +831,9 @@ class _ModelsPageState extends State<ModelsPage> {
                       fontWeight: FontWeight.w900,
                     ),
                   ),
-                  Text(
-                    cutawanText(
-                      context,
-                      'يُرسل ملف الصوت WAV المستخرج فقط إلى Deepgram، ولا يُرفع ملف الفيديو. يحتاج هذا إلى موافقة صوتية مستقلة.',
-                    ),
-                    style: theme.textTheme.bodySmall,
+                  _ExpandableHelpText(
+                    key: const ValueKey('models-help-deepgram'),
+                    text: 'يُرسل ملف الصوت WAV المستخرج فقط إلى Deepgram، ولا يُرفع ملف الفيديو. يحتاج هذا إلى موافقة صوتية مستقلة.',
                   ),
                   const SizedBox(height: 10),
                   TextField(
@@ -805,12 +866,29 @@ class _ModelsPageState extends State<ModelsPage> {
                         ? null
                         : (value) => _setAudioCloudConsent(value ?? false),
                     title: Text(cutawanText(context, 'أوافق على إرسال الصوت المستخرج إلى Deepgram')),
-                    subtitle: Text(cutawanText(context, 'هذه الموافقة مستقلة عن إرسال نص التفريغ إلى مزوّد النماذج.')),
+                  ),
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(start: 56),
+                    child: _ExpandableHelpText(
+                      key: const ValueKey('models-help-deepgram-consent'),
+                      text: 'هذه الموافقة مستقلة عن إرسال نص التفريغ إلى مزوّد النماذج.',
+                    ),
                   ),
                   Wrap(
                     spacing: 8,
                     runSpacing: 8,
                     children: [
+                      OutlinedButton.icon(
+                        key: const ValueKey('deepgram-get-api-key'),
+                        onPressed: _remoteBusy
+                            ? null
+                            : () => _openKeyCreationPage(
+                                  'https://console.deepgram.com/',
+                                  deepgram: true,
+                                ),
+                        icon: const Icon(Icons.open_in_new_rounded),
+                        label: Text(cutawanText(context, 'الحصول على المفتاح')),
+                      ),
                       FilledButton.tonalIcon(
                         onPressed: _remoteBusy ? null : _saveDeepgramSettings,
                         icon: const Icon(Icons.lock_outline),
@@ -850,13 +928,17 @@ class _ModelsPageState extends State<ModelsPage> {
                       },
                     ),
                   ],
+                  if (_deepgramError != null) ...[
+                    const SizedBox(height: 10),
+                    CutawanStatusNote(text: _deepgramError!),
+                  ],
+                  if (_deepgramMessage != null) ...[
+                    const SizedBox(height: 10),
+                    CutawanStatusNote(text: _deepgramMessage!),
+                  ],
           if (_error != null) ...[
             const SizedBox(height: 12),
             CutawanStatusNote(text: _error!),
-          ],
-          if (_providerMessage != null) ...[
-            const SizedBox(height: 12),
-            CutawanStatusNote(text: _providerMessage!),
           ],
           if (_busy) ...[
             const SizedBox(height: 16),
@@ -924,7 +1006,12 @@ class _ModelsPageState extends State<ModelsPage> {
                 ? null
                 : (value) => _setCloudConsent(value ?? false),
             title: Text(cutawanText(context, 'السماح بإرسال نص التفريغ إلى مزوّد خارجي')),
-            subtitle: Text(cutawanText(context, 'يُرسل نص التفريغ فقط، دون ملف الفيديو أو مفتاح API.'),
+          ),
+          Padding(
+            padding: const EdgeInsetsDirectional.only(start: 56),
+            child: _ExpandableHelpText(
+              key: const ValueKey('models-help-cloud-consent'),
+              text: 'يُرسل نص التفريغ فقط، دون ملف الفيديو أو مفتاح API.',
             ),
           ),
           const Divider(height: 36),
@@ -947,8 +1034,24 @@ class _ModelsPageState extends State<ModelsPage> {
               )).toList(),
             onChanged: _remoteBusy ? null : _selectProvider,
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
+          _ExpandableHelpText(
+            key: const ValueKey('models-help-provider'),
+            text: provider.description,
+          ),
+          if (_provider == AiProviderId.huggingFace) ...[
+            const SizedBox(height: 4),
+            _ExpandableHelpText(
+              key: const ValueKey('models-help-huggingface-router'),
+              text: 'وجود المستودع في Hugging Face Hub لا يعني أن النموذج متاح للاستدلال؛ يجب أن يظهر عبر Inference Providers وأن يدعم واجهة المحادثة.',
+            ),
+          ],
           if (_provider == AiProviderId.compatible) ...[
+            const SizedBox(height: 4),
+            _ExpandableHelpText(
+              key: const ValueKey('models-help-compatible-key'),
+              text: 'مزوّد الخدمة المخصص لا يملك صفحة موحدة للمفاتيح؛ استخدم لوحة تحكم الجهة التي تستضيف عنوان الخدمة.',
+            ),
             const SizedBox(height: 12),
             TextField(
               controller: _baseUrlController,
@@ -979,6 +1082,15 @@ class _ModelsPageState extends State<ModelsPage> {
             spacing: 8,
             runSpacing: 8,
             children: [
+              if (provider.keyCreationUrl != null)
+                OutlinedButton.icon(
+                  key: const ValueKey('provider-get-api-key'),
+                  onPressed: _remoteBusy
+                      ? null
+                      : () => _openKeyCreationPage(provider.keyCreationUrl!),
+                  icon: const Icon(Icons.open_in_new_rounded),
+                  label: Text(cutawanText(context, 'الحصول على المفتاح')),
+                ),
               FilledButton.tonalIcon(
                 onPressed: _remoteBusy ? null : _saveRemoteSettings,
                 icon: const Icon(Icons.lock_outline),
@@ -1016,10 +1128,28 @@ class _ModelsPageState extends State<ModelsPage> {
           ),
           const SizedBox(height: 8),
           OutlinedButton.icon(
+            key: const ValueKey('provider-find-model'),
             onPressed: _remoteBusy ? null : _findModelById,
-            icon: const Icon(Icons.search_rounded),
-            label: Text(cutawanText(context, 'البحث عن المعرّف مباشرة')),
+            icon: _findingModel
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.search_rounded),
+            label: Text(cutawanText(
+              context,
+              _findingModel ? 'جارٍ البحث عن النموذج…' : 'البحث عن المعرّف مباشرة',
+            )),
           ),
+          if (_providerError != null) ...[
+            const SizedBox(height: 10),
+            CutawanStatusNote(text: _providerError!),
+          ],
+          if (_providerMessage != null) ...[
+            const SizedBox(height: 10),
+            CutawanStatusNote(text: _providerMessage!),
+          ],
           if (_remoteModels.isNotEmpty) ...[
             const SizedBox(height: 14),
             DropdownButtonFormField<String>(
@@ -1137,7 +1267,10 @@ class _ModelsPageState extends State<ModelsPage> {
               },
             ),
             const SizedBox(height: 8),
-            Text(cutawanText(context, description)),
+            _ExpandableHelpText(
+              key: ValueKey('models-help-card-$title'),
+              text: description,
+            ),
             const SizedBox(height: 6),
             Text(
               cutawanText(context, metadata),
@@ -1161,6 +1294,79 @@ class _ModelsPageState extends State<ModelsPage> {
               ],
             ]),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ExpandableHelpText extends StatefulWidget {
+  const _ExpandableHelpText({
+    super.key,
+    required this.text,
+  });
+
+  final String text;
+
+  @override
+  State<_ExpandableHelpText> createState() => _ExpandableHelpTextState();
+}
+
+class _ExpandableHelpTextState extends State<_ExpandableHelpText> {
+  bool _expanded = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final text = cutawanText(context, widget.text);
+    return Semantics(
+      button: true,
+      expanded: _expanded,
+      label: text,
+      hint: cutawanText(
+        context,
+        _expanded ? 'انقر لطي الشرح' : 'انقر لعرض الشرح كاملاً',
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: () => setState(() => _expanded = !_expanded),
+          borderRadius: BorderRadius.circular(6),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 2),
+            child: AnimatedSize(
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeInOutCubic,
+              alignment: Alignment.topCenter,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Text(
+                      text,
+                      maxLines: _expanded ? null : 1,
+                      overflow: _expanded
+                          ? TextOverflow.visible
+                          : TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  AnimatedRotation(
+                    turns: _expanded ? 0.5 : 0,
+                    duration: const Duration(milliseconds: 180),
+                    child: Icon(
+                      Icons.expand_more_rounded,
+                      size: 18,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
         ),
       ),
     );

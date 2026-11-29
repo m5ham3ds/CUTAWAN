@@ -754,7 +754,8 @@ void fullPageTabOrderTests() {
         matching: find.byType(CheckboxListTile),
       ),
       find.byType(DropdownButtonFormField<AiProviderId>),
-      find.byKey(const ValueKey('provider-exact-model-id')),
+      find.byKey(const ValueKey('models-help-provider')),
+      find.byKey(const ValueKey('provider-get-api-key')),
       find.ancestor(
         of: find.text('حفظ'),
         matching: find.byType(FilledButton),
@@ -763,6 +764,8 @@ void fullPageTabOrderTests() {
         of: find.text('جلب النماذج'),
         matching: find.byType(OutlinedButton),
       ),
+      find.byKey(const ValueKey('provider-exact-model-id')),
+      find.byKey(const ValueKey('provider-find-model')),
       find.ancestor(
         of: find.text('تحديث حالة النماذج'),
         matching: find.byType(TextButton),
@@ -827,6 +830,9 @@ void fullPageTabOrderTests() {
         (label: 'جلب النماذج', type: OutlinedButton),
         (label: 'تحديث حالة النماذج', type: TextButton),
       ];
+      final getApiKey = find.byKey(const ValueKey('provider-get-api-key'));
+      await revealModelsListTarget(tester, getApiKey);
+      await _tabUntilFocused(tester, getApiKey, maxTabs: 64);
       for (final control in remainingControls) {
         // The model center uses a lazy ListView. Build the text child first,
         // then resolve its enclosing Material button.
