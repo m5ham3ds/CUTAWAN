@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import '../domain/project_contract.dart';
 import 'android_video_picker.dart';
 import 'local_project_repository.dart';
+import 'processing_discovery_work_scheduler.dart';
 
 class ProcessingCancelled implements Exception {
   const ProcessingCancelled();
@@ -19,15 +20,21 @@ class ProcessingJobService {
     required LocalProjectRepository repository,
     Future<String> Function(String uri)? fingerprintVideo,
     Future<bool> Function(String projectId)? hasActiveBackgroundRender,
+    Future<ProcessingBackgroundWorkState?> Function(String projectId)?
+        backgroundDiscoveryState,
   })  : _repository = repository,
         _fingerprintVideo =
             fingerprintVideo ?? AndroidVideoPicker.fingerprintVideo,
         _hasActiveBackgroundRender =
-            hasActiveBackgroundRender ?? _queryActiveBackgroundRender;
+            hasActiveBackgroundRender ?? _queryActiveBackgroundRender,
+        _backgroundDiscoveryState = backgroundDiscoveryState ??
+            const ProcessingDiscoveryWorkScheduler().stateForProject;
 
   final LocalProjectRepository _repository;
   final Future<String> Function(String uri) _fingerprintVideo;
   final Future<bool> Function(String projectId) _hasActiveBackgroundRender;
+  final Future<ProcessingBackgroundWorkState?> Function(String projectId)
+      _backgroundDiscoveryState;
 
   static const MethodChannel _backgroundRenderChannel =
       MethodChannel('com.cutawan.mobile/media');
@@ -186,6 +193,59 @@ class ProcessingJobService {
       final backgroundWorkIsActive =
           await _hasActiveBackgroundRender(project.id);
       if (backgroundWorkIsActive) continue;
+
+      final stage = project.job.stage.trim();
+      final isDiscoveryWorkerStage =
+          stage.startsWith('discovering_background_') ||
+              stage == 'discovery_ready_for_resume';
+      if (isDiscoveryWorkerStage) {
+        final discoveryState = await _backgroundDiscoveryState(project.id);
+        if (discoveryState == ProcessingBackgroundWorkState.scheduled ||
+            discoveryState == ProcessingBackgroundWorkState.running) {
+          continue;
+        }
+        if (stage == 'discovery_ready_for_resume' ||
+            discoveryState == ProcessingBackgroundWorkState.succeeded) {
+          final receipt = await _repository.loadDiscoveryReceipt(project.id);
+          final candidates = await _repository.loadCandidates(project.id);
+          if (receipt != null && candidates != null &&
+              receipt['candidateCount'] == candidates.candidates.length) {
+            await _repository.saveJobState(
+              project.id,
+              status: ProjectJobStatus.prepared,
+              stage: 'discovery_completed_resume_ready',
+              progress: 0.51,
+              cancelRequested: false,
+            );
+            continue;
+          }
+          await _repository.saveJobState(
+            project.id,
+            status: ProjectJobStatus.failed,
+            stage: 'failed_missing_discovery_artifacts',
+            cancelRequested: false,
+          );
+          continue;
+        }
+        if (discoveryState == ProcessingBackgroundWorkState.cancelled) {
+          await _repository.saveJobState(
+            project.id,
+            status: ProjectJobStatus.cancelled,
+            stage: 'cancelled_discovering_background',
+            cancelRequested: true,
+          );
+          continue;
+        }
+        if (discoveryState == ProcessingBackgroundWorkState.failed) {
+          await _repository.saveJobState(
+            project.id,
+            status: ProjectJobStatus.failed,
+            stage: 'failed_discovering_background',
+            cancelRequested: false,
+          );
+          continue;
+        }
+      }
       final interruptedStage = project.job.stage.trim();
       final safeStage = interruptedStage.isEmpty
           ? 'unknown'

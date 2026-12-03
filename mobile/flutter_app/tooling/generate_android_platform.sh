@@ -13,6 +13,18 @@ fi
 # Let the installed Flutter SDK own its Gradle/Kotlin project template.
 flutter create --platforms=android --org com.m5ham3ds --project-name cutawan_mobile .
 
+# Workmanager uses a dataSync foreground service for durable, user-visible
+# discovery/annotation tasks. Keep this opt-in explicit in generated projects.
+WORKMANAGER_GRADLE_PROPERTY="workmanager.enableDataSyncForegroundService=true"
+ANDROID_GRADLE_PROPERTIES="android/gradle.properties"
+if [[ ! -f "$ANDROID_GRADLE_PROPERTIES" ]]; then
+  touch "$ANDROID_GRADLE_PROPERTIES"
+fi
+if ! grep -qxF "$WORKMANAGER_GRADLE_PROPERTY" "$ANDROID_GRADLE_PROPERTIES"; then
+  printf '\n%s\n' "$WORKMANAGER_GRADLE_PROPERTY" >> "$ANDROID_GRADLE_PROPERTIES"
+fi
+
+
 # Remove the generated still-logo flash from Android's native launch screen.
 # The Flutter first frame is deferred until the intro video is initialized.
 python3 - <<'PY'

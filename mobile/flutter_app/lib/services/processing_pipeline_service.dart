@@ -10,6 +10,7 @@ import 'android_video_picker.dart';
 import 'caption_sidecar_generator.dart';
 import 'local_project_repository.dart';
 import 'processing_job_service.dart';
+import 'processing_discovery_stage_service.dart';
 import 'video_export_service.dart';
 
 class ProcessingPipelineResult {
@@ -46,11 +47,15 @@ class ProcessingPipelineService {
   Future<ProcessingPipelineResult> run({
     required String projectId,
     required Future<void> Function(CutawanProject project) transcribe,
-    required Future<void> Function(CutawanProject project) discover,
+    required Future<void> Function(
+      CutawanProject project,
+      String sourceSha256,
+      Map<String, Object?> executionFingerprint,
+    ) discover,
     required Future<void> Function(CutawanProject project) analyzeFraming,
     String? onlyClipId,
     String transcriptionEngine = 'whisper-base',
-    Object discoveryExecutionFingerprint = 'deterministic-annotation-v2',
+    Map<String, Object?> discoveryExecutionFingerprint = const <String, Object?>{},
     void Function(String stage, double progress)? onProgress,
     void Function(String renderId)? onRenderStarted,
   }) async {
@@ -115,20 +120,14 @@ class ProcessingPipelineService {
         sourceSha256: sourceSha,
         stage: 'discovering',
         progress: 0.42,
-        fingerprintConfiguration: {
-          'requestedClipCount': project.preferences.requestedClipCount,
-          'durationMode': project.preferences.durationMode.name,
-          'customMinimumSeconds': project.preferences.customMinimumSeconds,
-          'customMaximumSeconds': project.preferences.customMaximumSeconds,
-          'engine': 'evidence-ranking-qwen-optional-v2',
-          // Invalidate stale candidate artifacts when annotation routing,
-          // provider/model selection or local-model availability changes.
-          'executionFingerprint': discoveryExecutionFingerprint,
-        },
+        fingerprintConfiguration: ProcessingDiscoveryStageService.stageConfiguration(
+          project,
+          discoveryExecutionFingerprint,
+        ),
         artifacts: const ['candidates.json'],
         onProgress: onProgress,
         work: () async {
-          await discover(project);
+          await discover(project, sourceSha, discoveryExecutionFingerprint);
           final candidates = await _repository.loadCandidates(project.id);
           if (candidates == null) {
             throw StateError('Candidate discovery did not persist its result.');

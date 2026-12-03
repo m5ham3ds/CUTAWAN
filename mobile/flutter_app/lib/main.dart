@@ -1,9 +1,12 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/widgets.dart';
 import 'package:video_player/video_player.dart';
+import 'package:workmanager/workmanager.dart';
 
 import 'app.dart';
+import 'services/processing_workmanager_dispatcher.dart';
 
 const _skipIntroForIntegrationTests = bool.fromEnvironment(
   'CUTAWAN_DISABLE_INTRO',
@@ -11,6 +14,10 @@ const _skipIntroForIntegrationTests = bool.fromEnvironment(
 
 Future<void> main() async {
   final binding = WidgetsFlutterBinding.ensureInitialized();
+
+  if (Platform.isAndroid) {
+    await Workmanager().initialize(cutawanWorkmanagerDispatcher);
+  }
 
   // Emulator parity tests exercise rendering, not the branded video intro.
   // Starting directly avoids holding Flutter's first frame while the

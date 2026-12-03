@@ -211,6 +211,43 @@ class LocalProjectRepository {
     return CandidateSet.fromJson(decoded);
   }
 
+  Future<void> saveDiscoveryReceipt(
+    String projectId,
+    Map<String, Object?> receipt,
+  ) async {
+    if (receipt['schemaVersion'] != 1 ||
+        receipt['fingerprint'] is! String ||
+        receipt['sourceSha256'] is! String ||
+        receipt['executionProfileJson'] is! String ||
+        receipt['candidateCount'] is! int ||
+        receipt['modelUsedLabel'] is! String) {
+      throw const FormatException('Discovery receipt fields are invalid.');
+    }
+    final directory = await _artifactDirectory(projectId);
+    final target = File(
+      '${directory.path}${Platform.pathSeparator}discovery_receipt.json',
+    );
+    final temporary = File('${target.path}.tmp');
+    await temporary.writeAsString(jsonEncode(receipt), flush: true);
+    if (await target.exists()) {
+      await target.delete();
+    }
+    await temporary.rename(target.path);
+  }
+
+  Future<Map<String, dynamic>?> loadDiscoveryReceipt(String projectId) async {
+    final directory = await _artifactDirectory(projectId);
+    final file = File(
+      '${directory.path}${Platform.pathSeparator}discovery_receipt.json',
+    );
+    if (!await file.exists()) return null;
+    final decoded = jsonDecode(await file.readAsString());
+    if (decoded is! Map<String, dynamic> || decoded['schemaVersion'] != 1) {
+      throw const FormatException('Discovery receipt artifact is invalid.');
+    }
+    return decoded;
+  }
+
   Future<void> saveReframePlan(String projectId, ReframePlan plan) async {
     final project = await load(projectId);
     if (project == null) {

@@ -299,7 +299,7 @@ void main() {
           projectId: project.id,
           onlyClipId: target.id,
           transcribe: (_) async {},
-          discover: (_) async {},
+          discover: (_, __, ___) async {},
           analyzeFraming: (_) async {},
         );
 
