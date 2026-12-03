@@ -8,7 +8,15 @@ enum AiProviderId { openAi, gemini, huggingFace, compatible }
 
 enum AiApiKind { openAiChat, geminiInteractions }
 
-enum AiModelCategory { text, image, video, audio, embedding, multimodal, other }
+enum AiModelCategory { text, image, video, audio, embedding, multimodal, other, unknown }
+
+enum AiModelTask {
+  textAnnotation,
+  imageGeneration,
+  videoGeneration,
+  audioTranscription,
+  embeddings,
+}
 
 class AiModelChoice {
   const AiModelChoice({
@@ -19,9 +27,11 @@ class AiModelChoice {
     this.contextLength,
     this.isAvailableForInference,
     this.inferenceProviders = const [],
-    this.category = AiModelCategory.text,
-    this.inputModalities = const ['text'],
-    this.outputModalities = const ['text'],
+    this.category = AiModelCategory.unknown,
+    this.inputModalities = const [],
+    this.outputModalities = const [],
+    this.capabilitiesKnown = false,
+    this.textCompletionVerified = false,
   });
 
   final String id;
@@ -34,9 +44,127 @@ class AiModelChoice {
   final AiModelCategory category;
   final List<String> inputModalities;
   final List<String> outputModalities;
+  final bool capabilitiesKnown;
+  final bool textCompletionVerified;
 
-  String get displayName =>
-      label == null || label!.isEmpty ? id : label!;
+  String get displayName => label == null || label!.isEmpty ? id : label!;
+
+  bool _hasInput(String modality) =>
+      inputModalities.any((value) => value.toLowerCase() == modality);
+  bool _hasOutput(String modality) =>
+      outputModalities.any((value) => value.toLowerCase() == modality);
+
+  bool supportsTask(AiModelTask task) {
+    if (task == AiModelTask.textAnnotation && textCompletionVerified) {
+      return true;
+    }
+    if (!capabilitiesKnown) return false;
+    switch (task) {
+      case AiModelTask.textAnnotation:
+        return _hasInput('text') &&
+            _hasOutput('text') &&
+            (category == AiModelCategory.text ||
+                category == AiModelCategory.multimodal);
+      case AiModelTask.imageGeneration:
+        return _hasOutput('image');
+      case AiModelTask.videoGeneration:
+        return _hasOutput('video');
+      case AiModelTask.audioTranscription:
+        return _hasInput('audio') && _hasOutput('text');
+      case AiModelTask.embeddings:
+        return _hasOutput('embedding') || category == AiModelCategory.embedding;
+    }
+  }
+
+  bool get isKnownIncompatibleWithTextAnnotation =>
+      capabilitiesKnown && !supportsTask(AiModelTask.textAnnotation);
+
+  AiModelChoice copyWith({
+    String? label,
+    bool? isFreeTrial,
+    int? contextLength,
+    bool? isAvailableForInference,
+    List<String>? inferenceProviders,
+    AiModelCategory? category,
+    List<String>? inputModalities,
+    List<String>? outputModalities,
+    bool? capabilitiesKnown,
+    bool? textCompletionVerified,
+  }) =>
+      AiModelChoice(
+        id: id,
+        provider: provider,
+        label: label ?? this.label,
+        isFreeTrial: isFreeTrial ?? this.isFreeTrial,
+        contextLength: contextLength ?? this.contextLength,
+        isAvailableForInference:
+            isAvailableForInference ?? this.isAvailableForInference,
+        inferenceProviders: inferenceProviders ?? this.inferenceProviders,
+        category: category ?? this.category,
+        inputModalities: inputModalities ?? this.inputModalities,
+        outputModalities: outputModalities ?? this.outputModalities,
+        capabilitiesKnown: capabilitiesKnown ?? this.capabilitiesKnown,
+        textCompletionVerified:
+            textCompletionVerified ?? this.textCompletionVerified,
+      );
+
+  Map<String, dynamic> toStorageJson() => {
+        'id': id,
+        'provider': provider.name,
+        'label': label,
+        'isFreeTrial': isFreeTrial,
+        'contextLength': contextLength,
+        'isAvailableForInference': isAvailableForInference,
+        'inferenceProviders': inferenceProviders,
+        'category': category.name,
+        'inputModalities': inputModalities,
+        'outputModalities': outputModalities,
+        'capabilitiesKnown': capabilitiesKnown,
+        'textCompletionVerified': textCompletionVerified,
+      };
+
+  factory AiModelChoice.fromStorageJson(Map<String, dynamic> json) {
+    final providerName = json['provider'];
+    if (providerName is! String) {
+      throw const FormatException('Stored model has no provider.');
+    }
+    final provider = AiProviderId.values.firstWhere(
+      (item) => item.name == providerName,
+      orElse: () => throw const FormatException('Stored model provider is invalid.'),
+    );
+    final categoryName = json['category'];
+    final category = categoryName is String
+        ? AiModelCategory.values.firstWhere(
+            (item) => item.name == categoryName,
+            orElse: () => AiModelCategory.unknown,
+          )
+        : AiModelCategory.unknown;
+    final id = json['id'];
+    if (id is! String || id.trim().isEmpty || id.length > 512) {
+      throw const FormatException('Stored model ID is invalid.');
+    }
+    List<String> modalities(Object? value) => value is List
+        ? value.whereType<String>().map((item) => item.toLowerCase()).take(16).toList()
+        : const <String>[];
+    return AiModelChoice(
+      id: id.trim(),
+      provider: provider,
+      label: json['label'] is String ? json['label'] as String : null,
+      isFreeTrial: json['isFreeTrial'] is bool ? json['isFreeTrial'] as bool : null,
+      contextLength: json['contextLength'] is num
+          ? (json['contextLength'] as num).toInt()
+          : null,
+      isAvailableForInference: json['isAvailableForInference'] is bool
+          ? json['isAvailableForInference'] as bool
+          : null,
+      inferenceProviders: modalities(json['inferenceProviders']),
+      category: category,
+      inputModalities: modalities(json['inputModalities']),
+      outputModalities: modalities(json['outputModalities']),
+      capabilitiesKnown: json['capabilitiesKnown'] == true,
+      textCompletionVerified: json['textCompletionVerified'] == true,
+    );
+  }
 
   factory AiModelChoice.fromJson(
     Map<String, dynamic> json,
@@ -46,38 +174,85 @@ class AiModelChoice {
     if (rawId is! String || rawId.trim().isEmpty) {
       throw const FormatException('Model entry has no valid id.');
     }
-    final providerEntries = json['providers'] is List<Object?>
-        ? json['providers'] as List<Object?>
+    final providerEntries = json['providers'] is List
+        ? json['providers'] as List
         : const <Object?>[];
     final freeTrial = providerEntries.any(
-      (item) => item is Map<String, dynamic> && item['is_free'] == true,
+      (item) => item is Map && item['is_free'] == true,
     );
     final liveProviders = providerEntries
-        .whereType<Map<String, dynamic>>()
+        .whereType<Map>()
         .where((item) => item['status'] == 'live')
         .map((item) => item['provider'])
         .whereType<String>()
         .toList(growable: false);
     final contextLength = providerEntries
-        .whereType<Map<String, dynamic>>()
+        .whereType<Map>()
         .map((item) => item['context_length'])
         .whereType<num>()
         .fold<int?>(null, (best, value) {
       final next = value.toInt();
       return best == null || next > best ? next : best;
     });
+
+    final rawModalities = json['modalities'];
+    final rawInputs = json['inputModalities'] ??
+        json['input_modalities'] ??
+        (rawModalities is Map ? rawModalities['input'] : null);
+    final rawOutputs = json['outputModalities'] ??
+        json['output_modalities'] ??
+        (rawModalities is Map ? rawModalities['output'] : null);
+    List<String> normalize(Object? raw) => raw is List
+        ? raw.whereType<String>()
+            .map((value) => value.toLowerCase().trim())
+            .where((value) => value.isNotEmpty)
+            .take(16)
+            .toList(growable: false)
+        : const <String>[];
+    var input = normalize(rawInputs);
+    var output = normalize(rawOutputs);
+    var known = input.isNotEmpty && output.isNotEmpty;
+
+    final methods = json['supportedGenerationMethods'];
+    if (!known && methods is List &&
+        (methods.contains('generateContent') || methods.contains('interactions'))) {
+      input = const ['text'];
+      output = const ['text'];
+      known = true;
+    }
+    if (!known) {
+      for (final item in providerEntries.whereType<Map>()) {
+        if (item['task'] == 'conversational') {
+          input = const ['text'];
+          output = const ['text'];
+          known = true;
+          break;
+        }
+      }
+    }
+
     return AiModelChoice(
       id: rawId.trim(),
       provider: provider,
-      label: json['name'] is String ? json['name'] as String : null,
+      label: json['name'] is String
+          ? json['name'] as String
+          : json['displayName'] is String
+              ? json['displayName'] as String
+              : null,
       isFreeTrial: freeTrial || json['is_free'] == true,
-      contextLength: contextLength,
+      contextLength: contextLength ??
+          (json['context_length'] as num?)?.toInt() ??
+          (json['inputTokenLimit'] as num?)?.toInt(),
       isAvailableForInference: provider == AiProviderId.huggingFace
           ? providerEntries.isEmpty
               ? null
               : liveProviders.isNotEmpty
           : null,
       inferenceProviders: liveProviders,
+      category: known ? _classifyModelCategory(input, output) : AiModelCategory.unknown,
+      inputModalities: input,
+      outputModalities: output,
+      capabilitiesKnown: known,
     );
   }
 
@@ -88,25 +263,20 @@ class AiModelChoice {
   ) {
     final rawModalities = json['modalities'];
     final input = rawModalities is Map && rawModalities['input'] is List
-        ? (rawModalities['input'] as List).whereType<String>().toList()
-        : <String>['text'];
+        ? (rawModalities['input'] as List).whereType<String>()
+            .map((value) => value.toLowerCase().trim())
+            .where((value) => value.isNotEmpty)
+            .take(16)
+            .toList(growable: false)
+        : const <String>[];
     final output = rawModalities is Map && rawModalities['output'] is List
-        ? (rawModalities['output'] as List).whereType<String>().toList()
-        : <String>['text'];
-    final normalizedOutput = output.map((value) => value.toLowerCase()).toSet();
-    final category = normalizedOutput.contains('video')
-        ? AiModelCategory.video
-        : normalizedOutput.contains('image')
-            ? AiModelCategory.image
-            : normalizedOutput.contains('audio')
-                ? AiModelCategory.audio
-                : normalizedOutput.contains('embedding')
-                    ? AiModelCategory.embedding
-                    : normalizedOutput.contains('text') && output.length > 1
-                        ? AiModelCategory.multimodal
-                        : normalizedOutput.contains('text')
-                            ? AiModelCategory.text
-                            : AiModelCategory.other;
+        ? (rawModalities['output'] as List).whereType<String>()
+            .map((value) => value.toLowerCase().trim())
+            .where((value) => value.isNotEmpty)
+            .take(16)
+            .toList(growable: false)
+        : const <String>[];
+    final known = input.isNotEmpty && output.isNotEmpty;
     return AiModelChoice(
       id: id,
       provider: provider,
@@ -116,11 +286,33 @@ class AiModelChoice {
               : null) is num
           ? ((json['limit'] as Map)['context'] as num).toInt()
           : null,
-      category: category,
-      inputModalities: input.isEmpty ? const ['text'] : input,
-      outputModalities: output.isEmpty ? const ['text'] : output,
+      category: known ? _classifyModelCategory(input, output) : AiModelCategory.unknown,
+      inputModalities: input,
+      outputModalities: output,
+      capabilitiesKnown: known,
     );
   }
+}
+
+AiModelCategory _classifyModelCategory(
+  List<String> input,
+  List<String> output,
+) {
+  if (output.contains('video')) return AiModelCategory.video;
+  if (output.contains('image')) return AiModelCategory.image;
+  if (output.contains('audio') || (input.contains('audio') && output.contains('text'))) {
+    return AiModelCategory.audio;
+  }
+  if (output.contains('embedding')) return AiModelCategory.embedding;
+  if (output.contains('text') &&
+      (input.any((value) => value != 'text') ||
+          output.any((value) => value != 'text'))) {
+    return AiModelCategory.multimodal;
+  }
+  if (input.contains('text') && output.contains('text')) {
+    return AiModelCategory.text;
+  }
+  return AiModelCategory.other;
 }
 
 class AiProviderDefinition {
@@ -481,6 +673,10 @@ class AiModelGateway {
         modelJson = {
           'id': name.replaceFirst('models/', ''),
           'name': raw['displayName'] ?? name,
+          'supportedGenerationMethods': raw['supportedGenerationMethods'],
+          'modalities': raw['modalities'],
+          'input_modalities': raw['input_modalities'],
+          'output_modalities': raw['output_modalities'],
         };
         final methods = raw['supportedGenerationMethods'];
         if (methods is List &&
@@ -794,6 +990,8 @@ class AiModelGateway {
     String? apiKeyOverride,
     String? baseUrlOverride,
     int maxTokens = 900,
+    AiModelTask? requiredTask,
+    AiModelChoice? modelCapabilities,
   }) async {
     final normalizedModelId = modelId.trim();
     if (normalizedModelId.isEmpty ||
@@ -806,6 +1004,15 @@ class AiModelGateway {
         maxTokens < 1 ||
         maxTokens > 4096) {
       throw const FormatException('AI prompt or output-token limit is invalid.');
+    }
+    if (requiredTask != null &&
+        (modelCapabilities == null ||
+            modelCapabilities.provider != provider ||
+            modelCapabilities.id != normalizedModelId ||
+            !modelCapabilities.supportsTask(requiredTask))) {
+      throw StateError(
+        'The selected model has no verified capability for ${requiredTask.name}.',
+      );
     }
     final definition = AiProviderCatalog.byId(provider);
     final key = apiKeyOverride ?? await credentials.readApiKey(provider);
