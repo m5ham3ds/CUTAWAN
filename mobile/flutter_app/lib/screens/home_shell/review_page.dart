@@ -647,9 +647,9 @@ class _ReviewPageState extends State<ReviewPage> {
             ? null
             : await modelLibrary.find(provider, modelId);
         final modelCapabilities = selectedModelRecord?.model;
-        final textTaskCompatible = modelCapabilities?.supportsTask(
-              AiModelTask.textAnnotation,
-            ) == true;
+        final textTaskCompatible =
+            modelCapabilities?.supportsTask(AiModelTask.textAnnotation) == true &&
+            modelCapabilities?.textCompletionVerified == true;
         final cloudReady = hasTextConsent &&
             providerKeyAvailable &&
             modelId != null &&
