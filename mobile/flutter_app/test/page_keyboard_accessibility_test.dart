@@ -8,6 +8,7 @@ import 'package:cutawan_mobile/screens/features/dashboard_page.dart';
 import 'package:cutawan_mobile/screens/features/settings_page.dart';
 import 'package:cutawan_mobile/screens/home_shell/models_page.dart';
 import 'package:cutawan_mobile/services/ai_model_gateway.dart';
+import 'package:cutawan_mobile/services/ai_model_library_store.dart';
 import 'package:cutawan_mobile/services/app_preferences_store.dart';
 import 'package:cutawan_mobile/services/device_acceptance_service.dart';
 import 'package:cutawan_mobile/theme/cutawan_theme.dart';
@@ -882,6 +883,7 @@ void fullPageTabOrderTests() {
         MaterialApp(
           theme: CutawanTheme.dark(),
           home: ModelsPage(
+            modelLibrary: AiModelLibraryStore.inMemory(),
             credentials: credentials,
             gateway: gateway,
             checkWhisperInstalled: () async => false,
@@ -911,10 +913,10 @@ void fullPageTabOrderTests() {
       await revealModelsListTarget(tester, findModel);
       await tester.tap(findModel);
       await tester.pumpAndSettle();
-      expect(
-        find.byKey(const ValueKey('provider-model-candidate')),
-        findsOneWidget,
-      );
+      final candidateCard =
+          find.byKey(const ValueKey('provider-model-candidate'));
+      await revealModelsListTarget(tester, candidateCard);
+      expect(candidateCard, findsOneWidget);
 
       final addModel =
           find.byKey(const ValueKey('provider-add-model-candidate'));
