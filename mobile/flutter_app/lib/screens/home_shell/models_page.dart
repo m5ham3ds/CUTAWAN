@@ -119,7 +119,7 @@ class _ModelsPageState extends State<ModelsPage> {
           record.model.category == _categoryFilter).toList(growable: false);
 
   List<AiModelLibraryRecord> get _annotationModelChoices =>
-      _visibleLibraryRecords.where((record) =>
+      _libraryRecords.where((record) =>
           !record.model.isKnownIncompatibleWithTextAnnotation).toList(growable: false);
 
   AiModelChoice? _knownModel(String id) {
