@@ -178,16 +178,16 @@ class AiModelChoice {
         ? json['providers'] as List
         : const <Object?>[];
     final freeTrial = providerEntries.any(
-      (item) => item is Map && item['is_free'] == true,
+      (item) => item is Map<Object?, Object?> && item['is_free'] == true,
     );
     final liveProviders = providerEntries
-        .whereType<Map>()
+        .whereType<Map<Object?, Object?>>()
         .where((item) => item['status'] == 'live')
         .map((item) => item['provider'])
         .whereType<String>()
         .toList(growable: false);
     final contextLength = providerEntries
-        .whereType<Map>()
+        .whereType<Map<Object?, Object?>>()
         .map((item) => item['context_length'])
         .whereType<num>()
         .fold<int?>(null, (best, value) {
@@ -198,10 +198,10 @@ class AiModelChoice {
     final rawModalities = json['modalities'];
     final rawInputs = json['inputModalities'] ??
         json['input_modalities'] ??
-        (rawModalities is Map ? rawModalities['input'] : null);
+        (rawModalities is Map<Object?, Object?> ? rawModalities['input'] : null);
     final rawOutputs = json['outputModalities'] ??
         json['output_modalities'] ??
-        (rawModalities is Map ? rawModalities['output'] : null);
+        (rawModalities is Map<Object?, Object?> ? rawModalities['output'] : null);
     List<String> normalize(Object? raw) => raw is List
         ? raw.whereType<String>()
             .map((value) => value.toLowerCase().trim())
@@ -221,7 +221,7 @@ class AiModelChoice {
       known = true;
     }
     if (!known) {
-      for (final item in providerEntries.whereType<Map>()) {
+      for (final item in providerEntries.whereType<Map<Object?, Object?>>()) {
         if (item['task'] == 'conversational') {
           input = const ['text'];
           output = const ['text'];
@@ -262,14 +262,14 @@ class AiModelChoice {
     AiProviderId provider,
   ) {
     final rawModalities = json['modalities'];
-    final input = rawModalities is Map && rawModalities['input'] is List
+    final input = rawModalities is Map<Object?, Object?> && rawModalities['input'] is List
         ? (rawModalities['input'] as List).whereType<String>()
             .map((value) => value.toLowerCase().trim())
             .where((value) => value.isNotEmpty)
             .take(16)
             .toList(growable: false)
         : const <String>[];
-    final output = rawModalities is Map && rawModalities['output'] is List
+    final output = rawModalities is Map<Object?, Object?> && rawModalities['output'] is List
         ? (rawModalities['output'] as List).whereType<String>()
             .map((value) => value.toLowerCase().trim())
             .where((value) => value.isNotEmpty)
@@ -281,10 +281,10 @@ class AiModelChoice {
       id: id,
       provider: provider,
       label: json['name'] as String? ?? id,
-      contextLength: (json['limit'] is Map
-              ? (json['limit'] as Map)['context']
+      contextLength: (json['limit'] is Map<Object?, Object?>
+              ? (json['limit'] as Map<Object?, Object?>)['context']
               : null) is num
-          ? ((json['limit'] as Map)['context'] as num).toInt()
+          ? ((json['limit'] as Map<Object?, Object?>)['context'] as num).toInt()
           : null,
       category: known ? _classifyModelCategory(input, output) : AiModelCategory.unknown,
       inputModalities: input,
@@ -725,16 +725,16 @@ class AiModelGateway {
       throw const FormatException('كتالوج النماذج العام غير صالح.');
     }
     final providerData = decoded[providerKey];
-    if (providerData is! Map || providerData['models'] is! Map) {
+    if (providerData is! Map<Object?, Object?> || providerData['models'] is! Map<Object?, Object?>) {
       throw const FormatException('لم يعثر الكتالوج العام على المزوّد المطلوب.');
     }
     final models = <AiModelChoice>[];
-    for (final entry in (providerData['models'] as Map).entries) {
-      if (entry.key is! String || entry.value is! Map) continue;
+    for (final entry in (providerData['models'] as Map<Object?, Object?>).entries) {
+      if (entry.key is! String || entry.value is! Map<Object?, Object?>) continue;
       try {
         models.add(AiModelChoice.fromPublicCatalog(
           entry.key as String,
-          Map<String, dynamic>.from(entry.value as Map),
+          Map<String, dynamic>.from(entry.value as Map<Object?, Object?>),
           provider,
         ));
       } on FormatException {
@@ -969,13 +969,13 @@ class AiModelGateway {
   }
 
   List<String> _hubConversationalProviders(Object? rawMapping) {
-    if (rawMapping is! Map) return const [];
+    if (rawMapping is! Map<Object?, Object?>) return const [];
     final providers = <String>[];
     for (final entry in rawMapping.entries) {
       final providerName = entry.key;
       final details = entry.value;
       if (providerName is! String ||
-          details is! Map ||
+          details is! Map<Object?, Object?> ||
           details['status'] != 'live' ||
           details['task'] != 'conversational') {
         continue;
