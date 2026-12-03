@@ -23,6 +23,11 @@ on:
         required: false
         default: false
         type: boolean
+      build_signed_release:
+        description: "Build and verify an APK with the configured persistent release keystore"
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: write
@@ -61,10 +66,90 @@ jobs:
         uses: android-actions/setup-android@v3
         with:
           packages: "ndk;28.2.13676358"
+      - name: Prepare approved Android release keystore
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.build_signed_release }}
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.CUTAWAN_ANDROID_KEYSTORE_BASE64 }}
+          CUTAWAN_ANDROID_STORE_PASSWORD: ${{ secrets.CUTAWAN_ANDROID_STORE_PASSWORD }}
+          CUTAWAN_ANDROID_KEY_ALIAS: ${{ secrets.CUTAWAN_ANDROID_KEY_ALIAS }}
+          CUTAWAN_ANDROID_KEY_PASSWORD: ${{ secrets.CUTAWAN_ANDROID_KEY_PASSWORD }}
+          CUTAWAN_ANDROID_SIGNING_CERT_SHA256: ${{ vars.CUTAWAN_ANDROID_SIGNING_CERT_SHA256 }}
+        run: |
+          python3 - <<'PY'
+          import base64
+          import hashlib
+          import os
+          import re
+          import subprocess
+          from pathlib import Path
+
+          names = (
+              "ANDROID_KEYSTORE_BASE64",
+              "CUTAWAN_ANDROID_STORE_PASSWORD",
+              "CUTAWAN_ANDROID_KEY_ALIAS",
+              "CUTAWAN_ANDROID_KEY_PASSWORD",
+              "CUTAWAN_ANDROID_SIGNING_CERT_SHA256",
+          )
+          missing = [name for name in names if not os.environ.get(name)]
+          if missing:
+              raise SystemExit("Missing required release signing secrets/variable: " + ", ".join(missing))
+
+          for name in names:
+              if "\n" in os.environ[name] or "\r" in os.environ[name]:
+                  raise SystemExit(f"{name} must be a single-line value")
+
+          encoded = re.sub(r"\s+", "", os.environ["ANDROID_KEYSTORE_BASE64"])
+          try:
+              keystore_bytes = base64.b64decode(encoded, validate=True)
+          except Exception as exc:
+              raise SystemExit(f"CUTAWAN_ANDROID_KEYSTORE_BASE64 is invalid: {exc}")
+          if not keystore_bytes:
+              raise SystemExit("Decoded Android release keystore is empty")
+
+          keystore_path = Path(os.environ["RUNNER_TEMP"]) / "cutawan-release-signing.jks"
+          descriptor = os.open(keystore_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+          with os.fdopen(descriptor, "wb") as output:
+              output.write(keystore_bytes)
+          os.chmod(keystore_path, 0o600)
+
+          exported = subprocess.run(
+              [
+                  "keytool", "-exportcert",
+                  "-alias", os.environ["CUTAWAN_ANDROID_KEY_ALIAS"],
+                  "-keystore", str(keystore_path),
+                  "-storepass:env", "CUTAWAN_ANDROID_STORE_PASSWORD",
+              ],
+              check=True, capture_output=True, env=os.environ,
+          ).stdout
+          actual = hashlib.sha256(exported).hexdigest()
+          expected = re.sub(r"[^0-9a-fA-F]", "", os.environ["CUTAWAN_ANDROID_SIGNING_CERT_SHA256"]).lower()
+          if not re.fullmatch(r"[0-9a-f]{64}", expected):
+              raise SystemExit("CUTAWAN_ANDROID_SIGNING_CERT_SHA256 must be a SHA-256 fingerprint")
+          if actual != expected:
+              raise SystemExit(f"Keystore certificate mismatch: expected {expected}, found {actual}")
+
+          exported_env = {
+              "CUTAWAN_ANDROID_KEYSTORE_PATH": str(keystore_path),
+              "CUTAWAN_ANDROID_STORE_PASSWORD": os.environ["CUTAWAN_ANDROID_STORE_PASSWORD"],
+              "CUTAWAN_ANDROID_KEY_ALIAS": os.environ["CUTAWAN_ANDROID_KEY_ALIAS"],
+              "CUTAWAN_ANDROID_KEY_PASSWORD": os.environ["CUTAWAN_ANDROID_KEY_PASSWORD"],
+          }
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env_file:
+              for name, value in exported_env.items():
+                  if "\n" in value or "\r" in value:
+                      raise SystemExit(f"{name} must be a single-line value")
+                  env_file.write(f"{name}={value}\n")
+          print(f"Approved Android release certificate verified: SHA-256 {actual}")
+          PY
       - name: Generate Android platform files
         run: bash tooling/generate_android_platform.sh
       - name: Resolve dependencies
         run: flutter pub get
+      - name: Test Android release version and APK policy verifier
+        run: |
+          python3 -m py_compile tooling/android/*.py
+          python3 -m unittest discover -s tooling/android -p 'test_*.py' -v
+          python3 tooling/android/verify_android_release_apk.py --source-only
       - name: Format
         run: dart format lib test integration_test
       - name: Refresh page golden baselines
@@ -166,6 +251,30 @@ jobs:
                   f"GGML libraries={whisper_ggml + ['libggml-base.so']}"
               )
           PY
+      - name: Build signed production ARM64 release APK
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.build_signed_release }}
+        env:
+          CMAKE_BUILD_PARALLEL_LEVEL: "2"
+        run: flutter build apk --release --target-platform android-arm64 --dart-define=BUILD_SHA=${{ github.sha }}
+      - name: Verify signed release APK identity, version, ABI, libraries and certificate
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.build_signed_release }}
+        env:
+          CUTAWAN_ANDROID_SIGNING_CERT_SHA256: ${{ vars.CUTAWAN_ANDROID_SIGNING_CERT_SHA256 }}
+        run: python3 tooling/android/verify_android_release_apk.py --apk build/app/outputs/flutter-apk/app-release.apk
+      - name: Upload verified signed production APK
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.build_signed_release }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: cutawan-mobile-arm64-signed-release
+          path: mobile/flutter_app/build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+          retention-days: 30
+      - name: Remove temporary Android release keystore
+        if: ${{ always() && github.event_name == 'workflow_dispatch' && inputs.build_signed_release }}
+        run: |
+          if [[ -n "${CUTAWAN_ANDROID_KEYSTORE_PATH:-}" ]]; then
+            rm -f "$CUTAWAN_ANDROID_KEYSTORE_PATH"
+          fi
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:

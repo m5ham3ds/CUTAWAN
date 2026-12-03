@@ -1,0 +1,16 @@
+{
+  "applicationId": "com.m5ham3ds.cutawan_mobile",
+  "lastKnownArtifactVersionCode": 2,
+  "expectedVersionName": "0.2.1",
+  "expectedVersionCode": 3,
+  "requiredAbi": "arm64-v8a",
+  "expectedNativeLibraryCount": 10,
+  "requiredNativeLibraries": [
+    "libwhisper_flutter.so",
+    "libllama_jni.so",
+    "libllama.so",
+    "libggml-base.so",
+    "libggml-cpu.so",
+    "libggml.so"
+  ]
+}

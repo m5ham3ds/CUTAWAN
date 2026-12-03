@@ -1,7 +1,7 @@
 name: cutawan_mobile
 description: Native Flutter companion app for Cutawan AI video clipping.
 publish_to: none
-version: 0.2.0+2
+version: 0.2.1+3
 
 environment:
   sdk: ">=3.9.0 <4.0.0"

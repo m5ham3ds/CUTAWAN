@@ -567,3 +567,111 @@ if missing:
     raise SystemExit(f'Missing required Android plugins: {missing}')
 print('Verified native plugins:', ', '.join(sorted(required)))
 PY
+
+# Optional production release signing. The keystore and credentials are supplied
+# only by a protected workflow_dispatch job; never store them in the repository.
+SIGNING_ENV_NAMES=(
+  CUTAWAN_ANDROID_KEYSTORE_PATH
+  CUTAWAN_ANDROID_STORE_PASSWORD
+  CUTAWAN_ANDROID_KEY_ALIAS
+  CUTAWAN_ANDROID_KEY_PASSWORD
+)
+SIGNING_ENV_COUNT=0
+for name in "${SIGNING_ENV_NAMES[@]}"; do
+  if [[ -n "${!name:-}" ]]; then
+    SIGNING_ENV_COUNT=$((SIGNING_ENV_COUNT + 1))
+  fi
+done
+
+if [[ "$SIGNING_ENV_COUNT" -eq 0 ]]; then
+  echo "Android release signing is not configured; debug CI remains unaffected."
+elif [[ "$SIGNING_ENV_COUNT" -ne "${#SIGNING_ENV_NAMES[@]}" ]]; then
+  echo "Incomplete CUTAWAN Android release signing environment." >&2
+  exit 1
+elif [[ ! -f "$CUTAWAN_ANDROID_KEYSTORE_PATH" ]]; then
+  echo "CUTAWAN Android release keystore path does not exist." >&2
+  exit 1
+else
+  python3 - <<'PY'
+from pathlib import Path
+
+kts = Path("android/app/build.gradle.kts")
+groovy = Path("android/app/build.gradle")
+if kts.is_file():
+    path = kts
+    block = '''
+// CUTAWAN_RELEASE_SIGNING_BEGIN
+val cutawanReleaseKeystorePath = System.getenv("CUTAWAN_ANDROID_KEYSTORE_PATH")
+    ?: error("CUTAWAN_ANDROID_KEYSTORE_PATH is required for a signed release")
+val cutawanReleaseStorePassword = System.getenv("CUTAWAN_ANDROID_STORE_PASSWORD")
+    ?: error("CUTAWAN_ANDROID_STORE_PASSWORD is required for a signed release")
+val cutawanReleaseKeyAlias = System.getenv("CUTAWAN_ANDROID_KEY_ALIAS")
+    ?: error("CUTAWAN_ANDROID_KEY_ALIAS is required for a signed release")
+val cutawanReleaseKeyPassword = System.getenv("CUTAWAN_ANDROID_KEY_PASSWORD")
+    ?: error("CUTAWAN_ANDROID_KEY_PASSWORD is required for a signed release")
+android {
+    signingConfigs {
+        create("cutawanRelease") {
+            storeFile = file(cutawanReleaseKeystorePath)
+            storePassword = cutawanReleaseStorePassword
+            keyAlias = cutawanReleaseKeyAlias
+            keyPassword = cutawanReleaseKeyPassword
+        }
+    }
+    buildTypes {
+        getByName("release") {
+            signingConfig = signingConfigs.getByName("cutawanRelease")
+        }
+    }
+}
+// CUTAWAN_RELEASE_SIGNING_END
+'''
+elif groovy.is_file():
+    path = groovy
+    block = '''
+// CUTAWAN_RELEASE_SIGNING_BEGIN
+def cutawanReleaseKeystorePath = System.getenv("CUTAWAN_ANDROID_KEYSTORE_PATH")
+def cutawanReleaseStorePassword = System.getenv("CUTAWAN_ANDROID_STORE_PASSWORD")
+def cutawanReleaseKeyAlias = System.getenv("CUTAWAN_ANDROID_KEY_ALIAS")
+def cutawanReleaseKeyPassword = System.getenv("CUTAWAN_ANDROID_KEY_PASSWORD")
+if ([cutawanReleaseKeystorePath, cutawanReleaseStorePassword,
+     cutawanReleaseKeyAlias, cutawanReleaseKeyPassword].any { !it }) {
+    throw new GradleException("CUTAWAN Android release signing environment is incomplete")
+}
+android {
+    signingConfigs {
+        cutawanRelease {
+            storeFile file(cutawanReleaseKeystorePath)
+            storePassword cutawanReleaseStorePassword
+            keyAlias cutawanReleaseKeyAlias
+            keyPassword cutawanReleaseKeyPassword
+        }
+    }
+    buildTypes {
+        release {
+            signingConfig signingConfigs.cutawanRelease
+        }
+    }
+}
+// CUTAWAN_RELEASE_SIGNING_END
+'''
+else:
+    raise SystemExit("Flutter Android app Gradle file was not generated.")
+
+source = path.read_text()
+start = source.find("// CUTAWAN_RELEASE_SIGNING_BEGIN")
+if start >= 0:
+    end_marker = "// CUTAWAN_RELEASE_SIGNING_END"
+    end = source.find(end_marker, start)
+    if end < 0:
+        raise SystemExit("Found an incomplete CUTAWAN release signing block.")
+    end += len(end_marker)
+    source = source[:start] + source[end:]
+source = source.rstrip() + "\n" + block
+path.write_text(source)
+verify = path.read_text()
+if "CUTAWAN_RELEASE_SIGNING_BEGIN" not in verify or "cutawanRelease" not in verify:
+    raise SystemExit("CUTAWAN release signing configuration did not persist.")
+print(f"Configured optional persistent release signing in {path}.")
+PY
+fi
