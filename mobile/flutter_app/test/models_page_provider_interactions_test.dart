@@ -332,10 +332,10 @@ void main() {
         'gpt-6-mini',
       );
       expect(find.byKey(const ValueKey('provider-model-candidate')), findsNothing);
-      expect(
-        find.byKey(const ValueKey('provider-test-model')),
-        findsOneWidget,
-      );
+      final testModelAction =
+          find.byKey(const ValueKey('provider-test-model'));
+      await reveal(tester, testModelAction);
+      expect(testModelAction, findsOneWidget);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
     },
