@@ -576,16 +576,26 @@ class _ModelsPageState extends State<ModelsPage> {
             ? _baseUrlController.text.trim()
             : null,
       );
+      await _modelLibrary.upsertAll(
+        models,
+        source: _keySaved ? 'provider_account' : 'public_catalog',
+      );
+      final library = await _modelLibrary.list(provider: _provider);
       final saved = await _credentials.readSelectedModel(_provider);
-      // A provider's live/account-specific response may be filtered or partial.
-      // Never delete the user's saved choice just because it is absent here.
-      final selected = models.any((model) => model.id == saved) ? saved : null;
+      // Provider responses may be partial. Persisted records and selections
+      // survive refreshes and credential removal.
+      final selected = saved != null &&
+              (models.any((model) => model.id == saved) ||
+                  library.any((record) => record.model.id == saved))
+          ? saved
+          : null;
       await _credentials.saveActiveProvider(_provider);
       if (!mounted) {
       return;
     }
       setState(() {
         _remoteModels = models;
+        _libraryRecords = library;
         _selectedRemoteModel = selected;
         _remoteModelTestPassed = false;
         _modelIdController.text = selected ?? '';
@@ -608,6 +618,14 @@ class _ModelsPageState extends State<ModelsPage> {
       return;
     }
     try {
+      final candidate = _knownModel(value);
+      if (candidate == null) {
+        throw StateError('أعد جلب النموذج أو أضفه إلى المكتبة أولاً.');
+      }
+      if (candidate.isKnownIncompatibleWithTextAnnotation) {
+        throw StateError('هذا النموذج مخصص لـ ${_categoryLabel(candidate.category)} ولا يدعم التعليق النصي.');
+      }
+      await _modelLibrary.upsert(candidate, source: 'provider_catalog');
       await _credentials.saveSelectedModel(_provider, value);
       await _credentials.saveActiveProvider(_provider);
       if (mounted) {
@@ -616,7 +634,9 @@ class _ModelsPageState extends State<ModelsPage> {
           _pendingRemoteModel = null;
           _remoteModelTestPassed = false;
           _modelIdController.text = value;
-          _providerMessage = 'تم حفظ النموذج الافتراضي لهذا المزوّد.';
+          _providerMessage = candidate.supportsTask(AiModelTask.textAnnotation)
+              ? 'تم حفظ نموذج متوافق مع التعليق النصي.'
+              : 'حُفظ الاختيار؛ اختبر الاتصال النصي قبل استخدامه في التعليق.';
           _providerError = null;
         });
       }
@@ -632,6 +652,12 @@ class _ModelsPageState extends State<ModelsPage> {
     if (model == null || _remoteBusy) {
       return;
     }
+    final modelInfo = _knownModel(model);
+    if (modelInfo?.isKnownIncompatibleWithTextAnnotation == true) {
+      setState(() => _providerError =
+          'هذا النموذج مصنف لـ ${_categoryLabel(modelInfo!.category)} ولا يمكن استخدامه في التعليق النصي.');
+      return;
+    }
     setState(() {
       _remoteBusy = true;
       _providerMessage = 'جارٍ إرسال طلب اختبار نصي قصير…';
@@ -645,13 +671,19 @@ class _ModelsPageState extends State<ModelsPage> {
             ? _baseUrlController.text.trim()
             : null,
       );
+      if (modelInfo == null) {
+        throw StateError('النموذج غير موجود في مكتبة النماذج المحلية.');
+      }
+      await _modelLibrary.markTextCompletionVerified(_provider, model);
+      final updatedLibrary = await _modelLibrary.list(provider: _provider);
       if (mounted) {
         final excerpt = result.length > 220
             ? result.substring(0, 220)
             : result;
         setState(() {
+          _libraryRecords = updatedLibrary;
           _remoteModelTestPassed = true;
-          _providerMessage = 'نجح الاتصال مع $model\n$excerpt';
+          _providerMessage = 'نجح الاتصال النصي مع $model؛ حُفظ إثبات التوافق في المكتبة.\n$excerpt';
           _providerError = null;
         });
       }
