@@ -75,3 +75,18 @@ Added a separate Diagnostics-page action, **نسخ قالب نتائج الاخ�
 - Service and page tests verify default non-acceptance, privacy filtering and the new copy action.
 
 Validation on current SHA `98e31ea4ef702c48eeace7093865e5fc6e282ae1`: Android #448 passed format, strict analysis and **260/260 tests**, then APK packaging was blocked by Maven Central HTTP 429 for Kotlin Gradle plugin BOM 2.2.20 on both attempts. No new APK has been produced from this SHA. This is automated template-contract evidence only; no field report or physical Phase 10 result has been captured.
+
+
+
+## Current-source verification refresh — 2026-11-29 / synchronized 2026-12-03
+
+The stale 2026-11-27 note above correctly described the state at that time, but it is no longer the latest build result. Android [#645](https://github.com/m5ham3ds/CUTAWAN/actions/runs/46287146341), source/build SHA `54284329f0a587055e3dea63fc47a7068d1f1592`, subsequently completed successfully:
+
+- Format and strict `flutter analyze --fatal-infos` passed.
+- **325/325 Flutter tests passed**, including the Phase 10 evaluator/diagnostic test coverage included in that source.
+- ARM64 debug APK build and Android emulator preview/export checks passed.
+- APK check verified exactly `arm64-v8a`, 10 unique native libraries, no duplicate basenames and the required GGML libraries.
+- APK artifact [15321023037](https://github.com/m5ham3ds/CUTAWAN/actions/runs/46287146341/artifacts/15321023037); coverage artifact [15320606086](https://github.com/m5ham3ds/CUTAWAN/actions/runs/46287146341/artifacts/15320606086).
+- Root CI [#713](https://github.com/m5ham3ds/CUTAWAN/actions/runs/46287146427) and Branch Policy [#363](https://github.com/m5ham3ds/CUTAWAN/actions/runs/46287146364) passed.
+
+This supersedes the old statement that no APK existed for the then-current `98e31ea` source. It does **not** change Phase 10 field status: no human-confirmed handset report, SHA-locked real-media corpus, measured physical WER/timing, candidate/crop-quality evaluation, sustained battery/thermal/PSS metrics, process-death/SAF/Keystore lifecycle or end-to-end consent result has been recorded. The APK is a CI debug artifact and is not evidence of production signing continuity.
