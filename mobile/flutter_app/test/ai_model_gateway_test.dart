@@ -107,6 +107,76 @@ void main() {
     gateway.close();
   });
 
+  test('provider metadata keeps unknown capabilities unknown', () {
+    final model = AiModelChoice.fromJson(
+      {'id': 'opaque-provider-model'},
+      AiProviderId.openAi,
+    );
+    expect(model.category, AiModelCategory.unknown);
+    expect(model.capabilitiesKnown, isFalse);
+    expect(model.supportsTask(AiModelTask.textAnnotation), isFalse);
+  });
+
+  test('modalities distinguish text, image and video task compatibility', () {
+    final image = AiModelChoice.fromJson({
+      'id': 'image-model',
+      'modalities': {'input': ['text'], 'output': ['image']},
+    }, AiProviderId.openAi);
+    final video = AiModelChoice.fromJson({
+      'id': 'video-model',
+      'modalities': {'input': ['text', 'image'], 'output': ['video']},
+    }, AiProviderId.openAi);
+    final chat = AiModelChoice.fromJson({
+      'id': 'chat-model',
+      'modalities': {'input': ['text'], 'output': ['text']},
+    }, AiProviderId.openAi);
+
+    expect(image.category, AiModelCategory.image);
+    expect(video.category, AiModelCategory.video);
+    expect(chat.category, AiModelCategory.text);
+    expect(image.supportsTask(AiModelTask.textAnnotation), isFalse);
+    expect(video.supportsTask(AiModelTask.textAnnotation), isFalse);
+    expect(chat.supportsTask(AiModelTask.textAnnotation), isTrue);
+    expect(image.supportsTask(AiModelTask.imageGeneration), isTrue);
+    expect(video.supportsTask(AiModelTask.videoGeneration), isTrue);
+  });
+
+  test('gateway rejects incompatible model capabilities before making a request', () async {
+    final credentials = AiCredentialStore(storage: MemorySecretStorage());
+    await credentials.saveApiKey(AiProviderId.openAi, 'mock-key');
+    await credentials.saveCloudConsent(true);
+    var requests = 0;
+    final gateway = AiModelGateway(
+      credentials: credentials,
+      client: MockClient((request) async {
+        requests++;
+        return http.Response(jsonEncode({
+          'choices': [{'message': {'content': 'should not be called'}}]
+        }), 200);
+      }),
+    );
+
+    await expectLater(
+      gateway.complete(
+        AiProviderId.openAi,
+        modelId: 'image-model',
+        prompt: 'Annotate this transcript',
+        requiredTask: AiModelTask.textAnnotation,
+        modelCapabilities: AiModelChoice(
+          id: 'image-model',
+          provider: AiProviderId.openAi,
+          category: AiModelCategory.image,
+          inputModalities: const ['text'],
+          outputModalities: const ['image'],
+          capabilitiesKnown: true,
+        ),
+      ),
+      throwsA(isA<StateError>()),
+    );
+    expect(requests, 0);
+    gateway.close();
+  });
+
   test('API key format and insecure remote endpoints are rejected', () async {
     final credentials = AiCredentialStore(storage: MemorySecretStorage());
     await expectLater(
