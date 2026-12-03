@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:cutawan_mobile/screens/home_shell/models_page.dart';
 import 'package:cutawan_mobile/services/ai_model_gateway.dart';
+import 'package:cutawan_mobile/services/ai_model_library_store.dart';
 import 'package:cutawan_mobile/theme/cutawan_theme.dart';
 
 class _MemoryCredentialStorage implements AiSecretStorage {
@@ -74,6 +75,7 @@ void main() {
               child: Directionality(
                 textDirection: item.direction,
                 child: ModelsPage(
+            modelLibrary: AiModelLibraryStore.inMemory(),
                   credentials: credentials,
                   checkWhisperInstalled: () async => false,
                   checkQwenInstalled: () async => false,
