@@ -2,9 +2,35 @@
 
 ## Status
 
-**Confirmed release-blocking defect. Remediation is required before distributing a new APK as an update.**
+**Original update incompatibility confirmed; release automation is implemented, but production update acceptance remains BLOCKED.**
 
 This report records a verified incompatibility between two APK artifacts produced by the repository's current GitHub Actions workflow. It is a release/installation gate, not a completed fix. Do not mark update installation as accepted until the signing and versioning requirements below have been implemented and an upgrade-over-install test passes.
+
+## Automation implementation update — 2026-12-03
+
+The missing automation identified in the original report has now been added on `main`:
+
+- `mobile/flutter_app/pubspec.yaml` is advanced to `0.2.1+3`; `release_version_policy.json` requires a versionCode above the last inspected artifacts (2) and pins the expected application ID, version and ARM64 native-library set.
+- `verify_android_release_apk.py` and its unit tests validate source version policy and, for a signed candidate, APK application ID, version name/code, approved signer SHA-256, ARM64-only packaging, uniqueness/count of native libraries and required inference libraries.
+- `generate_android_platform.sh` conditionally injects a persistent Gradle release-signing configuration from environment variables. No keystore or secret is stored in Git.
+- The Android workflow has a manual `workflow_dispatch` input `build_signed_release` (default false). It requires the owner to configure GitHub Actions Secrets `CUTAWAN_ANDROID_KEYSTORE_BASE64`, `CUTAWAN_ANDROID_STORE_PASSWORD`, `CUTAWAN_ANDROID_KEY_ALIAS`, `CUTAWAN_ANDROID_KEY_PASSWORD`, and repository variable `CUTAWAN_ANDROID_SIGNING_CERT_SHA256`. It verifies the keystore fingerprint before building and verifies the APK fingerprint before uploading a signed-release artifact.
+
+### Verification at this update
+
+- Implementation commit: `1622f750bbc1700cfb769483dfe563e238b1ba14`; release-verifier regex correction: `6602ef840ba4a49b0364e16c3fcccdd811b9e3e6`.
+- The corrected release-policy verifier step, Dart Format, strict analysis and Flutter tests have passed in Android [#670](https://github.com/m5ham3ds/CUTAWAN/actions/runs/47135897238) on source SHA `8094d29437071f13f0baee71fb956e9e71f5484f). The ARM64 debug APK build is still in progress; emulator/ABI/upload steps are not yet complete.
+- Root CI [#759](https://github.com/m5ham3ds/CUTAWAN/actions/runs/47135897144) succeeded.
+- Branch Policy [#409](https://github.com/m5ham3ds/CUTAWAN/actions/runs/47135896987) succeeded and confirmed `main` is the only branch.
+
+### What is not yet solved
+
+- The signed-release lane has **not** been executed: no owner-controlled keystore Secrets or approved certificate fingerprint were supplied for this run.
+- No production-signed APK or update-over-install test has been produced.
+- The installed handset's current signing-certificate fingerprint remains unknown. The historical debug APK fingerprints above remain different and cannot be treated as a persistent production signer.
+- Even after a new keystore is configured, it can update the installed app only if its signer is compatible with that installed package (or a separately verified Android key-rotation lineage applies). Do not uninstall or clear app data to bypass this check.
+- The fixed source version policy is for the next candidate `0.2.1+3`; after a production release is actually distributed, advance the policy's last-distributed and next-version values before another release.
+
+The code scaffolding therefore closes the **missing automation configuration** subtask, but the **production update-release gate remains BLOCKED** until a persistent key is approved, a signed APK passes verification, and update-over-install/data-retention acceptance is demonstrated safely.
 
 ## User impact
 
