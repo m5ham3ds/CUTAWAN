@@ -137,7 +137,7 @@ void main() {
         repository: repository,
         jobs: jobs,
         profileLoader: () async => profile,
-        candidateBuilder: (_, __) => makeCandidates(
+        candidateBuilder: (_, _) => makeCandidates(
           DateTime.utc(2026, 12, 3, 12),
           project.source.durationMs,
         ),
@@ -189,7 +189,7 @@ void main() {
     final service = ProcessingDiscoveryStageService(
       repository: repository,
       profileLoader: () async => changedProfile,
-      candidateBuilder: (_, __) =>
+      candidateBuilder: (_, _) =>
           makeCandidates(DateTime.utc(2026, 12, 3, 12), project.source.durationMs),
     );
 
