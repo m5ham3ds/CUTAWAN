@@ -207,8 +207,12 @@ class AiModelLibraryStore {
   }) async {
     await load();
     final records = _records.values.where((record) {
-      if (provider != null && record.model.provider != provider) return false;
-      if (category != null && record.model.category != category) return false;
+      if (provider != null && record.model.provider != provider) {
+        return false;
+      }
+      if (category != null && record.model.category != category) {
+        return false;
+      }
       return true;
     }).toList()
       ..sort((a, b) => a.model.displayName.toLowerCase().compareTo(
