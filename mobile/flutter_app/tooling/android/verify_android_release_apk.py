@@ -51,7 +51,7 @@ def parse_pubspec_version(content: str) -> tuple[str, int]:
     if not match:
         raise VerificationError("pubspec.yaml must contain one valid version field")
     value = match.group(1)
-    version = re.fullmatch(r"(?P<name>[0-9]+(?:\\.[0-9]+){1,3}(?:[-+][A-Za-z0-9.-]+)?)\\+(?P<code>[0-9]+)", value)
+    version = re.fullmatch(r"(?P<name>[0-9]+(?:\.[0-9]+){1,3}(?:[-+][A-Za-z0-9.-]+)?)\+(?P<code>[0-9]+)", value)
     if not version:
         raise VerificationError(
             "Expected pubspec version in '<version-name>+<integer-version-code>' form"
@@ -158,7 +158,7 @@ def verify_apk(apk: Path, policy: dict, expected_fingerprint: str) -> None:
     signer_tool = find_android_tool("apksigner")
     signer_output = run_text([signer_tool, "verify", "--print-certs", str(apk)])
     matches = re.findall(
-        r"certificate SHA-256 digest:\\s*([0-9a-fA-F: ]+)", signer_output, re.IGNORECASE
+        r"certificate SHA-256 digest:\s*([0-9a-fA-F: ]+)", signer_output, re.IGNORECASE
     )
     if not matches:
         raise VerificationError("apksigner did not report a signer SHA-256 certificate fingerprint")
