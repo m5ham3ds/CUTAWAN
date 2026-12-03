@@ -58,7 +58,9 @@ class AiModelChoice {
     if (task == AiModelTask.textAnnotation && textCompletionVerified) {
       return true;
     }
-    if (!capabilitiesKnown) return false;
+    if (!capabilitiesKnown) {
+      return false;
+    }
     switch (task) {
       case AiModelTask.textAnnotation:
         return _hasInput('text') &&
@@ -298,12 +300,18 @@ AiModelCategory _classifyModelCategory(
   List<String> input,
   List<String> output,
 ) {
-  if (output.contains('video')) return AiModelCategory.video;
-  if (output.contains('image')) return AiModelCategory.image;
+  if (output.contains('video')) {
+    return AiModelCategory.video;
+  }
+  if (output.contains('image')) {
+    return AiModelCategory.image;
+  }
   if (output.contains('audio') || (input.contains('audio') && output.contains('text'))) {
     return AiModelCategory.audio;
   }
-  if (output.contains('embedding')) return AiModelCategory.embedding;
+  if (output.contains('embedding')) {
+    return AiModelCategory.embedding;
+  }
   if (output.contains('text') &&
       (input.any((value) => value != 'text') ||
           output.any((value) => value != 'text'))) {
@@ -459,7 +467,9 @@ class AiCredentialStore {
 
   Future<void> saveBaseUrl(AiProviderId provider, String baseUrl) async {
     final normalized = baseUrl.trim();
-    if (normalized.isNotEmpty) _validateBaseUrl(normalized);
+    if (normalized.isNotEmpty) {
+      _validateBaseUrl(normalized);
+    }
     await _storage.write(_base(provider), normalized);
   }
 
@@ -495,7 +505,9 @@ class AiCredentialStore {
 
   Future<String> readTaskTool(String task) async {
     final allowed = _taskToolOptions[task];
-    if (allowed == null) throw const FormatException('Task is invalid.');
+    if (allowed == null) {
+      throw const FormatException('Task is invalid.');
+    }
     final saved = await _storage.read('ai.task.$task.tool') ?? 'auto';
     return allowed.contains(saved) ? saved : 'auto';
   }
@@ -665,11 +677,15 @@ class AiModelGateway {
 
     final result = <AiModelChoice>[];
     for (final raw in rawModels) {
-      if (raw is! Map<String, dynamic>) continue;
+      if (raw is! Map<String, dynamic>) {
+        continue;
+      }
       Map<String, dynamic> modelJson = raw;
       if (provider == AiProviderId.gemini) {
         final name = raw['name'];
-        if (name is! String || name.isEmpty) continue;
+        if (name is! String || name.isEmpty) {
+          continue;
+        }
         modelJson = {
           'id': name.replaceFirst('models/', ''),
           'name': raw['displayName'] ?? name,
@@ -730,7 +746,9 @@ class AiModelGateway {
     }
     final models = <AiModelChoice>[];
     for (final entry in (providerData['models'] as Map<Object?, Object?>).entries) {
-      if (entry.key is! String || entry.value is! Map<Object?, Object?>) continue;
+      if (entry.key is! String || entry.value is! Map<Object?, Object?>) {
+        continue;
+      }
       try {
         models.add(AiModelChoice.fromPublicCatalog(
           entry.key as String,
@@ -955,7 +973,9 @@ class AiModelGateway {
         capabilitiesKnown: choice.capabilitiesKnown || hasConversationalProvider,
       );
     } on AiProviderRequestException catch (error) {
-      if (error.statusCode != 404) rethrow;
+      if (error.statusCode != 404) {
+        rethrow;
+      }
       // Hub existence is still a valid discovery result. Keep it as a
       // candidate, but mark it as unavailable on the compatible Router.
       return AiModelChoice(
@@ -969,7 +989,9 @@ class AiModelGateway {
   }
 
   List<String> _hubConversationalProviders(Object? rawMapping) {
-    if (rawMapping is! Map<Object?, Object?>) return const [];
+    if (rawMapping is! Map<Object?, Object?>) {
+      return const [];
+    }
     final providers = <String>[];
     for (final entry in rawMapping.entries) {
       final providerName = entry.key;
@@ -1239,14 +1261,18 @@ class AiModelGateway {
       throw const FormatException('Chat completion returned no message.');
     }
     final content = message['content'];
-    if (content is String) return content;
+    if (content is String) {
+      return content;
+    }
     if (content is List) {
       final parts = content
           .whereType<Map<String, dynamic>>()
           .map((part) => part['text'])
           .whereType<String>()
           .toList(growable: false);
-      if (parts.isNotEmpty) return parts.join('\n');
+      if (parts.isNotEmpty) {
+        return parts.join('\n');
+      }
     }
     throw const FormatException('Chat completion contained no text.');
   }
@@ -1263,7 +1289,9 @@ class AiModelGateway {
       if (parts.isNotEmpty) return parts.join('\n');
     }
     final outputText = body['output_text'];
-    if (outputText is String && outputText.isNotEmpty) return outputText;
+    if (outputText is String && outputText.isNotEmpty) {
+      return outputText;
+    }
     throw const FormatException('Gemini Interactions response contained no text.');
   }
 
