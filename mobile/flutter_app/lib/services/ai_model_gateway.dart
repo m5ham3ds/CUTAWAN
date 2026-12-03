@@ -814,16 +814,17 @@ class AiModelGateway {
       }
     }
 
-    return AiModelChoice(
-      id: returnedId,
-      provider: provider,
-      label: body['displayName'] as String? ??
-          body['baseModelId'] as String? ??
-          body['name'] as String?,
-      isFreeTrial: body['is_free'] as bool?,
-      contextLength: (body['context_length'] as num?)?.toInt() ??
-          (body['inputTokenLimit'] as num?)?.toInt(),
-    );
+    return AiModelChoice.fromJson({
+      'id': returnedId,
+      'name': body['displayName'] ?? body['baseModelId'] ?? body['name'],
+      'is_free': body['is_free'],
+      'context_length': body['context_length'],
+      'inputTokenLimit': body['inputTokenLimit'],
+      'supportedGenerationMethods': body['supportedGenerationMethods'],
+      'modalities': body['modalities'],
+      'input_modalities': body['input_modalities'],
+      'output_modalities': body['output_modalities'],
+    }, provider);
   }
 
   Future<AiModelChoice> _findHuggingFaceModel(
@@ -926,6 +927,7 @@ class AiModelGateway {
       final liveProviders = choice.inferenceProviders.isNotEmpty
           ? choice.inferenceProviders
           : mappedProviders;
+      final hasConversationalProvider = liveProviders.isNotEmpty;
       return AiModelChoice(
         id: id,
         provider: AiProviderId.huggingFace,
@@ -935,6 +937,22 @@ class AiModelGateway {
         isAvailableForInference: choice.isAvailableForInference ??
             mappedProviders.isNotEmpty,
         inferenceProviders: liveProviders,
+        category: choice.capabilitiesKnown
+            ? choice.category
+            : hasConversationalProvider
+                ? AiModelCategory.text
+                : AiModelCategory.unknown,
+        inputModalities: choice.capabilitiesKnown
+            ? choice.inputModalities
+            : hasConversationalProvider
+                ? const ['text']
+                : const [],
+        outputModalities: choice.capabilitiesKnown
+            ? choice.outputModalities
+            : hasConversationalProvider
+                ? const ['text']
+                : const [],
+        capabilitiesKnown: choice.capabilitiesKnown || hasConversationalProvider,
       );
     } on AiProviderRequestException catch (error) {
       if (error.statusCode != 404) rethrow;
