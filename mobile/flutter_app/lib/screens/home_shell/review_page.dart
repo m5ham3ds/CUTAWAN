@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -836,6 +837,72 @@ class _ReviewPageState extends State<ReviewPage> {
     );
   }
 
+  Future<Map<String, Object?>> _discoveryExecutionFingerprint() async {
+    final credentials = AiCredentialStore();
+    final taskTool = await credentials.readTaskTool('annotation');
+    final legacyExecutionMode = await credentials.readExecutionMode();
+    final provider = await credentials.readActiveProvider();
+    final modelId = await credentials.readSelectedModel(provider);
+    final hasTextConsent = await credentials.hasCloudConsent();
+    final providerKeyAvailable = provider == AiProviderId.compatible ||
+        await credentials.hasApiKey(provider);
+    final providerBaseUrl = await credentials.readBaseUrl(provider);
+    final modelRecord = modelId == null || modelId.isEmpty
+        ? null
+        : await AiModelLibraryStore().find(provider, modelId);
+    final model = modelRecord?.model;
+
+    // Do not include credentials themselves in a job fingerprint. The endpoint,
+    // provider, selected model and capability proof are non-secret execution
+    // descriptors; the local model is represented by its pinned manifest and
+    // current file metadata.
+    final qwenFileState = <String, Object?>{
+      'id': QwenModelManager.modelId,
+      'revision': QwenModelManager.modelRevision,
+      'sha256': QwenModelManager.sha256Hex,
+      'available': false,
+    };
+    try {
+      final directory = await QwenModelManager().directory;
+      final file = File(
+        '${directory.path}${Platform.pathSeparator}${QwenModelManager.fileName}',
+      );
+      if (await file.exists()) {
+        final stat = await file.stat();
+        qwenFileState
+          ..['available'] = true
+          ..['sizeBytes'] = stat.size
+          ..['modifiedAtUtc'] = stat.modified.toUtc().toIso8601String();
+      }
+    } catch (error) {
+      qwenFileState['availabilityErrorType'] = error.runtimeType.toString();
+    }
+
+    return <String, Object?>{
+      'schemaVersion': 2,
+      'taskTool': taskTool,
+      'legacyExecutionMode': legacyExecutionMode,
+      'provider': provider.name,
+      'selectedModelId': modelId,
+      'providerBaseUrl': providerBaseUrl,
+      'providerKeyAvailable': providerKeyAvailable,
+      'cloudTextConsent': hasTextConsent,
+      'selectedModel': model == null
+          ? null
+          : <String, Object?>{
+              'category': model.category.name,
+              'capabilitiesKnown': model.capabilitiesKnown,
+              'inputModalities': model.inputModalities,
+              'outputModalities': model.outputModalities,
+              'textCompletionVerified': model.textCompletionVerified,
+              'contextLength': model.contextLength,
+              'source': modelRecord!.source,
+              'lastSeenAtUtc': modelRecord.lastSeenAtUtc.toUtc().toIso8601String(),
+            },
+      'localModel': qwenFileState,
+    };
+  }
+
   Future<void> _runFullPipeline(
     CutawanProject project, {
     String? onlyClipId,
@@ -872,6 +939,7 @@ class _ReviewPageState extends State<ReviewPage> {
         }
       }
       final transcriptionEngine = await _resolveTranscriptionEngine();
+      final discoveryExecutionFingerprint = await _discoveryExecutionFingerprint();
       final result = await ProcessingPipelineService(
         repository: widget.repository,
       ).run(
@@ -881,6 +949,7 @@ class _ReviewPageState extends State<ReviewPage> {
         analyzeFraming: _analyzeFraming,
         onlyClipId: onlyClipId,
         transcriptionEngine: transcriptionEngine,
+        discoveryExecutionFingerprint: discoveryExecutionFingerprint,
         onProgress: (stage, progress) {
           if (!mounted) {
             return;

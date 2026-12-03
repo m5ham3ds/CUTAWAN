@@ -50,6 +50,7 @@ class ProcessingPipelineService {
     required Future<void> Function(CutawanProject project) analyzeFraming,
     String? onlyClipId,
     String transcriptionEngine = 'whisper-base',
+    Object discoveryExecutionFingerprint = 'deterministic-annotation-v2',
     void Function(String stage, double progress)? onProgress,
     void Function(String renderId)? onRenderStarted,
   }) async {
@@ -119,7 +120,10 @@ class ProcessingPipelineService {
           'durationMode': project.preferences.durationMode.name,
           'customMinimumSeconds': project.preferences.customMinimumSeconds,
           'customMaximumSeconds': project.preferences.customMaximumSeconds,
-          'engine': 'evidence-ranking-qwen-optional-v1',
+          'engine': 'evidence-ranking-qwen-optional-v2',
+          // Invalidate stale candidate artifacts when annotation routing,
+          // provider/model selection or local-model availability changes.
+          'executionFingerprint': discoveryExecutionFingerprint,
         },
         artifacts: const ['candidates.json'],
         onProgress: onProgress,

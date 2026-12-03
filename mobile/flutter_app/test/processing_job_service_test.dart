@@ -62,6 +62,41 @@ void main() {
     expect(first, isNot(changed));
   });
 
+  test('discovery stage fingerprint changes with annotation execution identity', () {
+    final jobs = ProcessingJobService(
+      repository: repository,
+      fingerprintVideo: (_) async => List.filled(64, 'a').join(),
+    );
+    const source = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+    final first = jobs.stageFingerprint(
+      sourceSha256: source,
+      stage: 'discovering',
+      configuration: <String, Object?>{
+        'requestedClipCount': 2,
+        'engine': 'evidence-ranking-qwen-optional-v2',
+        'executionFingerprint': <String, Object?>{
+          'taskTool': 'cloud',
+          'provider': 'openAi',
+          'selectedModelId': 'gpt-test-a',
+        },
+      },
+    );
+    final changedModel = jobs.stageFingerprint(
+      sourceSha256: source,
+      stage: 'discovering',
+      configuration: <String, Object?>{
+        'requestedClipCount': 2,
+        'engine': 'evidence-ranking-qwen-optional-v2',
+        'executionFingerprint': <String, Object?>{
+          'taskTool': 'cloud',
+          'provider': 'openAi',
+          'selectedModelId': 'gpt-test-b',
+        },
+      },
+    );
+    expect(first, isNot(changedModel));
+  });
+
   test(
     'running jobs remain running while a durable background worker is active',
     () async {
