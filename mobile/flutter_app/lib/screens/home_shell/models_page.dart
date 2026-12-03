@@ -851,6 +851,53 @@ class _ModelsPageState extends State<ModelsPage> {
     }
   }
 
+  Future<void> _removeLibraryModel(AiModelChoice model) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(cutawanText(dialogContext, 'حذف النموذج من المكتبة')),
+        content: Text(
+          '${model.displayName}\n\n${cutawanText(dialogContext, 'سيُحذف سجل النموذج المحلي فقط، ولن تُحذف بيانات اعتماد المزوّد.')}',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(cutawanText(dialogContext, 'إلغاء')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(cutawanText(dialogContext, 'حذف')),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      await _modelLibrary.remove(model.provider, model.id);
+      final selected = await _credentials.readSelectedModel(model.provider);
+      if (selected == model.id) {
+        await _credentials.deleteSelectedModel(model.provider);
+        final active = await _credentials.readActiveProvider();
+        if (active == model.provider) {
+          await _credentials.saveExecutionMode('local');
+        }
+      }
+      if (!mounted) return;
+      setState(() {
+        _libraryRecords = _libraryRecords
+            .where((record) => record.model.id != model.id)
+            .toList(growable: false);
+        _remoteModels.removeWhere((item) => item.id == model.id);
+        if (_selectedRemoteModel == model.id) _selectedRemoteModel = null;
+        _providerMessage = 'حُذف سجل النموذج فقط؛ بقيت مفاتيح المزوّد مستقلة.';
+      });
+    } catch (error) {
+      if (mounted) {
+        setState(() => _providerError = 'تعذّر حذف سجل النموذج: $error');
+      }
+    }
+  }
+
   void _cancelPendingRemoteModel() {
     if (_pendingRemoteModel == null) return;
     setState(() {
@@ -1550,24 +1597,110 @@ class _ModelsPageState extends State<ModelsPage> {
             const SizedBox(height: 10),
             CutawanStatusNote(text: _providerMessage!),
           ],
-          if (_remoteModels.isNotEmpty) ...[
+          if (_libraryRecords.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            Text(
+              cutawanText(context, 'مكتبة النماذج المحفوظة'),
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              cutawanText(
+                context,
+                'تُحفظ السجلات محلياً بصورة مستقلة عن مفاتيح API ونتائج الاكتشاف المؤقتة.',
+              ),
+              style: theme.textTheme.bodySmall,
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 7,
+              runSpacing: 7,
+              children: [
+                FilterChip(
+                  key: const ValueKey('model-category-all'),
+                  label: Text(cutawanText(context, 'الكل')),
+                  selected: _categoryFilter == null,
+                  onSelected: (_) => setState(() => _categoryFilter = null),
+                ),
+                for (final category in AiModelCategory.values)
+                  if (_libraryRecords.any(
+                    (record) => record.model.category == category,
+                  ))
+                    FilterChip(
+                      key: ValueKey('model-category-${category.name}'),
+                      label: Text(cutawanText(context, _categoryLabel(category))),
+                      selected: _categoryFilter == category,
+                      onSelected: (_) => setState(() {
+                        _categoryFilter =
+                            _categoryFilter == category ? null : category;
+                      }),
+                    ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            for (final record in _visibleLibraryRecords)
+              Card(
+                key: ValueKey(
+                  'saved-model-${record.model.provider.name}-${record.model.id}',
+                ),
+                child: ListTile(
+                  title: Text(
+                    record.model.displayName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  subtitle: Text(
+                    '${_categoryLabel(record.model.category)} · ${_modalitySummary(record.model)}\n'
+                    '${record.model.supportsTask(AiModelTask.textAnnotation) ? 'متوافق مع التعليق النصي' : record.model.isKnownIncompatibleWithTextAnnotation ? 'غير متوافق مع التعليق النصي' : 'يتطلب اختباراً نصياً قبل الاستخدام'}',
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  isThreeLine: true,
+                  trailing: IconButton(
+                    tooltip: cutawanText(context, 'حذف من المكتبة'),
+                    icon: const Icon(Icons.delete_outline_rounded),
+                    onPressed: _remoteBusy
+                        ? null
+                        : () => _removeLibraryModel(record.model),
+                  ),
+                  onTap: !record.model.isKnownIncompatibleWithTextAnnotation
+                      ? () => _saveSelectedRemoteModel(record.model.id)
+                      : null,
+                ),
+              ),
+            if (_visibleLibraryRecords.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Text(cutawanText(context, 'لا توجد نماذج ضمن هذا التصنيف.')),
+              ),
+          ],
+          if (_remoteModels.isNotEmpty || _libraryRecords.isNotEmpty) ...[
             const SizedBox(height: 14),
             DropdownButtonFormField<String>(
               key: ValueKey('${_provider.name}:$_selectedRemoteModel'),
-              initialValue: _selectedRemoteModel,
+              initialValue: _annotationModelChoices.any(
+                (record) => record.model.id == _selectedRemoteModel,
+              ) ? _selectedRemoteModel : null,
               isExpanded: true,
               decoration: InputDecoration(
                 labelText: cutawanText(context, 'النموذج الافتراضي'),
                 prefixIcon: Icon(Icons.auto_awesome),
               ),
-              items: _remoteModels.map((model) {
+              items: _annotationModelChoices.map((record) {
+                final model = record.model;
                 final freeLabel = model.isFreeTrial == true
                     ? ' · توافر مجاني حسب المزوّد'
                     : '';
+                final compatibility =
+                    model.supportsTask(AiModelTask.textAnnotation)
+                        ? ' · متوافق نصياً'
+                        : ' · اختبر قبل الاستخدام';
                 return DropdownMenuItem(
                   value: model.id,
                   child: Text(
-                    '${model.displayName}$freeLabel',
+                    '${model.displayName}$freeLabel$compatibility',
                     overflow: TextOverflow.ellipsis,
                   ),
                 );
