@@ -164,3 +164,31 @@ The user should run **اختبار الاتصال** after locating a model. Disc
 - No production Deepgram, OpenAI, Gemini or Hugging Face account/key has been used for real-billing acceptance in this code change. Model access, language quality (especially Arabic), rate limits and costs require account-level testing.
 - The current adapter treats Deepgram output as a word-timed transcript. It does not yet attach speaker diarization to the transcript contract.
 - Physical Android Keystore/key-rotation, audio-consent revocation during an in-flight upload, network interruption, long-file memory/thermal behavior and real Arabic word-time accuracy remain acceptance work.
+
+
+
+## Implementation addendum — public model catalog and credential separation (2026-11-29)
+
+The following changes are implemented on `main` in commits `63d2049`, `215730b` and `5428432`:
+
+- When a required provider key is absent, model discovery can read the public Models.dev catalog for OpenAI, Google/Gemini and Hugging Face. This does not require entering an API key merely to inspect public model metadata.
+- `AiModelChoice` now carries an internal category and input/output modality metadata for entries parsed from that public catalog. Categories include text, image, video, audio, embedding, multimodal and other.
+- Removing an OpenAI/Gemini/Hugging Face provider key now deletes only the credential. The saved selected model ID remains stored; if that provider was actively executing remotely, execution returns to local mode.
+- A filtered or partial provider response no longer deletes the saved selected-model ID simply because that ID is absent from the latest response.
+- Automated tests cover public catalog discovery without credentials, image/video output classification, context metadata and preservation of the selected model after credential deletion.
+
+### Verified automation
+
+Android [#645](https://github.com/m5ham3ds/CUTAWAN/actions/runs/46287146341), source/build SHA `54284329f0a587055e3dea63fc47a7068d1f1592`, passed Format, strict `flutter analyze --fatal-infos`, **325/325 Flutter tests**, ARM64 APK build, Android emulator preview/export checks, ARM64-only native packaging and artifact upload. This validates the current source in CI and the tested emulator scenarios; it is not physical-device or live-account acceptance.
+
+### Explicit limitations — do not mark Phase 7 complete
+
+- The Models page still presents provider models in a flat selection list. The category enum/metadata is not yet a user-facing category browser, filter or grouped catalogue.
+- Modality metadata is currently populated by the public Models.dev parser. Authenticated provider responses still need consistent capability normalization; Gemini's list path currently keeps only the model name/ID and supported generation methods.
+- The selected model ID is preserved separately from credentials, but there is not yet a complete durable user-owned library containing every discovered model and its metadata independently of the provider's live catalogue.
+- A public catalogue entry is descriptive metadata only. It does not prove that a user's account can call the model, that it supports the required task, or that it is free, available, affordable or within quota.
+- The image/video category labels do **not** mean that image or video generation is implemented. The current remote completion gateway is for text/chat-style work and editorial annotation; dedicated image/video execution adapters and workflows are not present.
+- Model-to-task compatibility enforcement still needs to be completed before allowing all categories to be selected for transcription, annotation or other task slots.
+- Production provider-account/billing tests, Arabic transcription quality, Android Keystore lifecycle/backup/rotation/revocation and consent behavior during in-flight requests remain open.
+
+See [the focused implementation record](PHASE-07-PUBLIC-MODEL-CATALOG-AND-CREDENTIAL-SEPARATION-2026-11-29.md) for the precise scope and follow-up work.
