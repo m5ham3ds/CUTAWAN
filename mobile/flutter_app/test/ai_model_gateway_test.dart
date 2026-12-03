@@ -177,6 +177,51 @@ void main() {
     gateway.close();
   });
 
+  test('text annotation requires a successful prior text completion test', () async {
+    final credentials = AiCredentialStore(storage: MemorySecretStorage());
+    await credentials.saveApiKey(AiProviderId.openAi, 'mock-key');
+    await credentials.saveCloudConsent(true);
+    var requests = 0;
+    final gateway = AiModelGateway(
+      credentials: credentials,
+      client: MockClient((request) async {
+        requests++;
+        return http.Response(jsonEncode({
+          'choices': [{'message': {'content': 'OK'}}]
+        }), 200);
+      }),
+    );
+    final unverified = AiModelChoice(
+      id: 'chat-model',
+      provider: AiProviderId.openAi,
+      category: AiModelCategory.text,
+      inputModalities: const ['text'],
+      outputModalities: const ['text'],
+      capabilitiesKnown: true,
+    );
+    await expectLater(
+      gateway.complete(
+        AiProviderId.openAi,
+        modelId: 'chat-model',
+        prompt: 'Annotate',
+        requiredTask: AiModelTask.textAnnotation,
+        modelCapabilities: unverified,
+      ),
+      throwsA(isA<StateError>()),
+    );
+    expect(requests, 0);
+
+    await gateway.complete(
+      AiProviderId.openAi,
+      modelId: 'chat-model',
+      prompt: 'Annotate',
+      requiredTask: AiModelTask.textAnnotation,
+      modelCapabilities: unverified.copyWith(textCompletionVerified: true),
+    );
+    expect(requests, 1);
+    gateway.close();
+  });
+
   test('API key format and insecure remote endpoints are rejected', () async {
     final credentials = AiCredentialStore(storage: MemorySecretStorage());
     await expectLater(
