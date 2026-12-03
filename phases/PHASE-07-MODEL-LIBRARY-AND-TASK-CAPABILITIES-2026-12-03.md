@@ -46,7 +46,7 @@ Android [#667](https://github.com/m5ham3ds/CUTAWAN/actions/runs/47007585038), so
 - `flutter analyze --fatal-infos` — passed.
 - Full Flutter Test step — passed, including model-library persistence, partial refresh, task compatibility, gateway fail-closed behavior and category-filter UI coverage.
 - Flutter coverage upload — passed.
-- **ARM64 APK build — still in progress at the time this record was written.** Media3/emulator checks, ABI verification and APK upload must not be claimed as passed until the workflow completes.
+- **ARM64 debug APK build — passed; KVM setup — passed.** Media3/preview-export emulator verification is still in progress. ABI verification and APK upload must not be claimed as passed until their workflow steps complete.
 
 Root CI [#747](https://github.com/m5ham3ds/CUTAWAN/actions/runs/47007584846) — success: TypeScript typecheck/lint/tests, offline FFmpeg/caption/render pipeline, Xvfb UI smoke and Apple Silicon packaging checks.
 
