@@ -1009,7 +1009,9 @@ class AiModelGateway {
         (modelCapabilities == null ||
             modelCapabilities.provider != provider ||
             modelCapabilities.id != normalizedModelId ||
-            !modelCapabilities.supportsTask(requiredTask))) {
+            !modelCapabilities.supportsTask(requiredTask) ||
+            (requiredTask == AiModelTask.textAnnotation &&
+                !modelCapabilities.textCompletionVerified))) {
       throw StateError(
         'The selected model has no verified capability for ${requiredTask.name}.',
       );
