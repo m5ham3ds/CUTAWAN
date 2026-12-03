@@ -12,6 +12,7 @@ import '../../domain/project_contract.dart';
 import '../../domain/reframe_contract.dart';
 import '../../domain/transcript_contract.dart';
 import '../../services/ai_model_gateway.dart';
+import '../../services/ai_model_library_store.dart';
 import '../../services/android_reframe_analysis_service.dart';
 import '../../services/android_video_picker.dart';
 import '../../services/candidate_discovery_service.dart';
@@ -641,10 +642,19 @@ class _ReviewPageState extends State<ReviewPage> {
         final hasTextConsent = await credentials.hasCloudConsent();
         final providerKeyAvailable = provider == AiProviderId.compatible ||
             await credentials.hasApiKey(provider);
+        final modelLibrary = AiModelLibraryStore();
+        final selectedModelRecord = modelId == null
+            ? null
+            : await modelLibrary.find(provider, modelId);
+        final modelCapabilities = selectedModelRecord?.model;
+        final textTaskCompatible = modelCapabilities?.supportsTask(
+              AiModelTask.textAnnotation,
+            ) == true;
         final cloudReady = hasTextConsent &&
             providerKeyAvailable &&
             modelId != null &&
-            modelId.isNotEmpty;
+            modelId.isNotEmpty &&
+            textTaskCompatible;
         final useCloud = tool == 'cloud' ||
             (tool == 'auto' &&
                 cloudReady &&
@@ -655,7 +665,7 @@ class _ReviewPageState extends State<ReviewPage> {
         if (useCloud) {
           if (!cloudReady) {
             throw StateError(
-              'اختر مزوّداً ونموذجاً صالحاً وفعّل موافقة إرسال نص التفريغ أولاً.',
+              'اختر نموذجاً محفوظاً يدعم إدخال النص وإخراجه، واختبر اتصاله من مركز النماذج، ثم فعّل موافقة إرسال النص.',
             );
           }
           final modelGateway = AiModelGateway(credentials: credentials);
@@ -668,6 +678,8 @@ class _ReviewPageState extends State<ReviewPage> {
               modelId: modelId,
               prompt: prompt,
               maxTokens: 1100,
+              requiredTask: AiModelTask.textAnnotation,
+              modelCapabilities: modelCapabilities,
             );
             candidateSet =
                 LocalEditorialAnnotationService.applyJsonAnnotations(
