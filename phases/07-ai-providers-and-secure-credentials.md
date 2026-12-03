@@ -208,7 +208,7 @@ The Phase 7 Model Center engineering slice is now implemented on `main` in the c
 
 ### Automated verification state at synchronization
 
-- Android [#667](https://github.com/m5ham3ds/CUTAWAN/actions/runs/47007585038), source SHA `03fb80f94f5edd67ffc3c0b9d0e10e896d8b1c8d`: Format, strict `flutter analyze --fatal-infos`, the full Flutter test step, and coverage upload all **passed**. The ARM64 debug APK build was still running at synchronization, so emulator/Media3 verification, ABI/native-library inspection and APK upload are not yet recorded as passed.
+- Android [#667](https://github.com/m5ham3ds/CUTAWAN/actions/runs/47007585038), source SHA `03fb80f94f5edd67ffc3c0b9d0e10e896d8b1c8d`: Format, strict `flutter analyze --fatal-infos`, the full Flutter test step, and coverage upload all **passed**. The ARM64 debug APK build and KVM setup passed. Media3/preview-export emulator verification is still running; ABI/native-library inspection and APK upload are not yet recorded as passed.
 - Root CI [#747](https://github.com/m5ham3ds/CUTAWAN/actions/runs/47007584846) — **success** across checks, TypeScript typecheck/lint/tests, offline media pipeline, Xvfb UI smoke and Apple Silicon packaging.
 - Branch Policy [#397](https://github.com/m5ham3ds/CUTAWAN/actions/runs/47007584769) — **success**, confirming `main` is the only branch.
 
