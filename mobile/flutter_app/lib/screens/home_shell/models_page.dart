@@ -7,6 +7,7 @@ import '../../l10n/app_strings.dart';
 import 'package:whisper_cpp_flutter_plus/whisper_cpp_flutter_plus.dart';
 
 import '../../services/ai_model_gateway.dart';
+import '../../services/ai_model_library_store.dart';
 import '../../services/deepgram_transcription_service.dart';
 import '../../services/android_video_picker.dart';
 import '../../services/model_download_service.dart';
@@ -21,6 +22,7 @@ class ModelsPage extends StatefulWidget {
     this.qwenManager,
     this.credentials,
     this.gateway,
+    this.modelLibrary,
     this.checkWhisperInstalled,
     this.checkQwenInstalled,
   });
@@ -29,6 +31,7 @@ class ModelsPage extends StatefulWidget {
   final QwenModelManager? qwenManager;
   final AiCredentialStore? credentials;
   final AiModelGateway? gateway;
+  final AiModelLibraryStore? modelLibrary;
   final Future<bool> Function()? checkWhisperInstalled;
   final Future<bool> Function()? checkQwenInstalled;
 
@@ -45,6 +48,8 @@ class _ModelsPageState extends State<ModelsPage> {
       widget.credentials ?? AiCredentialStore();
   late final AiModelGateway _gateway =
       widget.gateway ?? AiModelGateway(credentials: _credentials);
+  late final AiModelLibraryStore _modelLibrary =
+      widget.modelLibrary ?? AiModelLibraryStore();
 
   final TextEditingController _apiKeyController = TextEditingController();
   final TextEditingController _baseUrlController = TextEditingController();
@@ -55,6 +60,8 @@ class _ModelsPageState extends State<ModelsPage> {
 
   AiProviderId _provider = AiProviderId.openAi;
   List<AiModelChoice> _remoteModels = [];
+  List<AiModelLibraryRecord> _libraryRecords = [];
+  AiModelCategory? _categoryFilter;
   String? _selectedRemoteModel;
   AiModelChoice? _pendingRemoteModel;
   bool _remoteModelTestPassed = false;
@@ -86,6 +93,7 @@ class _ModelsPageState extends State<ModelsPage> {
     super.initState();
     _refreshModels();
     _loadProviderPreferences();
+    _loadModelLibrary();
     _restoreModelDownloadState();
   }
 
@@ -102,6 +110,57 @@ class _ModelsPageState extends State<ModelsPage> {
     _whisper.close();
     _gateway.close();
     super.dispose();
+  }
+
+
+  List<AiModelLibraryRecord> get _visibleLibraryRecords =>
+      _libraryRecords.where((record) =>
+          _categoryFilter == null ||
+          record.model.category == _categoryFilter).toList(growable: false);
+
+  List<AiModelLibraryRecord> get _annotationModelChoices =>
+      _visibleLibraryRecords.where((record) =>
+          !record.model.isKnownIncompatibleWithTextAnnotation).toList(growable: false);
+
+  AiModelChoice? _knownModel(String id) {
+    for (final record in _libraryRecords) {
+      if (record.model.provider == _provider && record.model.id == id) {
+        return record.model;
+      }
+    }
+    for (final model in _remoteModels) {
+      if (model.id == id) return model;
+    }
+    return null;
+  }
+
+  String _categoryLabel(AiModelCategory category) => switch (category) {
+        AiModelCategory.text => 'نص ومحادثة',
+        AiModelCategory.image => 'توليد الصور',
+        AiModelCategory.video => 'توليد الفيديو',
+        AiModelCategory.audio => 'الصوت والتفريغ',
+        AiModelCategory.embedding => 'التضمينات',
+        AiModelCategory.multimodal => 'متعدد الوسائط',
+        AiModelCategory.other => 'أخرى',
+        AiModelCategory.unknown => 'غير محدد',
+      };
+
+  String _modalitySummary(AiModelChoice model) {
+    if (!model.capabilitiesKnown) return 'القدرات غير معلنة بعد';
+    return 'إدخال: ${model.inputModalities.join(', ')} · إخراج: ${model.outputModalities.join(', ')}';
+  }
+
+  Future<void> _loadModelLibrary() async {
+    try {
+      final records = await _modelLibrary.list(provider: _provider);
+      if (!mounted) return;
+      setState(() => _libraryRecords = records);
+    } catch (error) {
+      if (mounted) {
+        setState(() => _providerError =
+            'تعذّرت قراءة مكتبة النماذج المحلية؛ لم يتم حذف بياناتها: $error');
+      }
+    }
   }
 
   Future<void> _loadProviderPreferences() async {
@@ -155,6 +214,7 @@ class _ModelsPageState extends State<ModelsPage> {
       _apiKeyController.clear();
     });
     await _loadProviderPreferences();
+    await _loadModelLibrary();
   }
 
   Future<void> _refreshModels() async {
