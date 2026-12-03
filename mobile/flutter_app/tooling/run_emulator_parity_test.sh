@@ -76,3 +76,14 @@ else
   adb -s emulator-5554 shell dumpsys activity activities | tail -n 100 || true
   exit "$test_status"
 fi
+if timeout 5m flutter test integration_test/processing_discovery_workmanager_test.dart -d emulator-5554 --reporter expanded --dart-define=CUTAWAN_DISABLE_INTRO=true; then
+  echo "WorkManager discovery background-isolate integration test completed."
+else
+  test_status=$?
+  echo "WorkManager discovery integration test failed; collecting worker and emulator diagnostics."
+  adb -s emulator-5554 logcat -d -v threadtime | grep -E -i "WorkManager|WorkerWrapper|cutawan|AndroidRuntime|FATAL EXCEPTION|PlatformException|channel-error|ForegroundService|dataSync" | tail -n 260 || true
+  adb -s emulator-5554 shell dumpsys jobscheduler | grep -A 8 -B 3 -i cutawan | tail -n 120 || true
+  adb -s emulator-5554 shell dumpsys activity services | grep -A 8 -B 3 -i cutawan | tail -n 120 || true
+  exit "$test_status"
+fi
+
