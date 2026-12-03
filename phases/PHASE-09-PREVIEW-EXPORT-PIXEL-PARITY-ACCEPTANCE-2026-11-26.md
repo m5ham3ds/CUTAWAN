@@ -97,3 +97,13 @@ See [the physical handset checklist](PHASE-09-PHYSICAL-HANDSET-ACCEPTANCE-2026-1
 - APK artifact [cutawan-mobile-arm64-debug — 15138487911](https://github.com/m5ham3ds/CUTAWAN/actions/runs/45859864265/artifacts/15138487911): 60,653,801 bytes; artifact ZIP SHA-256 `26e96cec9449b249bc1cf0a7d60e6caf62c535be7a1456d270a33b541898333f`.
 - Root CI [45860851357](https://github.com/m5ham3ds/CUTAWAN/actions/runs/45860851357), run 505, and Branch Policy [45860851360](https://github.com/m5ham3ds/CUTAWAN/actions/runs/45860851360), run 155, passed on the prior documentation baseline; `main` remained the only branch.
 - This independent emulator rerun strengthens automated evidence only. The Phase 9 physical handset checklist and Phase 8 physical media/background checklist remain `NOT RUN` until real-device results are recorded.
+
+
+## Independent current-source rerun — Android #667 — 2026-12-03
+
+- Android [#667](https://github.com/m5ham3ds/CUTAWAN/actions/runs/47007585038), source/build SHA `03fb80f94f5edd67ffc3c0b9d0e10e896d8b1c8d), passed the same eight-scenario preview/export parity matrix on Android emulator.
+- All **24/24** timestamp comparisons passed at 200 ms, 1049 ms and 1899 ms.
+- Maximum measured MAE was **14.07**; maximum worst sampled-patch mean was **43.57**. The limits remained MAE <24 and worst-patch mean <48.
+- The standalone preview/export integration check also passed (MAE 1.28, worst patch 3.13).
+- The run passed 336/336 Flutter tests, strict analysis, ARM64 APK build, Media3 instrumentation, ARM64-only/unique-native-library checks and APK upload.
+- APK artifact [15674121106](https://github.com/m5ham3ds/CUTAWAN/actions/runs/47007585038/artifacts/15674121106): 63,544,060 bytes. This is emulator-level evidence, not physical handset acceptance.

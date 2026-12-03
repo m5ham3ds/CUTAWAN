@@ -46,7 +46,7 @@ Android [#667](https://github.com/m5ham3ds/CUTAWAN/actions/runs/47007585038), so
 - `flutter analyze --fatal-infos` — passed.
 - Full Flutter Test step — passed, including model-library persistence, partial refresh, task compatibility, gateway fail-closed behavior and category-filter UI coverage.
 - Flutter coverage upload — passed.
-- **ARM64 debug APK build — passed; KVM setup — passed.** Media3/preview-export emulator verification is still in progress. ABI verification and APK upload must not be claimed as passed until their workflow steps complete.
+- **ARM64 debug APK build, KVM setup and Media3/preview-export emulator verification — passed.** The matrix passed 24/24 timestamp comparisons (maximum MAE 14.07; maximum worst-patch mean 43.57, within <24/<48). ABI verification passed with exactly `arm64-v8a`, 10 unique libraries and no duplicate basenames; the GGML libraries were present. APK artifact [15674121106](https://github.com/m5ham3ds/CUTAWAN/actions/runs/47007585038/artifacts/15674121106), 63,544,060 bytes; coverage artifact [15672128256](https://github.com/m5ham3ds/CUTAWAN/actions/runs/47007585038/artifacts/15672128256).
 
 Root CI [#747](https://github.com/m5ham3ds/CUTAWAN/actions/runs/47007584846) — success: TypeScript typecheck/lint/tests, offline FFmpeg/caption/render pipeline, Xvfb UI smoke and Apple Silicon packaging checks.
 
@@ -70,7 +70,7 @@ Branch Policy [#397](https://github.com/m5ham3ds/CUTAWAN/actions/runs/4700758476
 
 ## Next actions
 
-1. Confirm Android #667 finishes ARM64 APK build, emulator/Media3 preview-export checks, ARM64-only native packaging verification and artifact upload.
-2. Keep the separate Android signing-continuity/update-over-install gate open until persistent signing and monotonically increasing version-code behavior are implemented and verified.
-3. Continue the next roadmap item only after the current ARM64 build gate is fully green.
+1. Proceed to the cross-cutting Android signing/update-continuity remediation. Keep production signing secrets out of source and do not recommend uninstalling user data as a workaround.
+2. Then continue Phase 8 durability work: move pre-render Flutter stages behind durable process-independent execution and test recovery.
+3. Keep physical-device Phase 8/9/10 acceptance open; emulator fixtures do not count as real handset evidence.
 4. Implement dedicated image/video execution adapters as distinct end-to-end work only when explicitly planned, including model/task compatibility tests and real output validation.

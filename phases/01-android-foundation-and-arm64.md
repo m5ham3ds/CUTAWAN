@@ -26,12 +26,12 @@ Create CUTAWAN as a genuine Android phone application without replacing or embed
 
 ## Automated verification
 
-- Latest current-source Android package gate: [Android #645](https://github.com/m5ham3ds/CUTAWAN/actions/runs/46287146341), source/build SHA `54284329f0a587055e3dea63fc47a7068d1f1592` — **success**.
-- Format and `flutter analyze --fatal-infos` passed; **325/325 Flutter tests passed**.
-- ARM64 debug APK built and uploaded; exactly `arm64-v8a`, 10 unique native libraries, no duplicate basenames, and the GGML runtime libraries were verified.
-- Android emulator Media3 and preview/export checks passed. This is emulator/CI evidence, not physical handset acceptance.
-- APK artifact [15321023037](https://github.com/m5ham3ds/CUTAWAN/actions/runs/46287146341/artifacts/15321023037); coverage artifact [15320606086](https://github.com/m5ham3ds/CUTAWAN/actions/runs/46287146341/artifacts/15320606086).
-- Root CI [#713](https://github.com/m5ham3ds/CUTAWAN/actions/runs/46287146427) and Branch Policy [#363](https://github.com/m5ham3ds/CUTAWAN/actions/runs/46287146364) passed. The policy workflow verified `main` is the only branch.
+- Latest current-source Android gate: [Android #667](https://github.com/m5ham3ds/CUTAWAN/actions/runs/47007585038), source/build SHA `03fb80f94f5edd67ffc3c0b9d0e10e896d8b1c8d` — **success**.
+- Format and strict `flutter analyze --fatal-infos` passed; **336/336 Flutter tests passed**.
+- ARM64 debug APK built and uploaded; exactly `arm64-v8a`, 10 unique native libraries, no duplicate basenames and all required GGML runtime libraries verified.
+- Media3 and the eight-scenario preview/export matrix passed, including **24/24** matched-timestamp comparisons.
+- APK artifact [15674121106](https://github.com/m5ham3ds/CUTAWAN/actions/runs/47007585038/artifacts/15674121106); coverage artifact [15672128256](https://github.com/m5ham3ds/CUTAWAN/actions/runs/47007585038/artifacts/15672128256).
+- Root CI [#747](https://github.com/m5ham3ds/CUTAWAN/actions/runs/47007584846) and Branch Policy [#397](https://github.com/m5ham3ds/CUTAWAN/actions/runs/47007584769) passed.
 
 ## Remaining acceptance
 

@@ -90,3 +90,16 @@ The stale 2026-11-27 note above correctly described the state at that time, but 
 - Root CI [#713](https://github.com/m5ham3ds/CUTAWAN/actions/runs/46287146427) and Branch Policy [#363](https://github.com/m5ham3ds/CUTAWAN/actions/runs/46287146364) passed.
 
 This supersedes the old statement that no APK existed for the then-current `98e31ea` source. It does **not** change Phase 10 field status: no human-confirmed handset report, SHA-locked real-media corpus, measured physical WER/timing, candidate/crop-quality evaluation, sustained battery/thermal/PSS metrics, process-death/SAF/Keystore lifecycle or end-to-end consent result has been recorded. The APK is a CI debug artifact and is not evidence of production signing continuity.
+
+
+## Current-source automated verification refresh — Android #667 — 2026-12-03
+
+Android [#667](https://github.com/m5ham3ds/CUTAWAN/actions/runs/47007585038), application SHA `03fb80f94f5edd67ffc3c0b9d0e10e896d8b1c8d`, passed:
+
+- Format, strict `flutter analyze --fatal-infos` and **336/336 Flutter tests**.
+- ARM64 debug APK build, Media3 emulator checks and the eight-scenario preview/export matrix (**24/24** matched timestamps).
+- Exactly `arm64-v8a`, 10 unique native libraries, no duplicate basenames, and all required GGML runtime libraries.
+- APK artifact [15674121106](https://github.com/m5ham3ds/CUTAWAN/actions/runs/47007585038/artifacts/15674121106), 63,544,060 bytes; coverage artifact [15672128256](https://github.com/m5ham3ds/CUTAWAN/actions/runs/47007585038/artifacts/15672128256).
+- Root CI [#747](https://github.com/m5ham3ds/CUTAWAN/actions/runs/47007584846) and Branch Policy [#397](https://github.com/m5ham3ds/CUTAWAN/actions/runs/47007584769) succeeded.
+
+This automation does **not** change physical evidence status: no human-confirmed handset diagnostic report, SHA-locked real-media corpus, physical WER/word-timing or candidate-quality measurements, sustained performance/thermal/battery results, force-stop/SAF/Keystore lifecycle evidence or field reviewer sign-off has been collected. Phase 10 remains incomplete; the CI APK is a debug artifact and the Android signing-continuity/update-over-install blocker remains open.

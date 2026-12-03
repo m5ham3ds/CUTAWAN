@@ -208,7 +208,7 @@ The Phase 7 Model Center engineering slice is now implemented on `main` in the c
 
 ### Automated verification state at synchronization
 
-- Android [#667](https://github.com/m5ham3ds/CUTAWAN/actions/runs/47007585038), source SHA `03fb80f94f5edd67ffc3c0b9d0e10e896d8b1c8d`: Format, strict `flutter analyze --fatal-infos`, the full Flutter test step, and coverage upload all **passed**. The ARM64 debug APK build and KVM setup passed. Media3/preview-export emulator verification is still running; ABI/native-library inspection and APK upload are not yet recorded as passed.
+- Android [#667](https://github.com/m5ham3ds/CUTAWAN/actions/runs/47007585038), source/build SHA `03fb80f94f5edd67ffc3c0b9d0e10e896d8b1c8d`: Format, strict `flutter analyze --fatal-infos`, **336/336 Flutter tests**, ARM64 debug APK, KVM, Media3/preview-export emulator checks, ARM64-only/native-library verification and APK upload all **passed**. APK artifact [15674121106](https://github.com/m5ham3ds/CUTAWAN/actions/runs/47007585038/artifacts/15674121106); coverage artifact [15672128256](https://github.com/m5ham3ds/CUTAWAN/actions/runs/47007585038/artifacts/15672128256). Root CI #747 and Branch Policy #397 also passed.
 - Root CI [#747](https://github.com/m5ham3ds/CUTAWAN/actions/runs/47007584846) — **success** across checks, TypeScript typecheck/lint/tests, offline media pipeline, Xvfb UI smoke and Apple Silicon packaging.
 - Branch Policy [#397](https://github.com/m5ham3ds/CUTAWAN/actions/runs/47007584769) — **success**, confirming `main` is the only branch.
 
@@ -223,6 +223,6 @@ During this slice, two successive Android runs exposed issues which were correct
 - A text completion test proves only the tested text request path for that provider/model at that time. It does not prove support for unrelated tasks.
 - Image/video/audio/embedding classifications and task descriptors are present, but dedicated image-generation and video-generation execution adapters and complete end-to-end workflows are **not implemented**. The current Models Center only assigns the text-annotation model to the editorial annotation workflow.
 - Real provider-account/billing tests, Arabic speech quality, Android Keystore backup/restore/key rotation/revocation and physical-device consent tests remain open.
-- The current Android #667 ARM64 APK build and post-build emulator/ABI/artifact steps were still running; the CI debug artifact must not be treated as a production-signed release.
+- Android #667's current-source debug artifact passed ARM64 packaging and emulator checks; this is still **not** a production-signed release. The separate signing-continuity blocker remains open.
 
 See [the durable model-library and task-capability implementation record](PHASE-07-MODEL-LIBRARY-AND-TASK-CAPABILITIES-2026-12-03.md).
