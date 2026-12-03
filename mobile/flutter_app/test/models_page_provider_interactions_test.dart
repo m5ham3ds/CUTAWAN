@@ -366,4 +366,68 @@ void main() {
     expect(calls, hasLength(1));
     expect(calls.single.method, 'openExternalUrl');
   });
+
+  testWidgets(
+    'saved model categories are visible and filtering selects only the chosen category',
+    (tester) async {
+      setPhoneViewport(tester);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final library = AiModelLibraryStore.inMemory();
+      await library.upsertAll([
+        AiModelChoice.fromPublicCatalog(
+          'public-chat',
+          {
+            'name': 'Public Chat',
+            'modalities': {'input': ['text'], 'output': ['text']},
+          },
+          AiProviderId.openAi,
+        ),
+        AiModelChoice.fromPublicCatalog(
+          'public-image',
+          {
+            'name': 'Public Image',
+            'modalities': {'input': ['text'], 'output': ['image']},
+          },
+          AiProviderId.openAi,
+        ),
+      ], source: 'public_catalog');
+
+      final credentials = AiCredentialStore(
+        storage: _MemoryCredentialStorage(),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: CutawanTheme.dark(),
+          home: ModelsPage(
+            modelLibrary: library,
+            credentials: credentials,
+            checkWhisperInstalled: () async => false,
+            checkQwenInstalled: () async => false,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final list = find.byKey(const ValueKey('models-center-list'));
+      final categoryChip = find.byKey(const ValueKey('model-category-image'));
+      for (var attempt = 0;
+          attempt < 32 && categoryChip.evaluate().isEmpty;
+          attempt++) {
+        await tester.drag(list, const Offset(0, -300));
+        await tester.pumpAndSettle();
+      }
+      expect(categoryChip, findsOneWidget);
+      await tester.tap(categoryChip);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Public Image'), findsOneWidget);
+      expect(find.text('Public Chat'), findsNothing);
+      expect(find.text('توليد الصور'), findsWidgets);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
 }
