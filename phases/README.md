@@ -11,7 +11,7 @@ This is the current source of truth for the ten-phase CUTAWAN Mobile plan. The a
 
 | Check | Current verified result |
 |---|---|
-| Application source / branch policy | Application code SHA `54284329f0a587055e3dea63fc47a7068d1f1592` is the verified source on `main`; the documentation synchronization changed only files under `phases/`; branch inventory shows only `main` |
+| Application source / branch policy | Application code SHA `03fb80f94f5edd67ffc3c0b9d0e10e896d8b1c8d` is the verified source on `main`; subsequent commits changed only files under `phases/`; branch inventory shows only `main` |
 | Android [#667](https://github.com/m5ham3ds/CUTAWAN/actions/runs/47007585038) | **In progress at synchronization** on `03fb80f94f5edd67ffc3c0b9d0e10e896d8b1c8d`: Format, strict `flutter analyze --fatal-infos`, Flutter Tests and coverage upload passed. ARM64 debug APK build and KVM setup passed; Media3/preview-export emulator verification is running, and ABI verification/APK upload are not yet confirmed. |
 | Android #645 pixel checks | The separate preview/export integration check passed; the eight-scenario matrix passed **24/24 matched-timestamp comparisons**. Highest recorded MAE was 14.07 and worst sampled-patch mean 43.57, within the test limits (<24 / <48) |
 | Android #645 packaging | Exactly `arm64-v8a`; 10 unique native libraries; no duplicate basenames; `libggml-cpu.so`, `libggml.so` and `libggml-base.so` verified |
