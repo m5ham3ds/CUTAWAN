@@ -820,11 +820,17 @@ class _ModelsPageState extends State<ModelsPage> {
       _providerMessage = null;
     });
     try {
-      await _credentials.saveSelectedModel(_provider, model.id);
-      await _credentials.saveActiveProvider(_provider);
+      await _modelLibrary.upsert(model, source: 'manual_exact_id');
+      final canSelectForText = !model.isKnownIncompatibleWithTextAnnotation;
+      if (canSelectForText) {
+        await _credentials.saveSelectedModel(_provider, model.id);
+        await _credentials.saveActiveProvider(_provider);
+      }
+      final library = await _modelLibrary.list(provider: _provider);
       if (!mounted) return;
       setState(() {
-        _selectedRemoteModel = model.id;
+        _libraryRecords = library;
+        if (canSelectForText) _selectedRemoteModel = model.id;
         _modelIdController.text = model.id;
         _pendingRemoteModel = null;
         _remoteModelTestPassed = false;
@@ -832,8 +838,9 @@ class _ModelsPageState extends State<ModelsPage> {
           model,
           ..._remoteModels.where((item) => item.id != model.id),
         ];
-        _providerMessage =
-            'أُضيف النموذج إلى القائمة. اختبر الاتصال قبل تشغيل المعالجة السحابية.';
+        _providerMessage = canSelectForText
+            ? 'أُضيف النموذج إلى المكتبة المحلية. اختبر الاتصال النصي قبل استخدامه في التعليق.'
+            : 'أُضيف النموذج إلى المكتبة المحلية ضمن تصنيف ${_categoryLabel(model.category)}، ولم يُعيّن للتعليق النصي.';
       });
     } catch (error) {
       if (mounted) {
