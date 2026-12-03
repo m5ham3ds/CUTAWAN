@@ -192,3 +192,37 @@ Android [#645](https://github.com/m5ham3ds/CUTAWAN/actions/runs/46287146341), so
 - Production provider-account/billing tests, Arabic transcription quality, Android Keystore lifecycle/backup/rotation/revocation and consent behavior during in-flight requests remain open.
 
 See [the focused implementation record](PHASE-07-PUBLIC-MODEL-CATALOG-AND-CREDENTIAL-SEPARATION-2026-11-29.md) for the precise scope and follow-up work.
+
+
+## Implementation addendum — durable model library, category UI and task capability enforcement (2026-12-03)
+
+The Phase 7 Model Center engineering slice is now implemented on `main` in the commits leading to application SHA `03fb80f94f5edd67ffc3c0b9d0e10e896d8b1c8d`:
+
+- Added `AiModelLibraryStore`, which persists model metadata locally in the app's application-support directory, separately from API keys/tokens and provider preferences. Records include provider/model ID, display label, source, input/output modalities, category, context metadata and timestamps. No credential material is accepted by this store.
+- Refresh is non-destructive: provider responses only update returned models; omitted records are retained. Existing richer metadata and successful text-test proof survive a later partial response.
+- Models Center now displays a saved-model library with visible category filters (text/chat, image, video, audio, embeddings, multimodal, other and unknown), input/output modality summaries, task-compatibility state and an explicit remove-from-library action.
+- Provider public and authenticated model metadata parsing now normalizes explicit modality fields where available. Unknown capabilities stay unknown instead of being silently assumed to be chat/text.
+- Added task definitions for text annotation, image generation, video generation, audio transcription and embeddings. The current annotation workflow is protected by the text-compatibility gate: a model must be saved in the local library and must have passed a successful text completion test before Review can send annotation prompts to it.
+- The gateway also checks provider identity, model ID and task capability when the caller supplies a required task. The Review path supplies this evidence before requesting cloud annotation.
+- Exact model-ID discovery and provider catalog refresh both save metadata to the durable library; removing provider credentials remains independent from deleting a library record.
+
+### Automated verification state at synchronization
+
+- Android [#667](https://github.com/m5ham3ds/CUTAWAN/actions/runs/47007585038), source SHA `03fb80f94f5edd67ffc3c0b9d0e10e896d8b1c8d`: Format, strict `flutter analyze --fatal-infos`, the full Flutter test step, and coverage upload all **passed**. The ARM64 debug APK build was still running at synchronization, so emulator/Media3 verification, ABI/native-library inspection and APK upload are not yet recorded as passed.
+- Root CI [#747](https://github.com/m5ham3ds/CUTAWAN/actions/runs/47007584846) — **success** across checks, TypeScript typecheck/lint/tests, offline media pipeline, Xvfb UI smoke and Apple Silicon packaging.
+- Branch Policy [#397](https://github.com/m5ham3ds/CUTAWAN/actions/runs/47007584769) — **success**, confirming `main` is the only branch.
+
+During this slice, two successive Android runs exposed issues which were corrected before the current run:
+1. Strict analysis identified raw `Map` types and missing flow-control braces. Those were made explicit; Android #667's analyzer now passes.
+2. Two widget tests assumed controls in the expanded Model Center's lazy list were already built. The tests now reveal/scroll to the conditional model card and test button, and the keyboard test injects an in-memory model library. The current full Flutter Test step passes.
+
+### Boundaries still open — do not mark Phase 7 fully accepted
+
+- The library stores model metadata and selections; it does not download/install provider model weights. Local Whisper/Qwen model lifecycle remains a separate feature.
+- Public or authenticated metadata still does not prove account entitlement, actual provider availability, billing/quota, or cost.
+- A text completion test proves only the tested text request path for that provider/model at that time. It does not prove support for unrelated tasks.
+- Image/video/audio/embedding classifications and task descriptors are present, but dedicated image-generation and video-generation execution adapters and complete end-to-end workflows are **not implemented**. The current Models Center only assigns the text-annotation model to the editorial annotation workflow.
+- Real provider-account/billing tests, Arabic speech quality, Android Keystore backup/restore/key rotation/revocation and physical-device consent tests remain open.
+- The current Android #667 ARM64 APK build and post-build emulator/ABI/artifact steps were still running; the CI debug artifact must not be treated as a production-signed release.
+
+See [the durable model-library and task-capability implementation record](PHASE-07-MODEL-LIBRARY-AND-TASK-CAPABILITIES-2026-12-03.md).
