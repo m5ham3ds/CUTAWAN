@@ -26,9 +26,12 @@ Create CUTAWAN as a genuine Android phone application without replacing or embed
 
 ## Automated verification
 
-- The latest fully successful Android package gate is [Android #447](https://github.com/m5ham3ds/CUTAWAN/actions/runs/45859864265), source/build SHA `83053e7284e9225a94797d82020235b1914563d1`: 258/258 Flutter tests, strict analysis, format, ARM64 APK, Media3 instrumentation, ABI/native-library validation and artifact upload passed.
-- On current SHA `98e31ea4ef702c48eeace7093865e5fc6e282ae1`, Android #448 passed format, strict analysis and 260/260 tests; the APK step was blocked by Maven Central HTTP 429 for Kotlin Gradle plugin BOM 2.2.20. This is not a passing package gate.
-- Root CI #507 and Branch Policy #157 passed; `main` is the only branch.
+- Latest current-source Android package gate: [Android #645](https://github.com/m5ham3ds/CUTAWAN/actions/runs/46287146341), source/build SHA `54284329f0a587055e3dea63fc47a7068d1f1592` — **success**.
+- Format and `flutter analyze --fatal-infos` passed; **325/325 Flutter tests passed**.
+- ARM64 debug APK built and uploaded; exactly `arm64-v8a`, 10 unique native libraries, no duplicate basenames, and the GGML runtime libraries were verified.
+- Android emulator Media3 and preview/export checks passed. This is emulator/CI evidence, not physical handset acceptance.
+- APK artifact [15321023037](https://github.com/m5ham3ds/CUTAWAN/actions/runs/46287146341/artifacts/15321023037); coverage artifact [15320606086](https://github.com/m5ham3ds/CUTAWAN/actions/runs/46287146341/artifacts/15320606086).
+- Root CI [#713](https://github.com/m5ham3ds/CUTAWAN/actions/runs/46287146427) and Branch Policy [#363](https://github.com/m5ham3ds/CUTAWAN/actions/runs/46287146364) passed. The policy workflow verified `main` is the only branch.
 
 ## Remaining acceptance
 
