@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:cutawan_mobile/screens/home_shell/models_page.dart';
 import 'package:cutawan_mobile/services/ai_model_gateway.dart';
+import 'package:cutawan_mobile/services/ai_model_library_store.dart';
 import 'package:cutawan_mobile/services/android_video_picker.dart';
 import 'package:cutawan_mobile/theme/cutawan_theme.dart';
 
@@ -98,6 +99,7 @@ void main() {
         MaterialApp(
           theme: CutawanTheme.dark(),
           home: ModelsPage(
+            modelLibrary: AiModelLibraryStore.inMemory(),
             credentials: credentials,
             gateway: gateway,
             checkWhisperInstalled: () async => false,
@@ -170,6 +172,7 @@ void main() {
         MaterialApp(
           theme: CutawanTheme.dark(),
           home: ModelsPage(
+            modelLibrary: AiModelLibraryStore.inMemory(),
             credentials: credentials,
             gateway: gateway,
             checkWhisperInstalled: () async => false,
@@ -276,6 +279,7 @@ void main() {
         MaterialApp(
           theme: CutawanTheme.dark(),
           home: ModelsPage(
+            modelLibrary: AiModelLibraryStore.inMemory(),
             credentials: credentials,
             gateway: gateway,
             checkWhisperInstalled: () async => false,
