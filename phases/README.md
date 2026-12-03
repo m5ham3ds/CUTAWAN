@@ -3,7 +3,7 @@
 **Last synchronized:** 2026-12-03  
 **Repository:** `m5ham3ds/CUTAWAN`  
 **Authoritative branch:** `main` only  
-**Current mobile app-code SHA:** `54284329f0a587055e3dea63fc47a7068d1f1592`
+**Current mobile app-code SHA:** `03fb80f94f5edd67ffc3c0b9d0e10e896d8b1c8d`
 
 This is the current source of truth for the ten-phase CUTAWAN Mobile plan. The active product target is the native Flutter Android app in `mobile/flutter_app/`. The repository also contains a legacy/reference Electron desktop application; the repository's `AGENTS.md` says not to treat that desktop tree as the mobile product or modify it as part of mobile work. Historical implementation notes remain intact; the current register and newest dated records supersede older status snapshots.
 
@@ -12,13 +12,13 @@ This is the current source of truth for the ten-phase CUTAWAN Mobile plan. The a
 | Check | Current verified result |
 |---|---|
 | Application source / branch policy | Application code SHA `54284329f0a587055e3dea63fc47a7068d1f1592` is the verified source on `main`; the documentation synchronization changed only files under `phases/`; branch inventory shows only `main` |
-| Android [#645](https://github.com/m5ham3ds/CUTAWAN/actions/runs/46287146341) | **Success** on the exact source/build SHA above: format, strict `flutter analyze --fatal-infos`, **325/325 Flutter tests**, ARM64 debug APK, Android emulator checks, ARM64/native-library verification and APK upload |
+| Android [#667](https://github.com/m5ham3ds/CUTAWAN/actions/runs/47007585038) | **In progress at synchronization** on `03fb80f94f5edd67ffc3c0b9d0e10e896d8b1c8d`: Format, strict `flutter analyze --fatal-infos`, Flutter Tests and coverage upload passed. ARM64 APK build is still running; emulator/Media3, ABI verification and APK upload are not yet confirmed. |
 | Android #645 pixel checks | The separate preview/export integration check passed; the eight-scenario matrix passed **24/24 matched-timestamp comparisons**. Highest recorded MAE was 14.07 and worst sampled-patch mean 43.57, within the test limits (<24 / <48) |
 | Android #645 packaging | Exactly `arm64-v8a`; 10 unique native libraries; no duplicate basenames; `libggml-cpu.so`, `libggml.so` and `libggml-base.so` verified |
 | Android #645 APK | [Artifact 15321023037](https://github.com/m5ham3ds/CUTAWAN/actions/runs/46287146341/artifacts/15321023037), 63,513,603 bytes; debug CI artifact, not a production-signed release |
 | Flutter coverage | [Artifact 15320606086](https://github.com/m5ham3ds/CUTAWAN/actions/runs/46287146341/artifacts/15320606086), 28,241 bytes |
-| Root CI [#713](https://github.com/m5ham3ds/CUTAWAN/actions/runs/46287146427) | **Success**: typecheck, lint, tests, offline FFmpeg/caption/render pipeline, Xvfb UI smoke and packaged Apple Silicon inference/export checks |
-| Branch Policy [#363](https://github.com/m5ham3ds/CUTAWAN/actions/runs/46287146364) | **Success**: the workflow confirmed that `main` is the only branch |
+| Root CI [#747](https://github.com/m5ham3ds/CUTAWAN/actions/runs/47007584846) | **Success**: typecheck, lint, tests, offline FFmpeg/caption/render pipeline, Xvfb UI smoke and packaged Apple Silicon inference/export checks |
+| Branch Policy [#397](https://github.com/m5ham3ds/CUTAWAN/actions/runs/47007584769) | **Success**: the workflow confirmed that `main` is the only branch |
 | Release workflow | Skipped as expected; no release was requested or published |
 
 The run records were checked at job and step level. The Actions workflows above are successful; the GitHub combined commit-status endpoint returned no status entries, so this register relies on the actual completed workflow runs rather than claiming a separate combined-status result.
@@ -52,7 +52,7 @@ The run records were checked at job and step level. The Actions workflows above 
 
 ## Current next actions — in dependency order
 
-1. **Phase 7 Model Center:** implement a durable local model library independent of provider credentials and live catalog responses; add visible category grouping/filtering; normalize capabilities across authenticated/public provider responses; enforce task compatibility before a model can be selected for transcription/annotation or future image/video tasks.
+1. **Phase 7 Model Center implementation:** the durable credential-independent model library, visible categories/filtering, modality normalization and text-annotation compatibility gate are now implemented and covered by Flutter tests on `03fb80f`. Android #667's ARM64 APK build/emulator/ABI/upload stages remain unconfirmed; do not close the automation gate until the run completes.
 2. **Release safety:** resolve persistent Android signing identity and monotonically increasing versionCode; separate CI debug artifacts from distributable builds; prove update-over-install on a device while preserving local projects and settings.
 3. **Phase 8 durability:** move pre-render stages (inspection, transcription, discovery, reframing and caption orchestration) into durable process-independent execution or explicitly redesign recovery semantics; test process death, force-stop and relaunch separately.
 4. **Physical Phase 8/9 gates:** use a known, safely installable ARM64 build and a human-confirmed handset; record actual SAF/media, background/notifications, full MP4 decode/playback, RTL/LTR, keyboard/focus, large text, landscape/insets and OEM behavior. Do not fill physical evidence from emulator fixtures.
