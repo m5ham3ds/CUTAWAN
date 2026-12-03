@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -13,17 +12,16 @@ import '../../domain/project_contract.dart';
 import '../../domain/reframe_contract.dart';
 import '../../domain/transcript_contract.dart';
 import '../../services/ai_model_gateway.dart';
-import '../../services/ai_model_library_store.dart';
 import '../../services/android_reframe_analysis_service.dart';
 import '../../services/android_video_picker.dart';
-import '../../services/candidate_discovery_service.dart';
 import '../../services/deepgram_transcription_service.dart';
-import '../../services/local_editorial_annotation_service.dart';
 import '../../services/local_project_repository.dart';
 import '../../services/notification_permission_service.dart';
 import '../../services/processing_pipeline_service.dart';
+import '../../services/processing_discovery_execution_profile.dart';
+import '../../services/processing_discovery_work_scheduler.dart';
+import '../../services/processing_job_service.dart';
 import '../../services/video_export_service.dart';
-import '../../services/qwen_model_manager.dart';
 import '../../services/whisper_transcription_service.dart';
 import '../features/clip_editor_page.dart';
 import '../features/clip_sequence_editor_page.dart';
@@ -615,122 +613,73 @@ class _ReviewPageState extends State<ReviewPage> {
     }
   }
 
-  Future<void> _discover(CutawanProject project) async {
-    if (_busyProjectId != null) { return; }
+  Future<void> _discover(
+    CutawanProject project, {
+    String? sourceSha256,
+    Map<String, Object?>? executionFingerprint,
+  }) async {
+    if (_busyProjectId != null) return;
     if (!_pipelineRunning) await _requestNotificationPermission();
     setState(() {
       _busyProjectId = project.id;
-      _busyStage = 'candidates';
+      _busyStage = 'discovering';
       _lastError = null;
-      _progress = null;
+      _progress = 0.42;
     });
     try {
-      final transcript = _transcripts[project.id] ??
-          await widget.repository.loadTranscript(project.id);
-      if (transcript == null) {
-        throw StateError('نفّذ التفريغ المحلي أولاً.');
+      final profile = executionFingerprint ??
+          await ProcessingDiscoveryExecutionProfile.load();
+      final sourceFingerprint = sourceSha256 ??
+          await ProcessingJobService(repository: widget.repository)
+              .fingerprintSource(project);
+      final receipt =
+          await const ProcessingDiscoveryWorkScheduler().scheduleAndWait(
+        repository: widget.repository,
+        projectId: project.id,
+        sourceSha256: sourceFingerprint,
+        executionProfile: profile,
+        onProgress: (progress) {
+          if (!mounted || _busyProjectId != project.id) return;
+          setState(() => _progress = progress.clamp(0.42, 0.51).toDouble());
+        },
+      );
+      final candidateSet = await widget.repository.loadCandidates(project.id);
+      if (candidateSet == null ||
+          candidateSet.candidates.length != receipt.candidateCount) {
+        throw StateError(
+          'Background discovery did not persist its candidate artifact.',
+        );
       }
-      final discovery = const CandidateDiscoveryService();
-      var candidateSet = discovery.discover(transcript, project.preferences);
-      var modelUsedLabel = '';
-      try {
-        final credentials = AiCredentialStore();
-        final tool = await credentials.readTaskTool('annotation');
-        final legacyMode = await credentials.readExecutionMode();
-        final modelFile = await QwenModelManager().findInstalled();
-        final provider = await credentials.readActiveProvider();
-        final modelId = await credentials.readSelectedModel(provider);
-        final hasTextConsent = await credentials.hasCloudConsent();
-        final providerKeyAvailable = provider == AiProviderId.compatible ||
-            await credentials.hasApiKey(provider);
-        final modelLibrary = AiModelLibraryStore();
-        final selectedModelRecord = modelId == null
-            ? null
-            : await modelLibrary.find(provider, modelId);
-        final modelCapabilities = selectedModelRecord?.model;
-        final textTaskCompatible =
-            modelCapabilities?.supportsTask(AiModelTask.textAnnotation) == true &&
-            modelCapabilities?.textCompletionVerified == true;
-        final cloudReady = hasTextConsent &&
-            providerKeyAvailable &&
-            modelId != null &&
-            modelId.isNotEmpty &&
-            textTaskCompatible;
-        final useCloud = tool == 'cloud' ||
-            (tool == 'auto' &&
-                cloudReady &&
-                (legacyMode == 'remote' || modelFile == null));
-        final useLocal = tool == 'qwen' ||
-            (tool == 'auto' && !useCloud && modelFile != null);
-
-        if (useCloud) {
-          if (!cloudReady) {
-            throw StateError(
-              'اختر نموذجاً محفوظاً يدعم إدخال النص وإخراجه، واختبر اتصاله من مركز النماذج، ثم فعّل موافقة إرسال النص.',
-            );
-          }
-          final modelGateway = AiModelGateway(credentials: credentials);
-          try {
-            final prompt = LocalEditorialAnnotationService.buildAnnotationPrompt(
-              candidateSet,
-            );
-            final raw = await modelGateway.complete(
-              provider,
-              modelId: modelId,
-              prompt: prompt,
-              maxTokens: 1100,
-              requiredTask: AiModelTask.textAnnotation,
-              modelCapabilities: modelCapabilities,
-            );
-            candidateSet =
-                LocalEditorialAnnotationService.applyJsonAnnotations(
-              candidateSet,
-              raw,
-            );
-            modelUsedLabel = candidateSet.candidates.any((item) => item.modelAnnotated)
-                ? 'النموذج السحابي: $modelId'
-                : 'تم رفض صيغة التعليقات؛ بقي الترتيب الحتمي دون تغيير.';
-          } finally {
-            modelGateway.close();
-          }
-        } else if (useLocal) {
-          if (modelFile == null) {
-            throw StateError('نموذج Qwen المحلي غير مثبت. ثبّته من مركز النماذج أو اختر تلقائي.');
-          }
-          candidateSet = await const LocalEditorialAnnotationService().annotate(
-            candidateSet,
-            modelPath: modelFile.path,
-          );
-          if (candidateSet.candidates.any((item) => item.modelAnnotated)) {
-            modelUsedLabel = 'Qwen المحلي';
-          }
-        }
-      } catch (error) {
-        if (mounted) {
-          setState(() => _lastError =
-              'تم إنشاء المقاطع بالترتيب الحتمي، لكن تعذّر تشغيل الأداة المختارة: $error');
-        }
-      }
-      await widget.repository.saveCandidates(project.id, candidateSet);
       await _loadArtifacts(project.id);
+      if (!_pipelineRunning) {
+        await widget.repository.saveJobState(
+          project.id,
+          status: ProjectJobStatus.prepared,
+          stage: 'discovery_completed',
+          progress: 0.51,
+          cancelRequested: false,
+        );
+      }
+      if (receipt.annotationWarningType != null && mounted) {
+        setState(() => _lastError =
+            'تم حفظ المقاطع الحتمية، لكن التعليق الإضافي تعذّر (${receipt.annotationWarningType}).');
+      }
       if (mounted) {
+        final message = receipt.candidateCount == 0
+            ? 'لم يعثر التحليل على مقاطع مكتملة ضمن المدة المحددة؛ لم تتم إضافة مقاطع وهمية.'
+            : receipt.modelUsedLabel == 'deterministic evidence ranking'
+                ? 'تم حفظ ${receipt.candidateCount} اقتراحًا من أدلة التفريغ والصوت والصورة.'
+                : 'تم حفظ ${receipt.candidateCount} اقتراحًا مع ${receipt.modelUsedLabel}.';
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              candidateSet.candidates.isEmpty
-                  ? cutawanText(context, 'لم يعثر التحليل على مقاطع مكتملة ضمن المدة المحددة؛ لم تتم إضافة مقاطع وهمية.')
-                  : modelUsedLabel.isNotEmpty
-                      ? cutawanText(context, 'تم حفظ ${candidateSet.candidates.length} اقتراحًا مع تعليقات $modelUsedLabel.')
-                      : cutawanText(context, 'تم حفظ ${candidateSet.candidates.length} اقتراحًا من أدلة التفريغ والصوت والصورة.'),
-            ),
-          ),
+          SnackBar(content: Text(cutawanText(context, message))),
         );
       }
     } catch (error) {
-      if (_pipelineRunning) {
-        rethrow;
+      if (_pipelineRunning) rethrow;
+      if (mounted) {
+        setState(() => _lastError =
+            cutawanText(context, 'فشل اكتشاف المقاطع في مهمة الخلفية: $error'));
       }
-      if (mounted) { setState(() => _lastError = cutawanText(context, 'فشل اكتشاف المقاطع: $error')); }
     } finally {
       if (mounted) {
         setState(() {
@@ -837,72 +786,6 @@ class _ReviewPageState extends State<ReviewPage> {
     );
   }
 
-  Future<Map<String, Object?>> _discoveryExecutionFingerprint() async {
-    final credentials = AiCredentialStore();
-    final taskTool = await credentials.readTaskTool('annotation');
-    final legacyExecutionMode = await credentials.readExecutionMode();
-    final provider = await credentials.readActiveProvider();
-    final modelId = await credentials.readSelectedModel(provider);
-    final hasTextConsent = await credentials.hasCloudConsent();
-    final providerKeyAvailable = provider == AiProviderId.compatible ||
-        await credentials.hasApiKey(provider);
-    final providerBaseUrl = await credentials.readBaseUrl(provider);
-    final modelRecord = modelId == null || modelId.isEmpty
-        ? null
-        : await AiModelLibraryStore().find(provider, modelId);
-    final model = modelRecord?.model;
-
-    // Do not include credentials themselves in a job fingerprint. The endpoint,
-    // provider, selected model and capability proof are non-secret execution
-    // descriptors; the local model is represented by its pinned manifest and
-    // current file metadata.
-    final qwenFileState = <String, Object?>{
-      'id': QwenModelManager.modelId,
-      'revision': QwenModelManager.modelRevision,
-      'sha256': QwenModelManager.sha256Hex,
-      'available': false,
-    };
-    try {
-      final directory = await QwenModelManager().directory;
-      final file = File(
-        '${directory.path}${Platform.pathSeparator}${QwenModelManager.fileName}',
-      );
-      if (await file.exists()) {
-        final stat = await file.stat();
-        qwenFileState
-          ..['available'] = true
-          ..['sizeBytes'] = stat.size
-          ..['modifiedAtUtc'] = stat.modified.toUtc().toIso8601String();
-      }
-    } catch (error) {
-      qwenFileState['availabilityErrorType'] = error.runtimeType.toString();
-    }
-
-    return <String, Object?>{
-      'schemaVersion': 2,
-      'taskTool': taskTool,
-      'legacyExecutionMode': legacyExecutionMode,
-      'provider': provider.name,
-      'selectedModelId': modelId,
-      'providerBaseUrl': providerBaseUrl,
-      'providerKeyAvailable': providerKeyAvailable,
-      'cloudTextConsent': hasTextConsent,
-      'selectedModel': model == null
-          ? null
-          : <String, Object?>{
-              'category': model.category.name,
-              'capabilitiesKnown': model.capabilitiesKnown,
-              'inputModalities': model.inputModalities,
-              'outputModalities': model.outputModalities,
-              'textCompletionVerified': model.textCompletionVerified,
-              'contextLength': model.contextLength,
-              'source': modelRecord!.source,
-              'lastSeenAtUtc': modelRecord.lastSeenAtUtc.toUtc().toIso8601String(),
-            },
-      'localModel': qwenFileState,
-    };
-  }
-
   Future<void> _runFullPipeline(
     CutawanProject project, {
     String? onlyClipId,
@@ -939,13 +822,19 @@ class _ReviewPageState extends State<ReviewPage> {
         }
       }
       final transcriptionEngine = await _resolveTranscriptionEngine();
-      final discoveryExecutionFingerprint = await _discoveryExecutionFingerprint();
+      final discoveryExecutionFingerprint =
+          await ProcessingDiscoveryExecutionProfile.load();
       final result = await ProcessingPipelineService(
         repository: widget.repository,
       ).run(
         projectId: project.id,
         transcribe: _transcribe,
-        discover: _discover,
+        discover: (project, sourceFingerprint, executionFingerprint) =>
+            _discover(
+          project,
+          sourceSha256: sourceFingerprint,
+          executionFingerprint: executionFingerprint,
+        ),
         analyzeFraming: _analyzeFraming,
         onlyClipId: onlyClipId,
         transcriptionEngine: transcriptionEngine,

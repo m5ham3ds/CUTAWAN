@@ -6,7 +6,7 @@ import 'package:workmanager/workmanager.dart';
 
 import '../domain/project_contract.dart';
 import 'local_project_repository.dart';
-import 'processing_job_service.dart';
+import 'processing_cancellation.dart';
 
 enum ProcessingBackgroundWorkState {
   scheduled,

@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+export 'processing_cancellation.dart';
+
 import 'package:crypto/crypto.dart';
 import 'package:flutter/services.dart';
 
@@ -7,13 +9,6 @@ import '../domain/project_contract.dart';
 import 'android_video_picker.dart';
 import 'local_project_repository.dart';
 import 'processing_discovery_work_scheduler.dart';
-
-class ProcessingCancelled implements Exception {
-  const ProcessingCancelled();
-
-  @override
-  String toString() => 'Processing was cancelled.';
-}
 
 class ProcessingJobService {
   ProcessingJobService({

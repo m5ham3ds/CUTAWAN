@@ -8,6 +8,7 @@ import '../../services/android_video_picker.dart';
 import '../../services/direct_video_downloader.dart';
 import '../../services/local_project_repository.dart';
 import '../../services/processing_job_service.dart';
+import '../../services/processing_discovery_work_scheduler.dart';
 import 'shared_ui_primitives.dart';
 enum _JobsFilter { all, active, completed, attention }
 
@@ -164,8 +165,13 @@ class _JobsPageState extends State<JobsPage> {
     setState(() => _busyProjectIds.add(project.id));
     try {
       await widget.repository.cancelJob(project.id);
-      final backgroundCancellationRequested =
+      final renderCancellationRequested =
           await ProcessingJobService.cancelBackgroundRenderForProject(project.id);
+      final discoveryCancellationRequested =
+          await const ProcessingDiscoveryWorkScheduler()
+              .cancelDiscoveryForProject(project.id);
+      final backgroundCancellationRequested =
+          renderCancellationRequested || discoveryCancellationRequested;
       await widget.onProjectsChanged();
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
