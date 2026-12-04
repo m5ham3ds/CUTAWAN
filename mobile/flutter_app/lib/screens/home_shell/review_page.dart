@@ -11,18 +11,16 @@ import '../../domain/clip_preferences.dart';
 import '../../domain/project_contract.dart';
 import '../../domain/reframe_contract.dart';
 import '../../domain/transcript_contract.dart';
-import '../../services/ai_model_gateway.dart';
 import '../../services/android_reframe_analysis_service.dart';
 import '../../services/android_video_picker.dart';
-import '../../services/deepgram_transcription_service.dart';
 import '../../services/local_project_repository.dart';
 import '../../services/notification_permission_service.dart';
 import '../../services/processing_pipeline_service.dart';
+import '../../services/processing_transcription_stage_service.dart';
 import '../../services/processing_discovery_execution_profile.dart';
 import '../../services/processing_discovery_work_scheduler.dart';
 import '../../services/processing_job_service.dart';
 import '../../services/video_export_service.dart';
-import '../../services/whisper_transcription_service.dart';
 import '../features/clip_editor_page.dart';
 import '../features/clip_sequence_editor_page.dart';
 import 'shared_ui_primitives.dart';
@@ -456,29 +454,6 @@ class _ReviewPageState extends State<ReviewPage> {
     }
   }
 
-  Future<String> _resolveTranscriptionEngine() async {
-    final credentials = AiCredentialStore();
-    final preference = await credentials.readTaskTool('transcription');
-    if (preference == 'deepgram') {
-      return 'deepgram:${await credentials.readDeepgramModel()}';
-    }
-    if (preference == 'whisper') return 'whisper-base';
-
-    final whisper = WhisperTranscriptionService();
-    var localAvailable = false;
-    try {
-      localAvailable = await whisper.hasInstalledModel();
-    } finally {
-      whisper.close();
-    }
-    if (localAvailable) return 'whisper-base';
-    if (await credentials.hasDeepgramApiKey() &&
-        await credentials.hasAudioCloudConsent()) {
-      return 'deepgram:${await credentials.readDeepgramModel()}';
-    }
-    return 'whisper-base';
-  }
-
   Future<bool> _requestNotificationPermission() async {
     final enabled = await NotificationPermissionService.request();
     if (!enabled && mounted) {
@@ -502,8 +477,8 @@ class _ReviewPageState extends State<ReviewPage> {
     return enabled;
   }
 
-  Future<void> _transcribe(CutawanProject project) async {
-    if (_busyProjectId != null) { return; }
+  Future<void> _transcribe(CutawanProject project, {String? expectedEngineId}) async {
+    if (_busyProjectId != null) return;
     if (!_pipelineRunning) await _requestNotificationPermission();
     setState(() {
       _busyProjectId = project.id;
@@ -512,96 +487,35 @@ class _ReviewPageState extends State<ReviewPage> {
       _progress = 0;
     });
     try {
-      final credentials = AiCredentialStore();
-      final preference = await credentials.readTaskTool('transcription');
-      final whisper = WhisperTranscriptionService();
-      late final bool localAvailable;
-      try {
-        localAvailable = preference == 'deepgram'
-            ? false
-            : preference == 'whisper'
-                ? true
-                : await whisper.hasInstalledModel();
-      } catch (_) {
-        whisper.close();
-        rethrow;
-      }
-      final deepgramReady = await credentials.hasDeepgramApiKey() &&
-          await credentials.hasAudioCloudConsent();
-      final useDeepgram = preference == 'deepgram' ||
-          (preference == 'auto' && !localAvailable && deepgramReady);
-
-      void onStage(String stage, int? percent) {
-        if (!_pipelineRunning) return;
-        if (mounted) setState(() => _pipelineStage = stage);
-        unawaited(
-          widget.repository.saveJobState(
-            project.id,
-            status: ProjectJobStatus.running,
-            stage: stage,
-            progress: percent == null
-                ? 0.12
-                : (0.12 + 0.20 * percent / 100).clamp(0.12, 0.32).toDouble(),
-          ).then<void>((_) {}, onError: (Object _) {}),
-        );
-      }
-      late final CutawanTranscript transcript;
-      var engineLabel = 'Whisper المحلي';
-      if (useDeepgram) {
-        whisper.close();
-        final deepgram = DeepgramTranscriptionService(credentials: credentials);
-        try {
-          transcript = await deepgram.transcribeVideo(
-            sourceUri: project.source.uri,
-            sourceDurationMs: project.source.durationMs,
-            onProgress: (percent) {
-              if (!mounted || _busyProjectId != project.id) return;
-              setState(() => _progress = percent / 100);
-            },
-            onStage: onStage,
-          );
-        } finally {
-          deepgram.close();
-        }
-        engineLabel = 'Deepgram السحابي';
-      } else {
-        if (preference == 'deepgram' && !deepgramReady) {
-          whisper.close();
-          throw StateError(
-            'Deepgram يحتاج إلى مفتاح محفوظ وموافقة إرسال الصوت من مركز النماذج.',
-          );
-        }
-        transcript = await whisper.transcribeVideo(
-          sourceUri: project.source.uri,
-          sourceDurationMs: project.source.durationMs,
-          onProgress: (percent) {
-            if (!mounted || _busyProjectId != project.id) return;
-            setState(() => _progress = percent / 100);
-          },
-          onStage: onStage,
-        );
-      }
-
-      await widget.repository.saveTranscript(project.id, transcript);
+      final result = await ProcessingTranscriptionStageService(
+        repository: widget.repository,
+      ).run(
+        projectId: project.id,
+        expectedEngineId: expectedEngineId,
+        onProgress: (percent) {
+          if (!mounted || _busyProjectId != project.id) return;
+          setState(() => _progress = percent / 100);
+        },
+        onStage: (stage, _) {
+          if (_pipelineRunning && mounted) setState(() => _pipelineStage = stage);
+        },
+      );
+      final transcript = result.transcript;
       await _loadArtifacts(project.id);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
               transcript.wordTimingReliable
-                  ? cutawanText(context, 'اكتمل التفريغ عبر $engineLabel وحُفظ توقيت الكلمات.')
+                  ? cutawanText(context, 'اكتمل التفريغ عبر ${result.engineLabel} وحُفظ توقيت الكلمات.')
                   : cutawanText(context, 'حُفظ النص، لكن توقيت الكلمات غير كافٍ لاكتشاف المقاطع.'),
             ),
           ),
         );
       }
     } catch (error) {
-      if (_pipelineRunning) {
-        rethrow;
-      }
-      if (mounted) {
-        setState(() => _lastError = cutawanText(context, 'فشل التفريغ: $error'));
-      }
+      if (_pipelineRunning) rethrow;
+      if (mounted) setState(() => _lastError = cutawanText(context, 'فشل التفريغ: $error'));
     } finally {
       if (mounted) {
         setState(() {
@@ -821,14 +735,14 @@ class _ReviewPageState extends State<ReviewPage> {
           );
         }
       }
-      final transcriptionEngine = await _resolveTranscriptionEngine();
+      final transcriptionEngine = await ProcessingTranscriptionStageService(repository: widget.repository).resolveExecutionEngine();
       final discoveryExecutionFingerprint =
           await ProcessingDiscoveryExecutionProfile.load();
       final result = await ProcessingPipelineService(
         repository: widget.repository,
       ).run(
         projectId: project.id,
-        transcribe: _transcribe,
+        transcribe: (project) => _transcribe(project, expectedEngineId: transcriptionEngine),
         discover: (project, sourceFingerprint, executionFingerprint) =>
             _discover(
           project,
