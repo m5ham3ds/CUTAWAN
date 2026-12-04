@@ -7,7 +7,6 @@ import '../../l10n/app_strings.dart';
 import 'package:flutter/services.dart';
 
 import '../../domain/clip_candidate.dart';
-import '../../domain/clip_preferences.dart';
 import '../../domain/project_contract.dart';
 import '../../domain/reframe_contract.dart';
 import '../../domain/transcript_contract.dart';

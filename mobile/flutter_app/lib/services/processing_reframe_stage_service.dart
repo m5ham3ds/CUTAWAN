@@ -1,5 +1,4 @@
 import '../domain/clip_preferences.dart';
-import '../domain/project_contract.dart';
 import '../domain/reframe_contract.dart';
 import 'android_reframe_analysis_service.dart';
 import 'local_project_repository.dart';
