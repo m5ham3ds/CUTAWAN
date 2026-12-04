@@ -59,7 +59,9 @@ class ProcessingTranscriptionStageService {
     void Function(String stage, int? percent)? onStage,
   }) async {
     final project = await _repository.load(projectId);
-    if (project == null) throw StateError('Transcription project does not exist.');
+    if (project == null) {
+      throw StateError('Transcription project does not exist.');
+    }
 
     var pendingWrites = Future<void>.value();
     void reportStage(String stage, int? percent) {

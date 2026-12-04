@@ -497,7 +497,9 @@ class _ReviewPageState extends State<ReviewPage> {
           setState(() => _progress = percent / 100);
         },
         onStage: (stage, _) {
-          if (_pipelineRunning && mounted) setState(() => _pipelineStage = stage);
+          if (_pipelineRunning && mounted) {
+            setState(() => _pipelineStage = stage);
+          }
         },
       );
       final transcript = result.transcript;
@@ -515,7 +517,9 @@ class _ReviewPageState extends State<ReviewPage> {
       }
     } catch (error) {
       if (_pipelineRunning) rethrow;
-      if (mounted) setState(() => _lastError = cutawanText(context, 'فشل التفريغ: $error'));
+      if (mounted) {
+        setState(() => _lastError = cutawanText(context, 'فشل التفريغ: $error'));
+      }
     } finally {
       if (mounted) {
         setState(() {
