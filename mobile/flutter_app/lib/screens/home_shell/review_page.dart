@@ -11,7 +11,7 @@ import '../../domain/clip_preferences.dart';
 import '../../domain/project_contract.dart';
 import '../../domain/reframe_contract.dart';
 import '../../domain/transcript_contract.dart';
-import '../../services/android_reframe_analysis_service.dart';
+import '../../services/processing_reframe_stage_service.dart';
 import '../../services/android_video_picker.dart';
 import '../../services/local_project_repository.dart';
 import '../../services/notification_permission_service.dart';
@@ -619,24 +619,9 @@ class _ReviewPageState extends State<ReviewPage> {
       _progress = null;
     });
     try {
-      final source = project.source;
-      final rotated = source.rotationDegrees.abs() % 180 != 0;
-      final sourceWidth = rotated ? source.height : source.width;
-      final sourceHeight = rotated ? source.width : source.height;
-      final targetAspectRatio = switch (project.preferences.aspectRatio) {
-        ClipAspectRatio.portrait916 => 9 / 16,
-        ClipAspectRatio.square11 => 1.0,
-        ClipAspectRatio.landscape169 => 16 / 9,
-        ClipAspectRatio.original => sourceWidth / sourceHeight,
-      };
-      final plan = await const AndroidReframeAnalysisService().analyze(
-        sourceUri: source.uri,
-        sourceDurationMs: source.durationMs,
-        sourceWidth: sourceWidth,
-        sourceHeight: sourceHeight,
-        targetAspectRatio: targetAspectRatio,
-      );
-      await widget.repository.saveReframePlan(project.id, plan);
+      final plan = await ProcessingReframeStageService(
+        repository: widget.repository,
+      ).run(projectId: project.id);
       if (!mounted) { return; }
       setState(() => _reframePlans[project.id] = plan);
       final message = plan.focusTrack == null
