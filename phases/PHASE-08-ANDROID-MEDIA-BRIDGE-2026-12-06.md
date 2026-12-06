@@ -51,3 +51,8 @@ The next Android build no longer reported the Java 11 / Kotlin 25 target mismatc
 Correction: remove the legacy Kotlin Android plugin, configure the public `com.android.build.api.dsl.LibraryExtension` through `extensions.configure<LibraryExtension> { }`, and keep Java `sourceCompatibility` / `targetCompatibility` at 11. Under AGP 9 built-in Kotlin, Kotlin derives its JVM target from `android.compileOptions.targetCompatibility`; a separate deprecated `kotlinOptions` declaration is not required.
 
 The new Gradle configuration awaits another Android build. Do not accept the bridge until the APK build, emulator parity, WorkManager headless registration and ARM64 library checks all pass.
+
+
+## Explicit built-in Kotlin target correction — 2026-12-06
+
+Android #687 confirms the legacy DSL problem is gone, but the module's built-in Kotlin compile task still resolved to JVM 25 even though `LibraryExtension.compileOptions.targetCompatibility` is 11. The plugin now explicitly configures built-in Kotlin using `kotlin { compilerOptions { jvmTarget.set(JvmTarget.JVM_11) } }`, following the current Android/Kotlin compiler-options DSL. A fresh APK build is required to verify the Java and Kotlin tasks now agree.

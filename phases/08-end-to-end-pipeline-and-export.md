@@ -194,3 +194,6 @@ The implementation and UI tests added in this update cover selection persistence
 
 
 > **AGP 9 compatibility correction — 2026-12-06:** The JVM mismatch fix was followed by Gradle script compilation errors because the plugin still applied `org.jetbrains.kotlin.android` and used legacy `android { }` / `kotlinOptions` DSL. AGP 9 enables built-in Kotlin by default. The plugin now removes the old Kotlin plugin, configures the public `LibraryExtension` via `extensions.configure`, and sets Java compile compatibility to 11 so built-in Kotlin inherits the same target. A fresh Android run must validate APK compilation and the WorkManager headless integration before Phase 8 is accepted.
+
+
+> **Explicit Kotlin compiler target follow-up — 2026-12-06:** Android #687 passed the new AGP 9 Gradle DSL but built-in Kotlin still emitted JVM target 25 while Java remained 11. The local plugin now explicitly sets `kotlin.compilerOptions.jvmTarget` to `JvmTarget.JVM_11` using the modern compiler options DSL. The next Android run must confirm that the two compile tasks now agree, then pass emulator/headless registration and ABI gates.

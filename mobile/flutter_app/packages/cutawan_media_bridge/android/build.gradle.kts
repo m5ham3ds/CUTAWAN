@@ -15,10 +15,16 @@ extensions.configure<LibraryExtension> {
         minSdk = 26
     }
 
-    // AGP 9 built-in Kotlin inherits its JVM target from Java targetCompatibility.
-    // Keep Java and built-in Kotlin bytecode aligned with the app's JVM 11.
+    // Keep Java bytecode aligned with the Android app's JVM 11 target.
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
+    }
+}
+
+// Explicitly align AGP 9 built-in Kotlin with the Java compile target.
+kotlin {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11)
     }
 }
