@@ -4,7 +4,7 @@
 **Repository:** `m5ham3ds/CUTAWAN`  
 **Branch policy:** `main` only  
 **Starting HEAD:** `9d26c938aea1369b1af54aeb28e7da5010b2e3c7`  
-**Status:** Implementation committed for CI verification; do not accept the bridge until the Android WorkManager headless integration test passes.
+**Status:** Media bridge implementation is committed; the first Android build exposed a Java/Kotlin bytecode-target mismatch, now corrected in a follow-up commit awaiting CI verification.
 
 ## Previous verified state retained
 
@@ -35,3 +35,10 @@
 Pending on the latest `main` commit: Flutter format, strict analysis and unit tests; ARM64 debug APK build; Media3 emulator parity; explicit WorkManager headless integration on `emulator-5554`; ARM64 ABI/native-library verification; Root CI; and Branch Policy.
 
 Production release signing remains unavailable unless approved keystore secrets and certificate-continuity inputs are configured. A successful debug APK is not a signed production release.
+
+
+## CI failure diagnosis and correction — 2026-12-06
+
+Android run #685 passed Flutter format, strict analysis and the complete Flutter test suite, but failed while compiling the new native plugin. Gradle reported that `compileDebugJavaWithJavac` targeted JVM 11 while `compileDebugKotlin` defaulted to JVM 25. This is a plugin Gradle configuration issue, not a Dart test failure or media algorithm failure.
+
+Correction: explicitly set both Java `sourceCompatibility` and `targetCompatibility` to `JavaVersion.VERSION_11`, and set the plugin Kotlin `jvmTarget` to `11`. The change is scoped to the local bridge plugin and aligns it with the generated application module. The corrected build and subsequent emulator/headless integration gates must pass before Phase 8 accepts this bridge.

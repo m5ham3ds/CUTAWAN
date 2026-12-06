@@ -188,3 +188,6 @@ This update does **not** claim that every stage now survives application exit:
 6. Keep the separate persistent signing identity/version-code/update-over-install gate open until its required APK evidence passes.
 
 The implementation and UI tests added in this update cover selection persistence, model ID retrieval, transcript parsing and navigation plumbing. They do not substitute for the above durable full-pipeline worker or handset acceptance.
+
+
+> **Android bridge follow-up — 2026-12-06:** Android #685 passed Flutter Format, strict Analyze and tests, but the ARM64 debug build failed because the local plugin's Java compile task targeted JVM 11 while Kotlin defaulted to JVM 25. Explicit Java/Kotlin target 11 values were added to the plugin's Gradle configuration. The fix awaits a fresh Android build and emulator WorkManager registration test; do not mark the bridge accepted before those gates pass.

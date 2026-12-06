@@ -13,4 +13,16 @@ android {
     defaultConfig {
         minSdk = 26
     }
+
+    // Match the generated app module's Java 11 bytecode target. Without an
+    // explicit Kotlin target, newer JDKs can default Kotlin to 25 and Gradle
+    // rejects the Java/Kotlin compile task pair.
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_11
+        targetCompatibility = JavaVersion.VERSION_11
+    }
+
+    kotlinOptions {
+        jvmTarget = "11"
+    }
 }
