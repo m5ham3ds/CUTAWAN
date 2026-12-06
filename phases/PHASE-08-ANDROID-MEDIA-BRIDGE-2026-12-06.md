@@ -42,3 +42,12 @@ Production release signing remains unavailable unless approved keystore secrets 
 Android run #685 passed Flutter format, strict analysis and the complete Flutter test suite, but failed while compiling the new native plugin. Gradle reported that `compileDebugJavaWithJavac` targeted JVM 11 while `compileDebugKotlin` defaulted to JVM 25. This is a plugin Gradle configuration issue, not a Dart test failure or media algorithm failure.
 
 Correction: explicitly set both Java `sourceCompatibility` and `targetCompatibility` to `JavaVersion.VERSION_11`, and set the plugin Kotlin `jvmTarget` to `11`. The change is scoped to the local bridge plugin and aligns it with the generated application module. The corrected build and subsequent emulator/headless integration gates must pass before Phase 8 accepts this bridge.
+
+
+## AGP 9 follow-up diagnosis and correction — 2026-12-06
+
+The next Android build no longer reported the Java 11 / Kotlin 25 target mismatch. It instead failed during Gradle Kotlin DSL script compilation because AGP 9 deprecates the legacy `Project.android { }` helper and `android.kotlinOptions { }`, while the module still applied `org.jetbrains.kotlin.android` despite AGP 9 built-in Kotlin being enabled by default.
+
+Correction: remove the legacy Kotlin Android plugin, configure the public `com.android.build.api.dsl.LibraryExtension` through `extensions.configure<LibraryExtension> { }`, and keep Java `sourceCompatibility` / `targetCompatibility` at 11. Under AGP 9 built-in Kotlin, Kotlin derives its JVM target from `android.compileOptions.targetCompatibility`; a separate deprecated `kotlinOptions` declaration is not required.
+
+The new Gradle configuration awaits another Android build. Do not accept the bridge until the APK build, emulator parity, WorkManager headless registration and ARM64 library checks all pass.

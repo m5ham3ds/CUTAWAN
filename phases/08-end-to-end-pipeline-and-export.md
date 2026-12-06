@@ -191,3 +191,6 @@ The implementation and UI tests added in this update cover selection persistence
 
 
 > **Android bridge follow-up — 2026-12-06:** Android #685 passed Flutter Format, strict Analyze and tests, but the ARM64 debug build failed because the local plugin's Java compile task targeted JVM 11 while Kotlin defaulted to JVM 25. Explicit Java/Kotlin target 11 values were added to the plugin's Gradle configuration. The fix awaits a fresh Android build and emulator WorkManager registration test; do not mark the bridge accepted before those gates pass.
+
+
+> **AGP 9 compatibility correction — 2026-12-06:** The JVM mismatch fix was followed by Gradle script compilation errors because the plugin still applied `org.jetbrains.kotlin.android` and used legacy `android { }` / `kotlinOptions` DSL. AGP 9 enables built-in Kotlin by default. The plugin now removes the old Kotlin plugin, configures the public `LibraryExtension` via `extensions.configure`, and sets Java compile compatibility to 11 so built-in Kotlin inherits the same target. A fresh Android run must validate APK compilation and the WorkManager headless integration before Phase 8 is accepted.
