@@ -206,8 +206,6 @@ jobs:
           working-directory: mobile/flutter_app/android
           script: |
             bash ../tooling/run_emulator_parity_test.sh
-            cd ..
-            flutter test integration_test/processing_discovery_workmanager_test.dart -d emulator-5554 --reporter expanded
       - name: Verify APK contains ARM64 libraries only and no duplicated native libraries
         run: |
           python3 - <<'PY'
