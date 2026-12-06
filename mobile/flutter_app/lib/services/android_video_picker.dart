@@ -1,5 +1,5 @@
-import 'package:flutter/services.dart';
 import 'package:cutawan_media_bridge/cutawan_media_bridge.dart';
+import 'package:flutter/services.dart';
 
 import '../domain/project_contract.dart';
 
@@ -64,7 +64,7 @@ class AndroidVideoPicker {
 
   static Future<String> fingerprintVideo(String uri) async {
     final result = await CutawanMediaBridge.fingerprintVideo(uri);
-    final fingerprint = result?['sha256'];
+    final fingerprint = result['sha256'];
     if (fingerprint is! String || !_isSha256(fingerprint)) {
       throw const FormatException('Android returned an invalid source SHA-256 fingerprint.');
     }
@@ -82,9 +82,6 @@ class AndroidVideoPicker {
 
   static Future<VideoAssetMetadata> inspectVideo(String uri) async {
     final result = await CutawanMediaBridge.inspectVideo(uri);
-    if (result == null) {
-      throw const FormatException('Android returned no video metadata.');
-    }
     return VideoAssetMetadata.fromJson(
       Map<String, dynamic>.from(result),
     );

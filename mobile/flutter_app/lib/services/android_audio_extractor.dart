@@ -17,7 +17,7 @@ class AudioExtractionResult {
 class AndroidAudioExtractor {
   Future<AudioExtractionResult> extract(String sourceUri) async {
     final result = await CutawanMediaBridge.extractAudio(sourceUri);
-    if (result == null || result['path'] is! String) {
+    if (result['path'] is! String) {
       throw const FormatException('Android did not return an extracted audio file.');
     }
     final file = File(result['path'] as String);
