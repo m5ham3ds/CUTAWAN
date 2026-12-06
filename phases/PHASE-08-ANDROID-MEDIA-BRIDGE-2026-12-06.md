@@ -19,7 +19,7 @@
 - Added background-capable methods on `com.cutawan.mobile/media_background`: `inspectVideo`, `fingerprintVideo`, `extractAudio`, and `analyzeFaces`.
 - Reused the existing metadata, audio decode/WAV, visual sampling, face sampling and SHA-256 algorithms; changed Android access to application context and revalidated persistent SAF grants/app-private file paths before reads.
 - Updated Flutter adapters so source inspection/fingerprinting, transcription audio extraction and face/reframe analysis use the plugin channel. Picker invocation, permission acquisition/release and external URL intents stay on the Activity channel.
-- Added a WorkManager task that invokes the plugin registration probe from the actual headless engine. The Android integration test waits for that task to succeed before running the existing discovery worker test.
+- Added a WorkManager task that invokes the plugin registration probe from the actual headless engine. The Android integration test waits for that task to succeed before running the existing discovery worker test. The Android emulator workflow explicitly runs this test with `flutter test integration_test/processing_discovery_workmanager_test.dart -d emulator-5554 --reporter expanded`; it is not left as an unexecuted test file.
 - Added plugin channel tests and updated picker/reframe tests to assert the split channel boundary.
 
 ## Safety and execution boundary
@@ -32,6 +32,6 @@
 
 ## CI acceptance
 
-Pending for this commit: Flutter format, strict analysis and tests; ARM64 debug APK build; Media3 emulator parity; ARM64 ABI/native-library verification; WorkManager headless registration; Root CI; and Branch Policy.
+Pending on the latest `main` commit: Flutter format, strict analysis and unit tests; ARM64 debug APK build; Media3 emulator parity; explicit WorkManager headless integration on `emulator-5554`; ARM64 ABI/native-library verification; Root CI; and Branch Policy.
 
 Production release signing remains unavailable unless approved keystore secrets and certificate-continuity inputs are configured. A successful debug APK is not a signed production release.
