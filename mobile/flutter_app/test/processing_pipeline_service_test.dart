@@ -17,6 +17,8 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   const channel = MethodChannel('com.cutawan.mobile/media');
+  const backgroundChannel =
+      MethodChannel('com.cutawan.mobile/media_background');
   const sourceSha = 'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc';
   const oldTargetUri = 'content://media/external/video/media/9100';
   const otherClipUri = 'content://media/external/video/media/9102';
@@ -227,13 +229,12 @@ void main() {
       );
 
       final nativeCalls = <MethodCall>[];
+      final backgroundCalls = <MethodCall>[];
       final deletedUris = <String>[];
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(channel, (call) async {
         nativeCalls.add(call);
         switch (call.method) {
-          case 'inspectVideo':
-            return source.toJson();
           case 'getAvailableStorageBytes':
             return 1024 * 1024 * 1024;
           case 'getCompletedRender':
@@ -286,9 +287,17 @@ void main() {
             return null;
         }
       });
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(backgroundChannel, (call) async {
+        backgroundCalls.add(call);
+        if (call.method == 'inspectVideo') return source.toJson();
+        return null;
+      });
       addTearDown(() {
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
             .setMockMethodCallHandler(channel, null);
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(backgroundChannel, null);
       });
 
       try {
@@ -306,6 +315,10 @@ void main() {
         expect(result.exportedCount, 1);
         expect(result.skippedCount, 1);
         expect(result.candidatesCount, 2);
+        expect(
+          backgroundCalls.map((call) => call.method),
+          contains('inspectVideo'),
+        );
 
         final startCalls = nativeCalls.where((call) => call.method == 'startRender').toList();
         expect(startCalls, hasLength(1));
@@ -335,6 +348,8 @@ void main() {
       } finally {
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
             .setMockMethodCallHandler(channel, null);
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(backgroundChannel, null);
         await root.delete(recursive: true);
       }
     },

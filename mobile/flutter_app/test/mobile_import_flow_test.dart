@@ -93,6 +93,8 @@ void main() {
   binding.platformDispatcher.localesTestValue = const <Locale>[Locale('ar')];
 
   const mediaChannel = MethodChannel('com.cutawan.mobile/media');
+  const backgroundMediaChannel =
+      MethodChannel('com.cutawan.mobile/media_background');
 
   final metadata = <String, Object?>{
     'uri': 'content://media/external/video/media/42',
@@ -108,16 +110,22 @@ void main() {
 
   late _MemoryProjectRepository repository;
   final methods = <String>[];
+  final backgroundMethods = <String>[];
 
   setUp(() async {
     repository = _MemoryProjectRepository();
     methods.clear();
+    backgroundMethods.clear();
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(mediaChannel, (call) async {
       methods.add(call.method);
-      if (call.method == 'pickVideo' || call.method == 'inspectVideo') {
-        return metadata;
-      }
+      if (call.method == 'pickVideo') return metadata;
+      return null;
+    });
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(backgroundMediaChannel, (call) async {
+      backgroundMethods.add(call.method);
+      if (call.method == 'inspectVideo') return metadata;
       return null;
     });
   });
@@ -125,6 +133,8 @@ void main() {
   tearDown(() async {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(mediaChannel, null);
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(backgroundMediaChannel, null);
   });
 
   testWidgets(
@@ -203,7 +213,7 @@ void main() {
       await tester.tap(verifyButton);
       await pumpUi(tester);
 
-      expect(methods, contains('inspectVideo'));
+      expect(backgroundMethods, contains('inspectVideo'));
       final refreshedProject = await repository.load(savedProjects.single.id);
       expect(refreshedProject, isNotNull);
       expect(
