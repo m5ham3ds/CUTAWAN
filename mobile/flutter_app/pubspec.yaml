@@ -19,6 +19,8 @@ dependencies:
   llama_flutter_android: ^0.2.6
   video_player: ^2.14.1
   workmanager: ^0.10.10
+  cutawan_media_bridge:
+    path: packages/cutawan_media_bridge
 
 dev_dependencies:
   flutter_test:

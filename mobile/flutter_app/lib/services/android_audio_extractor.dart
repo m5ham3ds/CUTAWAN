@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:flutter/services.dart';
+import 'package:cutawan_media_bridge/cutawan_media_bridge.dart';
 
 import '../domain/transcript_contract.dart';
 
@@ -15,14 +15,8 @@ class AudioExtractionResult {
 }
 
 class AndroidAudioExtractor {
-  static const MethodChannel _channel =
-      MethodChannel('com.cutawan.mobile/media');
-
   Future<AudioExtractionResult> extract(String sourceUri) async {
-    final result = await _channel.invokeMapMethod<String, dynamic>(
-      'extractAudio',
-      <String, Object?>{'uri': sourceUri},
-    );
+    final result = await CutawanMediaBridge.extractAudio(sourceUri);
     if (result == null || result['path'] is! String) {
       throw const FormatException('Android did not return an extracted audio file.');
     }

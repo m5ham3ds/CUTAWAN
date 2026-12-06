@@ -1,0 +1,37 @@
+# Phase 8 — Android media bridge and headless registration
+
+**Date:** 2026-12-06  
+**Repository:** `m5ham3ds/CUTAWAN`  
+**Branch policy:** `main` only  
+**Starting HEAD:** `9d26c938aea1369b1af54aeb28e7da5010b2e3c7`  
+**Status:** Implementation committed for CI verification; do not accept the bridge until the Android WorkManager headless integration test passes.
+
+## Previous verified state retained
+
+- The discovery stage was already WorkManager-backed with persisted receipts/checkpoints and a headless integration test.
+- Transcription and reframe stage-service extraction was complete and verified by Android #680; the remaining blocker was their reliance on Activity-owned media calls.
+- No previous discovery, transcription-service or reframe-service work is repeated here.
+
+## Implementation slice
+
+- Added local Flutter plugin package `packages/cutawan_media_bridge` with a native Android `FlutterPlugin`.
+- The plugin uses only the engine application context. It does not keep or cast an Activity and owns a bounded worker executor.
+- Added background-capable methods on `com.cutawan.mobile/media_background`: `inspectVideo`, `fingerprintVideo`, `extractAudio`, and `analyzeFaces`.
+- Reused the existing metadata, audio decode/WAV, visual sampling, face sampling and SHA-256 algorithms; changed Android access to application context and revalidated persistent SAF grants/app-private file paths before reads.
+- Updated Flutter adapters so source inspection/fingerprinting, transcription audio extraction and face/reframe analysis use the plugin channel. Picker invocation, permission acquisition/release and external URL intents stay on the Activity channel.
+- Added a WorkManager task that invokes the plugin registration probe from the actual headless engine. The Android integration test waits for that task to succeed before running the existing discovery worker test.
+- Added plugin channel tests and updated picker/reframe tests to assert the split channel boundary.
+
+## Safety and execution boundary
+
+- A successful probe is returned only after the native Flutter plugin has attached its channel handler.
+- A WorkManager task that cannot invoke the plugin fails; a foreground-only channel test is not substituted for headless registration.
+- Long native media loops check thread interruption so engine detachment can request cancellation of the plugin executor.
+- This slice makes the required native operations callable headlessly; it does not yet schedule or orchestrate the complete transcription/reframe pipeline. Full-pipeline scheduling/orchestration is subsequent work.
+- Force Stop, OEM background restrictions, physical ARM64 real media, notification/cancellation behavior and final output acceptance remain separate device gates.
+
+## CI acceptance
+
+Pending for this commit: Flutter format, strict analysis and tests; ARM64 debug APK build; Media3 emulator parity; ARM64 ABI/native-library verification; WorkManager headless registration; Root CI; and Branch Policy.
+
+Production release signing remains unavailable unless approved keystore secrets and certificate-continuity inputs are configured. A successful debug APK is not a signed production release.

@@ -6,7 +6,9 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   const channel = MethodChannel('com.cutawan.mobile/media');
+  const backgroundChannel = MethodChannel('com.cutawan.mobile/media_background');
   final calls = <MethodCall>[];
+  final backgroundCalls = <MethodCall>[];
 
   Map<String, Object?> payload() => {
         'uri': 'content://media/external/video/media/42',
@@ -22,11 +24,21 @@ void main() {
 
   setUp(() {
     calls.clear();
+    backgroundCalls.clear();
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, (call) async {
       calls.add(call);
-      if (call.method == 'pickVideo' || call.method == 'inspectVideo') {
-        return payload();
+      if (call.method == 'pickVideo') return payload();
+      return null;
+    });
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(backgroundChannel, (call) async {
+      backgroundCalls.add(call);
+      if (call.method == 'inspectVideo') return payload();
+      if (call.method == 'fingerprintVideo') {
+        return <String, Object?>{
+          'sha256': 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+        };
       }
       return null;
     });
@@ -35,6 +47,8 @@ void main() {
   tearDown(() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, null);
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(backgroundChannel, null);
   });
 
   test('pickVideo decodes Android metadata into the project media contract',
@@ -53,8 +67,8 @@ void main() {
     );
 
     expect(metadata.uri, 'content://media/external/video/media/42');
-    expect(calls.single.method, 'inspectVideo');
-    expect(calls.single.arguments, {
+    expect(backgroundCalls.single.method, 'inspectVideo');
+    expect(backgroundCalls.single.arguments, {
       'uri': 'content://media/external/video/media/42',
     });
   });
@@ -66,6 +80,21 @@ void main() {
 
     expect(calls.single.method, 'releasePersistedPermission');
     expect(calls.single.arguments, {
+      'uri': 'content://media/external/video/media/42',
+    });
+  });
+
+  test('fingerprintVideo uses the background-capable media bridge', () async {
+    final fingerprint = await AndroidVideoPicker.fingerprintVideo(
+      'content://media/external/video/media/42',
+    );
+
+    expect(
+      fingerprint,
+      'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+    );
+    expect(backgroundCalls.single.method, 'fingerprintVideo');
+    expect(backgroundCalls.single.arguments, {
       'uri': 'content://media/external/video/media/42',
     });
   });

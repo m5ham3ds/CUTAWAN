@@ -5,7 +5,7 @@ import 'package:cutawan_mobile/services/android_reframe_analysis_service.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  const channel = MethodChannel('com.cutawan.mobile/media');
+  const channel = MethodChannel('com.cutawan.mobile/media_background');
 
   tearDown(() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger

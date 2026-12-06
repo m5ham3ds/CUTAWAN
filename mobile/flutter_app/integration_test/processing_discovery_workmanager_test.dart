@@ -19,6 +19,36 @@ void main() {
       final completed = await tester.runAsync(() async {
         await Workmanager().initialize(cutawanWorkmanagerDispatcher);
 
+        const registrationWorkName =
+            'cutawan-media-bridge-headless-registration-integration';
+        await Workmanager().registerOneOffTask(
+          registrationWorkName,
+          cutawanMediaBridgeRegistrationTaskName,
+          existingWorkPolicy: ExistingWorkPolicy.replace,
+        );
+        var registrationSucceeded = false;
+        for (var attempt = 0; attempt < 80; attempt++) {
+          final registrationInfo =
+              await Workmanager().getWorkInfo(registrationWorkName);
+          if (registrationInfo?.state == WorkState.succeeded) {
+            registrationSucceeded = true;
+            break;
+          }
+          if (registrationInfo?.state == WorkState.failed ||
+              registrationInfo?.state == WorkState.cancelled) {
+            throw StateError(
+              'The media bridge registration task did not complete: '
+              '${registrationInfo?.state}.',
+            );
+          }
+          await Future<void>.delayed(const Duration(milliseconds: 500));
+        }
+        if (!registrationSucceeded) {
+          throw StateError(
+            'The media bridge was not verified in the WorkManager headless engine.',
+          );
+        }
+
         final repository = LocalProjectRepository();
         final now = DateTime.now().toUtc();
         final project = CutawanProject.create(

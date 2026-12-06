@@ -4,7 +4,7 @@ import '../domain/reframe_contract.dart';
 
 class AndroidReframeAnalysisService {
   const AndroidReframeAnalysisService({
-    MethodChannel channel = const MethodChannel('com.cutawan.mobile/media'),
+    MethodChannel channel = const MethodChannel('com.cutawan.mobile/media_background'),
     ReframePlanner planner = const ReframePlanner(),
   })  : _channel = channel,
         _planner = planner;

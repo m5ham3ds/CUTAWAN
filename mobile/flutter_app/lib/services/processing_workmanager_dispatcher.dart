@@ -1,15 +1,25 @@
 import 'dart:ui' show DartPluginRegistrant;
 
+import 'package:cutawan_media_bridge/cutawan_media_bridge.dart';
 import 'package:workmanager/workmanager.dart';
 
 import 'local_project_repository.dart';
 import 'processing_discovery_stage_service.dart';
 import 'processing_discovery_work_scheduler.dart';
 
+const cutawanMediaBridgeRegistrationTaskName = 'cutawan.media_bridge.verify.v1';
+
 @pragma('vm:entry-point')
 void cutawanWorkmanagerDispatcher() {
   Workmanager().executeTask((taskName, inputData) async {
     DartPluginRegistrant.ensureInitialized();
+    if (taskName == cutawanMediaBridgeRegistrationTaskName) {
+      final registration = await CutawanMediaBridge.verifyRegistration();
+      if (registration['registered'] != true) {
+        throw StateError('CUTAWAN media bridge is not registered in the headless engine.');
+      }
+      return true;
+    }
     if (taskName != ProcessingDiscoveryWorkScheduler.taskName) {
       // Unknown tasks must not be retried forever.
       return true;
