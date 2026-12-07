@@ -307,9 +307,9 @@ void main() {
         ).run(
           projectId: project.id,
           onlyClipId: target.id,
-          transcribe: (_) async {},
+          transcribe: (_, _) async {},
           discover: (_, _, _) async {},
-          analyzeFraming: (_) async {},
+          analyzeFraming: (_, _) async {},
         );
 
         expect(result.exportedCount, 1);

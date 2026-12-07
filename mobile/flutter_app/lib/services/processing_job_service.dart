@@ -5,6 +5,7 @@ export 'processing_cancellation.dart';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/services.dart';
+import 'package:workmanager/workmanager.dart';
 
 import '../domain/project_contract.dart';
 import 'android_video_picker.dart';
@@ -34,6 +35,28 @@ class ProcessingJobService {
 
   static const MethodChannel _backgroundRenderChannel =
       MethodChannel('com.cutawan.mobile/media');
+
+  static Future<ProcessingBackgroundWorkState?> _queryBackgroundStageWork(
+    String uniqueName,
+  ) async {
+    try {
+      final info = await Workmanager().getWorkInfo(uniqueName);
+      if (info == null) return null;
+      return switch (info.state) {
+        WorkState.scheduled => ProcessingBackgroundWorkState.scheduled,
+        WorkState.running => ProcessingBackgroundWorkState.running,
+        WorkState.succeeded => ProcessingBackgroundWorkState.succeeded,
+        WorkState.failed => ProcessingBackgroundWorkState.failed,
+        WorkState.cancelled => ProcessingBackgroundWorkState.cancelled,
+      };
+    } on MissingPluginException {
+      return null;
+    } on PlatformException {
+      return null;
+    } on UnsupportedError {
+      return null;
+    }
+  }
 
   static Future<bool> _queryActiveBackgroundRender(String projectId) async {
     try {
@@ -188,9 +211,117 @@ class ProcessingJobService {
       // the Flutter Activity/process that started it has been destroyed.
       final backgroundWorkIsActive =
           await _hasActiveBackgroundRender(project.id);
-      if (backgroundWorkIsActive) continue;
+      final transcriptionState = await _queryBackgroundStageWork(
+        'cutawan-transcription-' + project.id,
+      );
+      final reframeState = await _queryBackgroundStageWork(
+        'cutawan-reframe-' + project.id,
+      );
+      if (backgroundWorkIsActive ||
+          transcriptionState == ProcessingBackgroundWorkState.scheduled ||
+          transcriptionState == ProcessingBackgroundWorkState.running ||
+          reframeState == ProcessingBackgroundWorkState.scheduled ||
+          reframeState == ProcessingBackgroundWorkState.running) {
+        continue;
+      }
 
       final stage = project.job.stage.trim();
+      final transcriptionWorkerStage =
+          stage.startsWith('transcribing_background_') ||
+              stage.startsWith('extracting_') ||
+              stage == 'measuring_audio' ||
+              stage == 'uploading_audio' ||
+              stage == 'transcribing_audio' ||
+              stage == 'transcribing' ||
+              stage == 'transcription_ready_for_resume';
+      if (transcriptionWorkerStage) {
+        if (stage == 'transcription_ready_for_resume' ||
+            transcriptionState == ProcessingBackgroundWorkState.succeeded) {
+          final transcript = await _repository.loadTranscript(project.id);
+          if (transcript != null && transcript.wordTimingReliable) {
+            transcript.validate();
+            await _repository.saveJobState(
+              project.id,
+              status: ProjectJobStatus.prepared,
+              stage: 'transcription_completed_resume_ready',
+              progress: 0.32,
+              cancelRequested: false,
+            );
+            continue;
+          }
+          await _repository.saveJobState(
+            project.id,
+            status: ProjectJobStatus.failed,
+            stage: 'failed_missing_transcription_artifact',
+            cancelRequested: false,
+          );
+          continue;
+        }
+        if (transcriptionState == ProcessingBackgroundWorkState.cancelled) {
+          await _repository.saveJobState(
+            project.id,
+            status: ProjectJobStatus.cancelled,
+            stage: 'cancelled_transcribing_background',
+            cancelRequested: true,
+          );
+          continue;
+        }
+        if (transcriptionState == ProcessingBackgroundWorkState.failed) {
+          await _repository.saveJobState(
+            project.id,
+            status: ProjectJobStatus.failed,
+            stage: 'failed_transcribing_background',
+            cancelRequested: false,
+          );
+          continue;
+        }
+      }
+
+      final reframeWorkerStage =
+          stage.startsWith('reframing_background_') ||
+              stage == 'reframing_ready_for_resume';
+      if (reframeWorkerStage) {
+        if (stage == 'reframing_ready_for_resume' ||
+            reframeState == ProcessingBackgroundWorkState.succeeded) {
+          final plan = await _repository.loadReframePlan(project.id);
+          if (plan != null) {
+            plan.validate();
+            await _repository.saveJobState(
+              project.id,
+              status: ProjectJobStatus.prepared,
+              stage: 'reframe_completed_resume_ready',
+              progress: 0.58,
+              cancelRequested: false,
+            );
+            continue;
+          }
+          await _repository.saveJobState(
+            project.id,
+            status: ProjectJobStatus.failed,
+            stage: 'failed_missing_reframe_artifact',
+            cancelRequested: false,
+          );
+          continue;
+        }
+        if (reframeState == ProcessingBackgroundWorkState.cancelled) {
+          await _repository.saveJobState(
+            project.id,
+            status: ProjectJobStatus.cancelled,
+            stage: 'cancelled_reframing_background',
+            cancelRequested: true,
+          );
+          continue;
+        }
+        if (reframeState == ProcessingBackgroundWorkState.failed) {
+          await _repository.saveJobState(
+            project.id,
+            status: ProjectJobStatus.failed,
+            stage: 'failed_reframing_background',
+            cancelRequested: false,
+          );
+          continue;
+        }
+      }
       final isDiscoveryWorkerStage =
           stage.startsWith('discovering_background_') ||
               stage == 'discovery_ready_for_resume';

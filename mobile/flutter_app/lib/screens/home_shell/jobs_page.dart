@@ -9,6 +9,7 @@ import '../../services/direct_video_downloader.dart';
 import '../../services/local_project_repository.dart';
 import '../../services/processing_job_service.dart';
 import '../../services/processing_discovery_work_scheduler.dart';
+import '../../services/processing_stage_work_scheduler.dart';
 import 'shared_ui_primitives.dart';
 enum _JobsFilter { all, active, completed, attention }
 
@@ -124,6 +125,19 @@ class _JobsPageState extends State<JobsPage> {
       return 'تعذّر في ${_stageLabel(stage.substring(7))}';
     }
     if (stage.startsWith('rendering_')) return 'إخراج المقاطع';
+    if (stage.startsWith('transcribing_background_') ||
+        stage == 'transcription_ready_for_resume' ||
+        stage == 'transcription_completed_resume_ready') {
+      return 'تفريغ الكلام في الخلفية';
+    }
+    if (stage.startsWith('reframing_background_') ||
+        stage == 'reframing_ready_for_resume' ||
+        stage == 'reframe_completed_resume_ready') {
+      return 'تحليل التأطير في الخلفية';
+    }
+    if (stage == 'discovery_completed_resume_ready') {
+      return 'اكتشاف المقاطع مكتمل';
+    }
     return switch (stage) {
       'source_imported' => 'المصدر مستورد',
       'prepared' => 'جاهز',
@@ -170,8 +184,12 @@ class _JobsPageState extends State<JobsPage> {
       final discoveryCancellationRequested =
           await const ProcessingDiscoveryWorkScheduler()
               .cancelDiscoveryForProject(project.id);
+      final stageCancellationRequested =
+          await const ProcessingStageWorkScheduler().cancelForProject(project.id);
       final backgroundCancellationRequested =
-          renderCancellationRequested || discoveryCancellationRequested;
+          renderCancellationRequested ||
+          discoveryCancellationRequested ||
+          stageCancellationRequested;
       await widget.onProjectsChanged();
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

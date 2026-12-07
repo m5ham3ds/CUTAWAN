@@ -31,9 +31,8 @@ class ProcessingTranscriptionStageResult {
 }
 
 /// Transcription execution and transcript persistence without widget state.
-///
-/// The audio MethodChannel is still registered by MainActivity. This service
-/// extraction is therefore a prerequisite for, not proof of, headless use.
+/// Audio extraction is exposed by the application-context media FlutterPlugin,
+/// which is registered in both foreground and WorkManager headless engines.
 class ProcessingTranscriptionStageService {
   ProcessingTranscriptionStageService({
     required LocalProjectRepository repository,

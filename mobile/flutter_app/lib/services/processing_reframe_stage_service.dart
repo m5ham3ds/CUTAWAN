@@ -14,9 +14,8 @@ typedef ProcessingReframeAnalyzer = Future<ReframePlan> Function({
 
 /// Reframe analysis, validation and durable artifact persistence.
 ///
-/// This service has no widget state or BuildContext. The default analyzer still
-/// uses the Activity-owned media MethodChannel, so it must not be scheduled in
-/// a headless worker until that native bridge is moved into a FlutterPlugin.
+/// This service has no widget state or BuildContext. Its Android media calls
+/// use the application-context FlutterPlugin in headless and foreground engines.
 class ProcessingReframeStageService {
   ProcessingReframeStageService({
     required LocalProjectRepository repository,

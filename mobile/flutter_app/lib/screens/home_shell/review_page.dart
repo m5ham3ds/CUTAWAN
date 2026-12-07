@@ -10,7 +10,6 @@ import '../../domain/clip_candidate.dart';
 import '../../domain/project_contract.dart';
 import '../../domain/reframe_contract.dart';
 import '../../domain/transcript_contract.dart';
-import '../../services/processing_reframe_stage_service.dart';
 import '../../services/android_video_picker.dart';
 import '../../services/local_project_repository.dart';
 import '../../services/notification_permission_service.dart';
@@ -18,6 +17,7 @@ import '../../services/processing_pipeline_service.dart';
 import '../../services/processing_transcription_stage_service.dart';
 import '../../services/processing_discovery_execution_profile.dart';
 import '../../services/processing_discovery_work_scheduler.dart';
+import '../../services/processing_stage_work_scheduler.dart';
 import '../../services/processing_job_service.dart';
 import '../../services/video_export_service.dart';
 import '../features/clip_editor_page.dart';
@@ -476,39 +476,58 @@ class _ReviewPageState extends State<ReviewPage> {
     return enabled;
   }
 
-  Future<void> _transcribe(CutawanProject project, {String? expectedEngineId}) async {
+  Future<void> _transcribe(
+    CutawanProject project, {
+    String? expectedEngineId,
+    String? sourceSha256,
+  }) async {
     if (_busyProjectId != null) return;
     if (!_pipelineRunning) await _requestNotificationPermission();
     setState(() {
       _busyProjectId = project.id;
       _busyStage = 'transcribing';
       _lastError = null;
-      _progress = 0;
+      _progress = 0.12;
     });
     try {
-      final result = await ProcessingTranscriptionStageService(
+      final engineId = expectedEngineId ??
+          await ProcessingTranscriptionStageService(
+            repository: widget.repository,
+          ).resolveExecutionEngine();
+      final sourceFingerprint = sourceSha256 ??
+          await ProcessingJobService(repository: widget.repository)
+              .fingerprintSource(project);
+      final result = await const ProcessingStageWorkScheduler()
+          .scheduleTranscriptionAndWait(
         repository: widget.repository,
-      ).run(
         projectId: project.id,
-        expectedEngineId: expectedEngineId,
-        onProgress: (percent) {
+        sourceSha256: sourceFingerprint,
+        expectedEngineId: engineId,
+        onProgress: (stage, progress) {
           if (!mounted || _busyProjectId != project.id) return;
-          setState(() => _progress = percent / 100);
-        },
-        onStage: (stage, _) {
-          if (_pipelineRunning && mounted) {
-            setState(() => _pipelineStage = stage);
-          }
+          setState(() {
+            _progress = progress;
+            if (_pipelineRunning) _pipelineStage = stage;
+          });
         },
       );
       final transcript = result.transcript;
+      if (!_pipelineRunning) {
+        await widget.repository.saveJobState(
+          project.id,
+          status: ProjectJobStatus.prepared,
+          stage: 'transcription_completed',
+          progress: 0.32,
+          cancelRequested: false,
+        );
+      }
       await _loadArtifacts(project.id);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
               transcript.wordTimingReliable
-                  ? cutawanText(context, 'اكتمل التفريغ عبر ${result.engineLabel} وحُفظ توقيت الكلمات.')
+                  ? cutawanText(context, 'اكتمل التفريغ عبر ' + result.engineLabel + ' وحُفظ توقيت الكلمات.')
                   : cutawanText(context, 'حُفظ النص، لكن توقيت الكلمات غير كافٍ لاكتشاف المقاطع.'),
             ),
           ),
@@ -517,7 +536,8 @@ class _ReviewPageState extends State<ReviewPage> {
     } catch (error) {
       if (_pipelineRunning) rethrow;
       if (mounted) {
-        setState(() => _lastError = cutawanText(context, 'فشل التفريغ: $error'));
+        setState(() => _lastError =
+            cutawanText(context, 'فشل التفريغ في مهمة الخلفية: $error'));
       }
     } finally {
       if (mounted) {
@@ -608,33 +628,62 @@ class _ReviewPageState extends State<ReviewPage> {
     }
   }
 
-  Future<void> _analyzeFraming(CutawanProject project) async {
-    if (_busyProjectId != null) { return; }
+  Future<void> _analyzeFraming(
+    CutawanProject project, {
+    String? sourceSha256,
+  }) async {
+    if (_busyProjectId != null) return;
     if (!_pipelineRunning) await _requestNotificationPermission();
     setState(() {
       _busyProjectId = project.id;
       _busyStage = 'reframe';
       _lastError = null;
-      _progress = null;
+      _progress = 0.53;
     });
     try {
-      final plan = await ProcessingReframeStageService(
+      final sourceFingerprint = sourceSha256 ??
+          await ProcessingJobService(repository: widget.repository)
+              .fingerprintSource(project);
+      final plan = await const ProcessingStageWorkScheduler()
+          .scheduleReframeAndWait(
         repository: widget.repository,
-      ).run(projectId: project.id);
-      if (!mounted) { return; }
+        projectId: project.id,
+        sourceSha256: sourceFingerprint,
+        onProgress: (stage, progress) {
+          if (!mounted || _busyProjectId != project.id) return;
+          setState(() {
+            _progress = progress;
+            if (_pipelineRunning) _pipelineStage = stage;
+          });
+        },
+      );
+      if (!_pipelineRunning) {
+        await widget.repository.saveJobState(
+          project.id,
+          status: ProjectJobStatus.prepared,
+          stage: 'reframe_completed',
+          progress: 0.58,
+          cancelRequested: false,
+        );
+      }
+      if (!mounted) return;
       setState(() => _reframePlans[project.id] = plan);
       final message = plan.focusTrack == null
           ? cutawanText(context, 'لم تتوفر ثقة كافية لتحديد وجه مستمر؛ حُفظت خطة إظهار المشهد كاملاً.')
-          : cutawanText(context, 'تم تحليل الوجه في ${plan.focusTrack!.keyframes.length} عينة وحُفظت خطة التأطير. هذا ليس تصنيفاً صوتياً مؤكداً للمتحدث النشط.');
+          : cutawanText(
+              context,
+              'تم تحليل الوجه في ' +
+                  plan.focusTrack!.keyframes.length.toString() +
+                  ' عينة وحُفظت خطة التأطير. هذا ليس تصنيفاً صوتياً مؤكداً للمتحدث النشط.',
+            );
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(message)),
       );
     } catch (error) {
-      if (_pipelineRunning) {
-        rethrow;
-      }
+      if (_pipelineRunning) rethrow;
       if (mounted) {
-        setState(() => _lastError = cutawanText(context, 'فشل تحليل التأطير: $error'));
+        setState(() => _lastError =
+            cutawanText(context, 'فشل تحليل التأطير في مهمة الخلفية: $error'));
       }
     } finally {
       if (mounted) {
@@ -730,14 +779,19 @@ class _ReviewPageState extends State<ReviewPage> {
         repository: widget.repository,
       ).run(
         projectId: project.id,
-        transcribe: (project) => _transcribe(project, expectedEngineId: transcriptionEngine),
+        transcribe: (project, sourceSha256) => _transcribe(
+          project,
+          expectedEngineId: transcriptionEngine,
+          sourceSha256: sourceSha256,
+        ),
         discover: (project, sourceFingerprint, executionFingerprint) =>
             _discover(
           project,
           sourceSha256: sourceFingerprint,
           executionFingerprint: executionFingerprint,
         ),
-        analyzeFraming: _analyzeFraming,
+        analyzeFraming: (project, sourceSha256) =>
+            _analyzeFraming(project, sourceSha256: sourceSha256),
         onlyClipId: onlyClipId,
         transcriptionEngine: transcriptionEngine,
         discoveryExecutionFingerprint: discoveryExecutionFingerprint,
@@ -857,9 +911,13 @@ class _ReviewPageState extends State<ReviewPage> {
         'queued' => 'تجهيز المعالجة',
         'inspecting' => 'فحص مصدر الفيديو',
         'transcribing' || 'extracting_audio' || 'measuring_audio' ||
-        'uploading_audio' || 'transcribing_audio' => 'تفريغ الكلام',
+        'uploading_audio' || 'transcribing_audio' ||
+        'transcribing_background_queued' || 'transcribing_background_running' ||
+        'transcription_ready_for_resume' => 'تفريغ الكلام',
         'discovering' => 'اكتشاف المقاطع',
-        'reframing' => 'تحليل التأطير',
+        'reframing' || 'reframing_background_queued' ||
+        'reframing_background_running' || 'reframing_ready_for_resume' =>
+          'تحليل التأطير',
         'captioning' => 'إعداد الترجمة',
         'rendering' => 'تصدير المقاطع',
         'validating' => 'التحقق من الملفات',

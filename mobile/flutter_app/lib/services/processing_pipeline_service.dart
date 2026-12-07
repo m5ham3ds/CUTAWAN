@@ -46,13 +46,13 @@ class ProcessingPipelineService {
 
   Future<ProcessingPipelineResult> run({
     required String projectId,
-    required Future<void> Function(CutawanProject project) transcribe,
+    required Future<void> Function(CutawanProject project, String sourceSha256) transcribe,
     required Future<void> Function(
       CutawanProject project,
       String sourceSha256,
       Map<String, Object?> executionFingerprint,
     ) discover,
-    required Future<void> Function(CutawanProject project) analyzeFraming,
+    required Future<void> Function(CutawanProject project, String sourceSha256) analyzeFraming,
     String? onlyClipId,
     String transcriptionEngine = 'whisper-base',
     Map<String, Object?> discoveryExecutionFingerprint = const <String, Object?>{},
@@ -106,7 +106,7 @@ class ProcessingPipelineService {
         artifacts: const ['transcript.json'],
         onProgress: onProgress,
         work: () async {
-          await transcribe(project);
+          await transcribe(project, sourceSha);
           final transcript = await _repository.loadTranscript(project.id);
           if (transcript == null || !transcript.wordTimingReliable) {
             throw StateError('Transcription did not produce reliable word timings.');
@@ -149,7 +149,7 @@ class ProcessingPipelineService {
         artifacts: const ['reframe.json'],
         onProgress: onProgress,
         work: () async {
-          await analyzeFraming(project);
+          await analyzeFraming(project, sourceSha);
           final plan = await _repository.loadReframePlan(project.id);
           if (plan == null) {
             throw StateError('Reframe analysis did not persist a plan.');
