@@ -26,9 +26,8 @@ void main() {
         );
         final temporaryDirectory = await getTemporaryDirectory();
         final fixture = File(
-          temporaryDirectory.path +
-              Platform.pathSeparator +
-              'cutawan-media-bridge-workmanager-fixture.mp4',
+          '${temporaryDirectory.path}${Platform.pathSeparator}'
+          'cutawan-media-bridge-workmanager-fixture.mp4',
         );
         await fixture.writeAsBytes(
           asset.buffer.asUint8List(),
@@ -58,7 +57,7 @@ void main() {
         );
         try {
           await repository.save(project);
-          final workName = 'cutawan-media-bridge-smoke-' + project.id;
+          final workName = 'cutawan-media-bridge-smoke-${project.id}';
           await Workmanager().registerOneOffTask(
             workName,
             ProcessingStageWorkScheduler.mediaBridgeSmokeTaskName,
@@ -67,7 +66,7 @@ void main() {
               'sourceSha256': sourceSha256,
             },
             existingWorkPolicy: ExistingWorkPolicy.replace,
-            tag: 'cutawan-media-bridge-smoke-' + project.id,
+            tag: 'cutawan-media-bridge-smoke-${project.id}',
           );
 
           WorkState? terminalState;
@@ -84,11 +83,8 @@ void main() {
           if (terminalState != WorkState.succeeded) {
             final saved = await repository.load(project.id);
             throw StateError(
-              'Headless media bridge work did not succeed: ' +
-                  terminalState.toString() +
-                  '; ' +
-                  (saved?.job.stage ?? 'missing project state') +
-                  '.',
+              'Headless media bridge work did not succeed: $terminalState; '
+                  '${saved?.job.stage ?? 'missing project state'}.',
             );
           }
 

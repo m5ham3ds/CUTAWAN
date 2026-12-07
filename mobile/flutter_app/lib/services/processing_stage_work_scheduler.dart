@@ -40,7 +40,7 @@ class ProcessingStageWorkScheduler {
     if (!RegExp(r'^[A-Za-z0-9_-]{1,160}$').hasMatch(projectId)) {
       throw const FormatException('Background processing project ID is invalid.');
     }
-    return 'cutawan-' + stage + '-' + projectId;
+    return 'cutawan-$stage-$projectId';
   }
 
   Future<ProcessingTranscriptionStageResult> scheduleTranscriptionAndWait({
@@ -60,7 +60,7 @@ class ProcessingStageWorkScheduler {
     final stageFingerprint = jobs.stageFingerprint(
       sourceSha256: sourceSha256,
       stage: 'transcribing',
-      configuration: expectedEngineId.trim() + '-word-timestamps-v1',
+      configuration: '${expectedEngineId.trim()}-word-timestamps-v1',
     );
     final savedTranscript = await repository.loadTranscript(projectId);
     if (savedTranscript != null &&
@@ -105,7 +105,7 @@ class ProcessingStageWorkScheduler {
       },
       existingWorkPolicy:
           active ? ExistingWorkPolicy.keep : ExistingWorkPolicy.replace,
-      tag: 'cutawan-transcription-' + projectId,
+      tag: 'cutawan-transcription-$projectId',
       constraints: expectedEngineId.startsWith('deepgram:')
           ? Constraints(networkType: NetworkType.connected)
           : null,
@@ -202,7 +202,7 @@ class ProcessingStageWorkScheduler {
       },
       existingWorkPolicy:
           active ? ExistingWorkPolicy.keep : ExistingWorkPolicy.replace,
-      tag: 'cutawan-reframe-' + projectId,
+      tag: 'cutawan-reframe-$projectId',
       foregroundServiceConfig: ForegroundServiceConfig(
         notificationTitle: 'CUTAWAN',
         notificationText: 'Analyzing video framing in the background',
@@ -263,7 +263,7 @@ class ProcessingStageWorkScheduler {
         missingStateReads++;
         if (missingStateReads > 30) {
           throw StateError(
-            'Android WorkManager did not expose the scheduled ' + stageLabel + ' task.',
+            'Android WorkManager did not expose the scheduled $stageLabel task.',
           );
         }
         await Future<void>.delayed(const Duration(milliseconds: 400));
@@ -275,7 +275,7 @@ class ProcessingStageWorkScheduler {
         case WorkState.running:
           final current = await repository.load(projectId);
           onProgress?.call(
-            current?.job.stage ?? (stageLabel + '_background_running'),
+            current?.job.stage ?? '${stageLabel}_background_running',
             (current?.job.progress ?? initialProgress)
                 .clamp(initialProgress, 0.99)
                 .toDouble(),
@@ -287,8 +287,7 @@ class ProcessingStageWorkScheduler {
         case WorkState.failed:
           final failed = await repository.load(projectId);
           throw StateError(
-            'Background ' + stageLabel + ' failed (' +
-                (failed?.job.stage ?? 'unknown stage') + ').',
+            'Background $stageLabel failed (${failed?.job.stage ?? 'unknown stage'}).',
           );
         case WorkState.cancelled:
           throw const ProcessingCancelled();
@@ -398,7 +397,7 @@ class ProcessingStageWorkScheduler {
       final fingerprint = jobs.stageFingerprint(
         sourceSha256: sourceSha256,
         stage: 'transcribing',
-        configuration: engineId.trim() + '-word-timestamps-v1',
+        configuration: '${engineId.trim()}-word-timestamps-v1',
       );
       await jobs.saveCheckpoint(
         projectId,

@@ -212,10 +212,10 @@ class ProcessingJobService {
       final backgroundWorkIsActive =
           await _hasActiveBackgroundRender(project.id);
       final transcriptionState = await _queryBackgroundStageWork(
-        'cutawan-transcription-' + project.id,
+        'cutawan-transcription-${project.id}',
       );
       final reframeState = await _queryBackgroundStageWork(
-        'cutawan-reframe-' + project.id,
+        'cutawan-reframe-${project.id}',
       );
       if (backgroundWorkIsActive ||
           transcriptionState == ProcessingBackgroundWorkState.scheduled ||

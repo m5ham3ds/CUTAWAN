@@ -527,7 +527,7 @@ class _ReviewPageState extends State<ReviewPage> {
           SnackBar(
             content: Text(
               transcript.wordTimingReliable
-                  ? cutawanText(context, 'اكتمل التفريغ عبر ' + result.engineLabel + ' وحُفظ توقيت الكلمات.')
+                  ? cutawanText(context, 'اكتمل التفريغ عبر ${result.engineLabel} وحُفظ توقيت الكلمات.')
                   : cutawanText(context, 'حُفظ النص، لكن توقيت الكلمات غير كافٍ لاكتشاف المقاطع.'),
             ),
           ),
@@ -672,9 +672,7 @@ class _ReviewPageState extends State<ReviewPage> {
           ? cutawanText(context, 'لم تتوفر ثقة كافية لتحديد وجه مستمر؛ حُفظت خطة إظهار المشهد كاملاً.')
           : cutawanText(
               context,
-              'تم تحليل الوجه في ' +
-                  plan.focusTrack!.keyframes.length.toString() +
-                  ' عينة وحُفظت خطة التأطير. هذا ليس تصنيفاً صوتياً مؤكداً للمتحدث النشط.',
+              'تم تحليل الوجه في ${plan.focusTrack!.keyframes.length} عينة وحُفظت خطة التأطير. هذا ليس تصنيفاً صوتياً مؤكداً للمتحدث النشط.',
             );
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(message)),
