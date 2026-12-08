@@ -202,6 +202,32 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+      - name: Preinstall Android Emulator SDK package with bounded retries
+        timeout-minutes: 18
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          if ! command -v sdkmanager >/dev/null 2>&1; then
+            echo "Android sdkmanager is not available after setup-android." >&2
+            exit 1
+          fi
+          installed=false
+          for attempt in 1 2 3; do
+            echo "Installing Android Emulator SDK package (attempt ${attempt}/3)."
+            if timeout 7m sdkmanager --install emulator --channel=0; then
+              installed=true
+              break
+            fi
+            if [[ "${attempt}" -lt 3 ]]; then
+              sleep $((attempt * 10))
+            fi
+          done
+          if [[ "${installed}" != "true" ]]; then
+            echo "Android Emulator SDK package could not be installed after three attempts." >&2
+            exit 1
+          fi
+          test -x "${ANDROID_HOME}/emulator/emulator"
+          "${ANDROID_HOME}/emulator/emulator" -version
       - name: Verify Media3 parity and WorkManager headless media bridge on Android
         uses: reactivecircus/android-emulator-runner@v2
         with:
