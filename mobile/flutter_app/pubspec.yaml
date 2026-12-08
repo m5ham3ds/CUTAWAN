@@ -39,6 +39,7 @@ flutter:
     - assets/testdata/clip-preview-grid-portrait.png
     - assets/testdata/clip-preview-grid-portrait.mp4
     - assets/testdata/media-bridge-workmanager.mp4
+    - assets/testdata/pipeline-coordinator-workmanager.mp4
   fonts:
     - family: Anton
       fonts:

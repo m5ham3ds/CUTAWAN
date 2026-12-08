@@ -254,3 +254,55 @@ print(f"Validated audio-bearing WorkManager fixture: {duration:.3f}s")
 PY
 
 sha256sum "$MEDIA_BRIDGE_FIXTURE"
+
+# Longer audio-bearing fixture for a complete pre-render WorkManager
+# coordinator run. The integration test supplies a synthetic transcript
+# checkpoint so CI validates orchestration without downloading Whisper weights
+# or using an external transcription account.
+PIPELINE_FIXTURE="$ASSET_DIR/pipeline-coordinator-workmanager.mp4"
+ffmpeg -hide_banner -loglevel error -y \
+  -f lavfi -i "color=c=black:s=160x120:r=15:d=8" \
+  -f lavfi -i "sine=frequency=440:sample_rate=16000:duration=8" \
+  -map 0:v:0 -map 1:a:0 -t 8 \
+  -c:v libx264 -profile:v baseline -level 3.0 \
+  -preset ultrafast -tune zerolatency -crf 18 \
+  -pix_fmt yuv420p -c:a aac -b:a 64k -ar 16000 -ac 1 \
+  -movflags +faststart "$PIPELINE_FIXTURE"
+
+python3 - "$PIPELINE_FIXTURE" <<'PY'
+import json
+import subprocess
+import sys
+
+fixture = sys.argv[1]
+probe = subprocess.run(
+    [
+        "ffprobe", "-v", "error",
+        "-show_entries",
+        "format=duration:stream=codec_type,codec_name,width,height,sample_rate,channels",
+        "-of", "json",
+        fixture,
+    ],
+    check=True,
+    capture_output=True,
+    text=True,
+)
+metadata = json.loads(probe.stdout)
+streams = metadata.get("streams", [])
+video = [item for item in streams if item.get("codec_type") == "video"]
+audio = [item for item in streams if item.get("codec_type") == "audio"]
+duration = float(metadata.get("format", {}).get("duration", 0))
+if len(video) != 1 or len(audio) != 1:
+    raise SystemExit(f"Expected one video and one audio track, found {streams}")
+if video[0].get("codec_name") != "h264" or (
+    video[0].get("width"), video[0].get("height")
+) != (160, 120):
+    raise SystemExit(f"Invalid pipeline-coordinator video fixture: {video[0]}")
+if audio[0].get("codec_name") != "aac" or audio[0].get("sample_rate") != "16000":
+    raise SystemExit(f"Invalid pipeline-coordinator audio fixture: {audio[0]}")
+if not 7.9 <= duration <= 8.1:
+    raise SystemExit(f"Expected an 8-second pipeline fixture, got {duration:.3f}s")
+print(f"Validated pipeline-coordinator fixture: {duration:.3f}s")
+PY
+
+sha256sum "$PIPELINE_FIXTURE"
