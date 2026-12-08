@@ -9,8 +9,9 @@ import '../domain/project_contract.dart';
 import 'android_video_picker.dart';
 import 'caption_sidecar_generator.dart';
 import 'local_project_repository.dart';
-import 'processing_job_service.dart';
 import 'processing_discovery_stage_service.dart';
+import 'processing_job_service.dart';
+import 'processing_transcription_stage_service.dart';
 import 'video_export_service.dart';
 
 class ProcessingPipelineResult {
