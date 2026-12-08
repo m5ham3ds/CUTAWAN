@@ -178,13 +178,16 @@ void main() {
               'Pipeline coordinator WorkManager state is ${workInfo?.state ?? 'missing'}.',
             );
           }
-          if (savedProject?.job.status != ProjectJobStatus.prepared ||
-              savedProject?.job.stage != 'pipeline_analysis_ready_for_resume' ||
-              savedProject?.job.progress != 0.58) {
+          if (savedProject == null) {
+            throw StateError('Pipeline coordinator did not persist the project.');
+          }
+          final savedJob = savedProject.job;
+          if (savedJob.status != ProjectJobStatus.prepared ||
+              savedJob.stage != 'pipeline_analysis_ready_for_resume' ||
+              savedJob.progress != 0.58) {
             throw StateError(
               'Pipeline coordinator did not persist its prepared handoff state: '
-              '${savedProject?.job.status}/${savedProject.job.stage}/'
-              '${savedProject.job.progress}.',
+              '${savedJob.status}/${savedJob.stage}/${savedJob.progress}.',
             );
           }
           if (savedTranscript == null ||
@@ -271,7 +274,7 @@ void main() {
 
           return <String, Object?>{
             'workState': workInfo?.state.name,
-            'finalStage': savedProject!.job.stage,
+            'finalStage': savedJob.stage,
             'candidateCount': candidates.candidates.length,
             'reframeSegments': reframe.shots.length,
             'checkpoints': checkpoints,
