@@ -4,7 +4,7 @@
 **Repository:** `m5ham3ds/CUTAWAN`  
 **Branch policy:** `main` only  
 **Starting HEAD:** `9d26c938aea1369b1af54aeb28e7da5010b2e3c7`  
-**Status:** Media bridge implementation is committed; the first Android build exposed a Java/Kotlin bytecode-target mismatch, now corrected in a follow-up commit awaiting CI verification.
+**Status:** The native media bridge and its WorkManager headless audio/reframe execution slice are accepted by Android CI/emulator on `2dbb963`. The full project-scoped pipeline coordinator and physical-device acceptance remain open.
 
 ## Previous verified state retained
 
@@ -32,7 +32,7 @@
 
 ## CI acceptance
 
-Pending on the latest `main` commit: Flutter format, strict analysis and unit tests; ARM64 debug APK build; Media3 emulator parity; explicit WorkManager headless integration on `emulator-5554`; ARM64 ABI/native-library verification; Root CI; and Branch Policy.
+Accepted on `2dbb963ee24b3f3101e8ed1688bf4bd74d36dd62`: Android [#47955635395](https://github.com/m5ham3ds/CUTAWAN/actions/runs/47955635395), Root CI [#47955635330](https://github.com/m5ham3ds/CUTAWAN/actions/runs/47955635330) and Branch Policy [#47955635432](https://github.com/m5ham3ds/CUTAWAN/actions/runs/47955635432) succeeded. Android passed Format, strict Analyze, **353/353 Flutter tests**, ARM64 debug build, Media3/preview-export emulator parity, WorkManager discovery and headless media bridge integration, ARM64-only/native-library verification and APK upload. See the 2026-12-08 acceptance record below.
 
 Production release signing remains unavailable unless approved keystore secrets and certificate-continuity inputs are configured. A successful debug APK is not a signed production release.
 
@@ -56,3 +56,23 @@ The new Gradle configuration awaits another Android build. Do not accept the bri
 ## Explicit built-in Kotlin target correction — 2026-12-06
 
 Android #687 confirms the legacy DSL problem is gone, but the module's built-in Kotlin compile task still resolved to JVM 25 even though `LibraryExtension.compileOptions.targetCompatibility` is 11. The plugin now explicitly configures built-in Kotlin using `kotlin { compilerOptions { jvmTarget.set(JvmTarget.JVM_11) } }`, following the current Android/Kotlin compiler-options DSL. A fresh APK build is required to verify the Java and Kotlin tasks now agree.
+
+
+
+## CI acceptance and failure correction — 2026-12-08
+
+The headless media bridge slice is **ACCEPTED for automated CI/emulator coverage** on `main` SHA `2dbb963ee24b3f3101e8ed1688bf4bd74d36dd62`.
+
+The diagnostic run [#47949913579](https://github.com/m5ham3ds/CUTAWAN/actions/runs/47949913579) persisted the failing substage and exception. The failure occurred after the audio WAV had been extracted: the Dart visual-sample parser rejected nested `Map<Object?, Object?>` values returned by Android's `StandardMessageCodec`. The adapter was corrected to accept platform maps, require string keys, normalize to `Map<String, dynamic>` and then validate each sample. Two unit tests cover both the accepted dynamic-key map and rejection of a non-string key.
+
+Final validation:
+- Android [#47955635395](https://github.com/m5ham3ds/CUTAWAN/actions/runs/47955635395): success; **353 Flutter tests**, strict analysis, ARM64 APK build, emulator preview/export tests, headless discovery and headless audio extraction/face-analysis integrations all passed.
+- The WorkManager media bridge test reported: `WorkManager headless audio extraction and face-analysis integration test completed.`
+- ABI check found only `arm64-v8a`, 10 unique native libraries and no duplicate basenames.
+- Root CI [#47955635330](https://github.com/m5ham3ds/CUTAWAN/actions/runs/47955635330): success.
+- Branch Policy [#47955635432](https://github.com/m5ham3ds/CUTAWAN/actions/runs/47955635432): success; `main` only.
+- ARM64 debug APK: [artifact 16120419837](https://github.com/m5ham3ds/CUTAWAN/actions/runs/47955635395/artifacts/16120419837), 63,843,979 bytes; ZIP SHA-256 `7bccaaa3755b9c4b0fbe18bacc01efc60d71c6c5334a5ef6411090aaec6870fa`.
+
+This accepts the bridge implementation slice, **not Phase 8 as a whole**. Transcription/reframe workers can now access the native media operations headlessly, but full pipeline orchestration is still split between Review/pipeline callbacks and separate workers. One durable project-scoped coordinator with validated stage checkpoints, progress, cancellation, failure state and idempotent resume is the next engineering task.
+
+The physical ARM64 media, process-death vs explicit Force Stop/relaunch, OEM restrictions, notifications/cancellation, sustained-load and real export/playback checklist remains `NOT RUN`. Production release signing and update-over-install remain unaccepted.

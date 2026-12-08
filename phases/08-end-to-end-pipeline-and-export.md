@@ -1,4 +1,4 @@
-> **Latest update — 2026-12-04:** Current mobile source SHA is `dcd1120a797a3573a772df664533bef62c0af759` on `main` only. The earlier discovery worker remains the first verified pre-render WorkManager stage: Android [#676](https://github.com/m5ham3ds/CUTAWAN/actions/runs/47150260601) passed 340 Flutter tests and the headless discovery integration. The 2026-12-04 transcription/reframe service extractions are recorded in [the dated Phase 8 report](PHASE-08-TRANSCRIPTION-AND-REFRAME-STAGE-SERVICES-2026-12-04.md); they remove direct UI dependencies and persist/validate artifacts but are **not yet WorkManager-backed**, because audio extraction and face analysis still use the Activity-owned `com.cutawan.mobile/media` channel. Android [#680](https://github.com/m5ham3ds/CUTAWAN/actions/runs/47264396167) and Root CI [#770](https://github.com/m5ham3ds/CUTAWAN/actions/runs/47264396152) are in progress on the current SHA; Branch Policy [#420](https://github.com/m5ham3ds/CUTAWAN/actions/runs/47264396110) is queued. Phase 8 remains open. Physical ARM64 acceptance and production signing remain NOT ACCEPTED.
+> **Latest update — 2026-12-08:** Current mobile source/build SHA is `2dbb963ee24b3f3101e8ed1688bf4bd74d36dd62` on `main` only. Android [#47955635395](https://github.com/m5ham3ds/CUTAWAN/actions/runs/47955635395), Root CI [#47955635330](https://github.com/m5ham3ds/CUTAWAN/actions/runs/47955635330) and Branch Policy [#47955635432](https://github.com/m5ham3ds/CUTAWAN/actions/runs/47955635432) all completed successfully. Android passed 353 Flutter tests, strict analysis, ARM64 debug build, Media3 preview/export parity (24/24 sampled comparisons), WorkManager discovery and media-bridge headless integration, ARM64-only ABI/library checks and APK upload (artifact [16120419837](https://github.com/m5ham3ds/CUTAWAN/actions/runs/47955635395/artifacts/16120419837)). The native media bridge is now callable from the WorkManager headless engine; its final integration confirms video inspection, source fingerprinting, audio extraction and face/reframe analysis. The remaining Phase 8 code task is one durable project-scoped coordinator for the complete pre-render pipeline. Physical ARM64 media, process death vs Force Stop/relaunch, OEM, notification/cancellation and production signing/update safety remain NOT ACCEPTED.
 
 > **Historical snapshot — 2026-12-03:** The discovery checkpoint fingerprint hardening at `8094d29437071f13f0baee71fb956e9e71f5484f` was verified by Android #670 and later Android #676 at descendant code. This historical note is retained; it is not the current CI status.
 
@@ -197,3 +197,46 @@ The implementation and UI tests added in this update cover selection persistence
 
 
 > **Explicit Kotlin compiler target follow-up — 2026-12-06:** Android #687 passed the new AGP 9 Gradle DSL but built-in Kotlin still emitted JVM target 25 while Java remained 11. The local plugin now explicitly sets `kotlin.compilerOptions.jvmTarget` to `JvmTarget.JVM_11` using the modern compiler options DSL. The next Android run must confirm that the two compile tasks now agree, then pass emulator/headless registration and ABI gates.
+
+
+
+## Android media bridge and WorkManager headless acceptance — 2026-12-08
+
+**Decision: accept the native media-bridge and headless-stage code slice on automated CI/emulator gates. Phase 8 remains IN PROGRESS.**
+
+### Failure diagnosis and correction
+
+- Android [#47949913579](https://github.com/m5ham3ds/CUTAWAN/actions/runs/47949913579) on diagnostic SHA `0ea9094` first exposed a failure in the `audio_extraction` substage. The persisted exception was `FormatException: Visual sample must be a JSON object.`
+- Native audio decoding and WAV creation had completed; the Dart adapter rejected nested maps returned by Android `StandardMessageCodec` because it required `Map<String, dynamic>` where the platform decoder may provide `Map<Object?, Object?>`.
+- Commit [`69c64cf`](https://github.com/m5ham3ds/CUTAWAN/commit/69c64cf643fee33d1e86851ed58e20f3d2b002be) normalized platform maps only after validating that each map key is a string, then parsed the normalized payload through `VisualSceneSample.fromJson`. It added two tests: accept dynamically typed platform maps and reject non-string keys. Commit [`2dbb963`](https://github.com/m5ham3ds/CUTAWAN/commit/2dbb963ee24b3f3101e8ed1688bf4bd74d36dd62) removed an unused import before final strict-analysis acceptance.
+
+### Verified CI evidence on `2dbb963`
+
+| Gate | Verified result |
+|---|---|
+| Android [#47955635395](https://github.com/m5ham3ds/CUTAWAN/actions/runs/47955635395) | **Success** |
+| Format / strict Analyze | **Success**; `flutter analyze --fatal-infos` reported no issues |
+| Flutter tests | **353/353 passed**, including both `android_audio_extractor_test.dart` cases |
+| ARM64 debug APK | **Built successfully** |
+| Preview/export emulator parity | Direct pixel check passed; matrix passed **8/8 scenarios and 24/24 timestamp comparisons**. Maximum MAE / worst-patch mean: **14.07 / 43.57**, within the existing **24 / 48** limits |
+| WorkManager discovery integration | **Success** in a headless Flutter engine |
+| WorkManager media-bridge integration | **Success**: headless engine registered the plugin, inspected the video, fingerprinted the source, extracted WAV audio and completed face/reframe analysis |
+| Native package verification | **Success**: exactly `arm64-v8a`, 10 unique native libraries, no duplicate basenames; `libggml-cpu.so`, `libggml.so` and `libggml-base.so` present |
+| Root CI [#47955635330](https://github.com/m5ham3ds/CUTAWAN/actions/runs/47955635330) | **Success** across checks, UI smoke, offline pipeline and packaged Apple Silicon inference/export |
+| Branch Policy [#47955635432](https://github.com/m5ham3ds/CUTAWAN/actions/runs/47955635432) | **Success**; `main` is the only branch |
+
+### Build artifact
+
+- [ARM64 debug APK artifact 16120419837](https://github.com/m5ham3ds/CUTAWAN/actions/runs/47955635395/artifacts/16120419837)
+- Uploaded size: **63,843,979 bytes**
+- Artifact ZIP SHA-256: `7bccaaa3755b9c4b0fbe18bacc01efc60d71c6c5334a5ef6411090aaec6870fa`
+- [Flutter coverage artifact 16121146521](https://github.com/m5ham3ds/CUTAWAN/actions/runs/47955635395/artifacts/16121146521), 30,930 bytes
+- This is a **debug CI APK**, not a production-signed release. Release signing and update-over-install continuity remain unaccepted.
+
+### Remaining Phase 8 boundary
+
+The plugin's media operations are headless-capable and the separate transcription/reframe WorkManager workers have passed this emulator integration. The entire pipeline is **not yet one durable project-scoped WorkManager job**: orchestration and stage handoffs still need to be consolidated, with persisted per-stage receipts, fingerprints, progress, cancellation, failure details and idempotent resume.
+
+The [physical Phase 8 acceptance checklist](PHASE-08-PHYSICAL-MEDIA-AND-WORKMANAGER-ACCEPTANCE-2026-11-26.md) remains **NOT RUN**. CI/emulator evidence does not substitute for physical ARM64 real-media tests, ordinary process death, explicit Android Force Stop and relaunch, OEM background limits, notifications/cancellation, playback/full-decode, or real export/cleanup sign-off.
+
+**Next implementation:** build the single project-scoped WorkManager pipeline coordinator and resume contract. Do not start Phase 9 or mark Phase 8 complete until this orchestration work and the required device evidence are accepted.
