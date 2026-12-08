@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:workmanager/workmanager.dart';
+import 'package:flutter/services.dart';
 
 import '../domain/project_contract.dart';
 import 'android_video_picker.dart';
@@ -311,10 +312,11 @@ class ProcessingPipelineWorkScheduler {
           }
         },
       );
-      project = await repository.load(projectId);
-      if (project == null) {
+      final inspectedProject = await repository.load(projectId);
+      if (inspectedProject == null) {
         throw StateError('The project no longer exists after source inspection.');
       }
+      project = inspectedProject;
 
       currentStage = 'transcribing';
       await _runCheckpointedStage(
