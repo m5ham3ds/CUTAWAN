@@ -1,4 +1,4 @@
-> **Latest update — 2026-12-08:** Current mobile source/build SHA is `2dbb963ee24b3f3101e8ed1688bf4bd74d36dd62` on `main` only. Android [#47955635395](https://github.com/m5ham3ds/CUTAWAN/actions/runs/47955635395), Root CI [#47955635330](https://github.com/m5ham3ds/CUTAWAN/actions/runs/47955635330) and Branch Policy [#47955635432](https://github.com/m5ham3ds/CUTAWAN/actions/runs/47955635432) all completed successfully. Android passed 353 Flutter tests, strict analysis, ARM64 debug build, Media3 preview/export parity (24/24 sampled comparisons), WorkManager discovery and media-bridge headless integration, ARM64-only ABI/library checks and APK upload (artifact [16120419837](https://github.com/m5ham3ds/CUTAWAN/actions/runs/47955635395/artifacts/16120419837)). The native media bridge is now callable from the WorkManager headless engine; its final integration confirms video inspection, source fingerprinting, audio extraction and face/reframe analysis. The remaining Phase 8 code task is one durable project-scoped coordinator for the complete pre-render pipeline. Physical ARM64 media, process death vs Force Stop/relaunch, OEM, notification/cancellation and production signing/update safety remain NOT ACCEPTED.
+> **Latest update — 2026-12-08:** Current mobile source/build SHA is `50fb9eacaf64edd14a78450f449285adb7d8122c` on `main` only. Android [#48095877264](https://github.com/m5ham3ds/CUTAWAN/actions/runs/48095877264), Root CI [#48095877133](https://github.com/m5ham3ds/CUTAWAN/actions/runs/48095877133) and Branch Policy [#48095877110](https://github.com/m5ham3ds/CUTAWAN/actions/runs/48095877110) all completed successfully. Android passed Format, strict Analyze, **358/358 Flutter tests**, ARM64 APK build, preview/export parity (8 scenarios / 24 timestamp comparisons), WorkManager discovery and media-bridge integrations, and the new headless project-scoped pre-render coordinator integration. The coordinator test verified source inspection, a pre-seeded valid transcription checkpoint, discovery, reframe, four persisted stage checkpoints, artifacts/receipt and the `prepared` handoff. APK artifact [16184064136](https://github.com/m5ham3ds/CUTAWAN/actions/runs/48095877264/artifacts/16184064136), 63,850,462 bytes; exactly `arm64-v8a`, 10 unique native libraries, no duplicate basenames. Coverage artifact [16181939109](https://github.com/m5ham3ds/CUTAWAN/actions/runs/48095877264/artifacts/16181939109). The integration seeds transcript data and therefore does not claim fresh Whisper/Deepgram transcription quality. Caption/export continuation remains handed off to the existing Review/foreground pipeline and separate native render worker. Physical ARM64 media, process death vs Force Stop/relaunch, OEM, notification/cancellation and production signing/update safety remain NOT ACCEPTED.
 
 > **Historical snapshot — 2026-12-03:** The discovery checkpoint fingerprint hardening at `8094d29437071f13f0baee71fb956e9e71f5484f` was verified by Android #670 and later Android #676 at descendant code. This historical note is retained; it is not the current CI status.
 
@@ -240,3 +240,40 @@ The plugin's media operations are headless-capable and the separate transcriptio
 The [physical Phase 8 acceptance checklist](PHASE-08-PHYSICAL-MEDIA-AND-WORKMANAGER-ACCEPTANCE-2026-11-26.md) remains **NOT RUN**. CI/emulator evidence does not substitute for physical ARM64 real-media tests, ordinary process death, explicit Android Force Stop and relaunch, OEM background limits, notifications/cancellation, playback/full-decode, or real export/cleanup sign-off.
 
 **Next implementation:** build the single project-scoped WorkManager pipeline coordinator and resume contract. Do not start Phase 9 or mark Phase 8 complete until this orchestration work and the required device evidence are accepted.
+
+
+## Project-scoped pre-render WorkManager coordinator — accepted 2026-12-08
+
+**Implementation commits:** `6a8795a`, `0ad060f`, `4eaa40f`, with the headless integration and analyzer/CI corrections culminating in `50fb9eacaf64edd14a78450f449285adb7d8122c`.
+
+### Delivered and directly exercised
+
+- Added one unique WorkManager job per project: `cutawan-pipeline-<projectId>`, with validated project identity, source SHA-256, expected transcription-engine ID and a bounded JSON execution profile. Credentials, tokens and raw provider endpoints are not serialized into WorkManager input.
+- The headless task runs source inspection, verifies/reuses a valid transcription checkpoint, executes candidate discovery, executes face/reframe analysis, validates the persisted transcript/candidates/reframe plan/discovery receipt, checks all four stage fingerprints and commits the project as `prepared` / `pipeline_analysis_ready_for_resume` at progress 0.58.
+- The Android emulator integration test `processing_pipeline_workmanager_test.dart` starts the actual dispatcher, schedules the actual coordinator, then reads the durable project state and artifacts from the repository. Its final result was `WorkManager coordinates pre-render stages headlessly and persists verified handoff` — **All tests passed** (one integration test).
+- The test creates an 8-second audio-bearing H.264/AAC fixture. It writes a deterministic word-timed transcript and matching valid transcription checkpoint first, so the coordinator runs real inspection/discovery/reframe stages without downloading Whisper weights or calling paid cloud APIs. It proves orchestration and checkpoint reuse, not fresh transcription inference or speech accuracy.
+
+### Verified CI on the accepted SHA
+
+| Gate | Result |
+|---|---|
+| Android [#48095877264](https://github.com/m5ham3ds/CUTAWAN/actions/runs/48095877264) | **Success**; 358/358 Flutter tests, Format, strict Analyze, ARM64 build, emulator instrumentation and all headless integrations passed |
+| New pre-render coordinator integration | **Success**; WorkManager task completed, artifacts/receipt and four stage checkpoints validated, prepared handoff persisted |
+| Preview/export parity | **Success**; 8 scenarios × 3 timestamps = 24/24 comparisons, unchanged limits; maximum MAE 14.07 / worst patch 43.57 |
+| WorkManager discovery integration | **Success** in headless Flutter engine |
+| Media bridge integration | **Success**; headless metadata inspection, source fingerprint, audio extraction and face analysis |
+| APK package verification | **Success**; exactly `arm64-v8a`, 10 unique native libraries, no duplicate basenames |
+| Root CI [#48095877133](https://github.com/m5ham3ds/CUTAWAN/actions/runs/48095877133) | **Success** |
+| Branch Policy [#48095877110](https://github.com/m5ham3ds/CUTAWAN/actions/runs/48095877110) | **Success**; `main` only |
+
+### Build artifacts
+
+- ARM64 debug APK: [artifact 16184064136](https://github.com/m5ham3ds/CUTAWAN/actions/runs/48095877264/artifacts/16184064136), 63,850,462 bytes; artifact ZIP SHA-256 `7bf28e32a4d74a67883de6aa34bfbc9993682421b3897e0c952e6b5d0d84a05c`.
+- Flutter coverage: [artifact 16181939109](https://github.com/m5ham3ds/CUTAWAN/actions/runs/48095877264/artifacts/16181939109), 31,297 bytes.
+- This is a debug APK, not a production-signed release. Signed-release and update-over-install checks were skipped and remain blocked on the persistent approved signing identity/certificate.
+
+### Boundaries and next work
+
+- This coordinator owns the pre-render analysis stages only. After it commits `prepared`, Review still resumes the existing `ProcessingPipelineService` for caption generation and export. Native Media3 rendering remains owned by its separate WorkManager foreground worker and durable completion handoff. This is not yet one uninterrupted, process-independent WorkManager request from import through final MP4 delivery.
+- The new integration did not simulate app-process death or force-stop, did not run fresh Whisper/Deepgram transcription and did not use real user media. It must not be treated as physical-device acceptance.
+- **Next engineering slice:** add an explicit idempotent re-entry/retry test for this coordinator (including reuse of the existing four checkpoints without duplicating artifacts), then make the prepared-to-caption/export continuation recoverable after ordinary process death. Test Force Stop separately. Keep the physical Phase 8 checklist `NOT RUN` until a human-confirmed handset session supplies evidence; do not start Phase 9 or close Phase 8 based on this CI result alone.

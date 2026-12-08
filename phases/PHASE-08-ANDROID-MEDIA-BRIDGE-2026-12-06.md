@@ -4,7 +4,7 @@
 **Repository:** `m5ham3ds/CUTAWAN`  
 **Branch policy:** `main` only  
 **Starting HEAD:** `9d26c938aea1369b1af54aeb28e7da5010b2e3c7`  
-**Status:** The native media bridge and its WorkManager headless audio/reframe execution slice are accepted by Android CI/emulator on `2dbb963`. The full project-scoped pipeline coordinator and physical-device acceptance remain open.
+**Status:** The native media bridge and its WorkManager headless audio/reframe execution slice are accepted on `2dbb963`. The project-scoped pre-render coordinator is also implemented and accepted by direct headless integration on `50fb9ea`. Caption/export continuation and physical-device acceptance remain open.
 
 ## Previous verified state retained
 
@@ -76,3 +76,16 @@ Final validation:
 This accepts the bridge implementation slice, **not Phase 8 as a whole**. Transcription/reframe workers can now access the native media operations headlessly, but full pipeline orchestration is still split between Review/pipeline callbacks and separate workers. One durable project-scoped coordinator with validated stage checkpoints, progress, cancellation, failure state and idempotent resume is the next engineering task.
 
 The physical ARM64 media, process-death vs explicit Force Stop/relaunch, OEM restrictions, notifications/cancellation, sustained-load and real export/playback checklist remains `NOT RUN`. Production release signing and update-over-install remain unaccepted.
+
+
+## Follow-up — project-scoped pre-render coordinator accepted (2026-12-08)
+
+The coordinator that this report previously listed as the next engineering item has now been implemented and directly exercised on the Android emulator. See [the dedicated coordinator acceptance record](PHASE-08-PRE-RENDER-WORKMANAGER-COORDINATOR-2026-12-08.md) and the updated [Phase 8 pipeline report](08-end-to-end-pipeline-and-export.md).
+
+- Android [#48095877264](https://github.com/m5ham3ds/CUTAWAN/actions/runs/48095877264) — **success**, 358/358 Flutter tests, Format, strict Analyze, ARM64 build and emulator integrations.
+- The test `processing_pipeline_workmanager_test.dart` executed the actual `ProcessingPipelineWorkScheduler` through the headless WorkManager dispatcher and passed source inspection, the valid pre-seeded transcription checkpoint, discovery, reframe, durable artifacts/receipt, four stage fingerprints and the prepared handoff.
+- The test uses a deterministic fixture transcript to isolate orchestration. It does not execute a fresh Whisper/Deepgram inference request or validate speech quality.
+- The native render worker remains separate; Review still continues the caption/export pipeline after the prepared handoff. The full import-to-MP4 task is not yet one continuous process-independent worker.
+- Root CI [#48095877133](https://github.com/m5ham3ds/CUTAWAN/actions/runs/48095877133) and Branch Policy [#48095877110](https://github.com/m5ham3ds/CUTAWAN/actions/runs/48095877110) passed. Release workflow [#48095877463](https://github.com/m5ham3ds/CUTAWAN/actions/runs/48095877463) was skipped; no production-signed APK was created.
+
+**Next:** prove idempotent replay/checkpoint reuse, then make the prepared-to-caption/export continuation recoverable after ordinary process death. Force Stop and physical ARM64/OEM/notification/media tests remain distinct NOT-RUN gates.
