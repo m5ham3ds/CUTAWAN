@@ -492,28 +492,48 @@ class ProcessingStageWorkScheduler {
     }
 
     File? extractedWav;
+    var phase = 'registration';
+
+    Future<void> markPhase(String value, double progress) async {
+      phase = value;
+      await repository.saveJobState(
+        projectId,
+        status: ProjectJobStatus.running,
+        stage: 'headless_media_bridge_$phase',
+        progress: progress,
+        cancelRequested: false,
+      );
+    }
+
     try {
+      await markPhase('registration', 0.10);
       final registration = await CutawanMediaBridge.verifyRegistration();
       if (registration['registered'] != true) {
         throw StateError('Media bridge is not registered in the WorkManager engine.');
       }
+
+      await markPhase('inspection', 0.25);
       final inspected = await AndroidVideoPicker.inspectVideo(project.source.uri);
       if ((inspected.durationMs - project.source.durationMs).abs() > 1000 ||
           inspected.width <= 0 ||
           inspected.height <= 0) {
         throw StateError('Headless media inspection returned inconsistent metadata.');
       }
+
+      await markPhase('fingerprint', 0.40);
       final fingerprint = await AndroidVideoPicker.fingerprintVideo(project.source.uri);
       if (fingerprint != sourceSha256) {
         throw StateError('Headless source fingerprint does not match the project.');
       }
 
+      await markPhase('audio_extraction', 0.60);
       final audio = await AndroidAudioExtractor().extract(project.source.uri);
       extractedWav = audio.wavFile;
       if (!await extractedWav.exists() || await extractedWav.length() < 44) {
         throw StateError('Headless audio extraction did not create a valid WAV file.');
       }
 
+      await markPhase('reframe_analysis', 0.80);
       final plan = await ProcessingReframeStageService(
         repository: repository,
         jobs: jobs,
@@ -526,6 +546,22 @@ class ProcessingStageWorkScheduler {
         progress: 0.99,
         cancelRequested: false,
       );
+    } catch (error) {
+      final detail = '${error.runtimeType}_${error.toString()}'
+          .replaceAll(RegExp(r'[^A-Za-z0-9_.:-]'), '_');
+      final safeDetail = detail.length > 96 ? detail.substring(0, 96) : detail;
+      try {
+        await repository.saveJobState(
+          projectId,
+          status: ProjectJobStatus.failed,
+          stage: 'headless_media_bridge_failed_${phase}_$safeDetail',
+          progress: project.job.progress,
+          cancelRequested: false,
+        );
+      } catch (_) {
+        // Preserve the original worker failure if its diagnostic cannot persist.
+      }
+      rethrow;
     } finally {
       if (extractedWav != null && await extractedWav.exists()) {
         await extractedWav.delete();
