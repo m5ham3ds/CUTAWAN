@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:cutawan_media_bridge/cutawan_media_bridge.dart';
+import 'package:flutter/services.dart';
 
 import '../domain/transcript_contract.dart';
 
@@ -33,13 +34,24 @@ class AndroidAudioExtractor {
       throw const FormatException('Android returned an invalid WAV container.');
     }
     final rawSamples = result['visualSamples'];
-    final visual = rawSamples is List<dynamic>
+    final visual = rawSamples is List
         ? rawSamples
             .map((item) {
-              if (item is! Map<String, dynamic>) {
+              // StandardMessageCodec decodes nested platform maps as
+              // Map<Object?, Object?> on some Flutter/Android combinations.
+              // Normalize the map before passing it to the typed JSON model.
+              if (item is! Map) {
                 throw const FormatException('Visual sample must be a JSON object.');
               }
-              return VisualSceneSample.fromJson(item);
+              final normalized = <String, dynamic>{};
+              for (final entry in item.entries) {
+                final key = entry.key;
+                if (key is! String) {
+                  throw const FormatException('Visual sample keys must be strings.');
+                }
+                normalized[key] = entry.value;
+              }
+              return VisualSceneSample.fromJson(normalized);
             })
             .toList(growable: false)
         : const <VisualSceneSample>[];
