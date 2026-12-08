@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -20,7 +21,7 @@ void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
   testWidgets(
-    'WorkManager coordinates pre-render stages headlessly and persists verified handoff',
+    'WorkManager coordinates pre-render stages headlessly and reuses checkpoints idempotently',
     (tester) async {
       final completed = await tester.runAsync(() async {
         await Workmanager().initialize(cutawanWorkmanagerDispatcher);
@@ -272,12 +273,112 @@ void main() {
             );
           }
 
+          // Snapshot every durable pre-render artifact before scheduling the
+          // same project again. The second invocation must reuse the four
+          // matching checkpoints instead of rewriting stage outputs.
+          final transcriptSnapshot = jsonEncode(savedTranscript.toJson());
+          final candidatesSnapshot = jsonEncode(candidates.toJson());
+          final discoveryReceiptSnapshot = jsonEncode(receipt);
+          final reframeSnapshot = jsonEncode(reframe.toJson());
+          final originalCandidateIds = candidates.candidates
+              .map((candidate) => candidate.id)
+              .toList(growable: false);
+          final replayProgressEvents = <String>[];
+
+          await const ProcessingPipelineWorkScheduler().scheduleAndWait(
+            repository: repository,
+            projectId: project.id,
+            sourceSha256: sourceSha256,
+            expectedEngineId: engineId,
+            discoveryExecutionProfile: profile,
+            onProgress: (stage, progress) {
+              replayProgressEvents.add('$stage:${progress.toStringAsFixed(2)}');
+            },
+          );
+
+          final replayWorkInfo = await Workmanager().getWorkInfo(workName);
+          final replayProject = await repository.load(project.id);
+          final replayTranscript = await repository.loadTranscript(project.id);
+          final replayCandidates = await repository.loadCandidates(project.id);
+          final replayReceipt = await repository.loadDiscoveryReceipt(project.id);
+          final replayReframe = await repository.loadReframePlan(project.id);
+
+          if (replayWorkInfo?.state != WorkState.succeeded ||
+              replayProject == null ||
+              replayProject.job.status != ProjectJobStatus.prepared ||
+              replayProject.job.stage != 'pipeline_analysis_ready_for_resume' ||
+              replayProject.job.progress != 0.58) {
+            throw StateError(
+              'Idempotent pipeline replay did not reach the prepared handoff.',
+            );
+          }
+          if (replayTranscript == null ||
+              replayCandidates == null ||
+              replayReceipt == null ||
+              replayReframe == null) {
+            throw StateError(
+              'Idempotent pipeline replay lost a durable analysis artifact.',
+            );
+          }
+
+          replayCandidates.validate();
+          replayReframe.validate();
+          final replayCandidateIds = replayCandidates.candidates
+              .map((candidate) => candidate.id)
+              .toList(growable: false);
+          if (jsonEncode(replayTranscript.toJson()) != transcriptSnapshot ||
+              jsonEncode(replayCandidates.toJson()) != candidatesSnapshot ||
+              jsonEncode(replayReceipt) != discoveryReceiptSnapshot ||
+              jsonEncode(replayReframe.toJson()) != reframeSnapshot ||
+              replayCandidateIds.length != originalCandidateIds.length ||
+              replayCandidateIds.join('|') != originalCandidateIds.join('|')) {
+            throw StateError(
+              'Idempotent pipeline replay rewrote or duplicated persisted artifacts.',
+            );
+          }
+
+          final replayCheckpoints = <String, bool>{
+            'inspecting': await jobs.hasCheckpoint(
+              project.id,
+              stage: 'inspecting',
+              fingerprint: inspectionFingerprint,
+            ),
+            'transcribing': await jobs.hasCheckpoint(
+              project.id,
+              stage: 'transcribing',
+              fingerprint: transcriptionFingerprint,
+            ),
+            'discovering': await jobs.hasCheckpoint(
+              project.id,
+              stage: 'discovering',
+              fingerprint: discoveryFingerprint,
+            ),
+            'reframing': await jobs.hasCheckpoint(
+              project.id,
+              stage: 'reframing',
+              fingerprint: reframeFingerprint,
+            ),
+          };
+          if (replayCheckpoints.values.any((value) => !value) ||
+              replayProgressEvents.isEmpty ||
+              !replayProgressEvents.last.startsWith(
+                'pipeline_analysis_ready_for_resume:',
+              )) {
+            throw StateError(
+              'Idempotent pipeline replay lost a checkpoint or the prepared handoff.',
+            );
+          }
+
           return <String, Object?>{
             'workState': workInfo?.state.name,
             'finalStage': savedJob.stage,
             'candidateCount': candidates.candidates.length,
             'reframeSegments': reframe.shots.length,
             'checkpoints': checkpoints,
+            'replayWorkState': replayWorkInfo?.state.name,
+            'replayVerified': true,
+            'replayCheckpoints': replayCheckpoints,
+            'replayCandidateCount': replayCandidates.candidates.length,
           };
         } finally {
           if (workName.isNotEmpty) {
@@ -300,6 +401,13 @@ void main() {
       expect(completed['candidateCount'], 1);
       expect(
         (completed['checkpoints'] as Map<String, bool>).values,
+        everyElement(isTrue),
+      );
+      expect(completed['replayWorkState'], WorkState.succeeded.name);
+      expect(completed['replayVerified'], isTrue);
+      expect(completed['replayCandidateCount'], 1);
+      expect(
+        (completed['replayCheckpoints'] as Map<String, bool>).values,
         everyElement(isTrue),
       );
     },
