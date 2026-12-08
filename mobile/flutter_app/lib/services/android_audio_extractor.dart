@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:cutawan_media_bridge/cutawan_media_bridge.dart';
-import 'package:flutter/services.dart';
 
 import '../domain/transcript_contract.dart';
 
