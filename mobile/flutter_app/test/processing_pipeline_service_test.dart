@@ -107,7 +107,7 @@ void main() {
         audioEnergy: const [],
         visualSamples: const [],
         wordTimingReliable: true,
-        whisperModelId: 'whisper-base',
+        whisperModelId: 'base',
       );
       final reframe = ReframePlan(
         schemaVersion: ReframePlan.currentSchemaVersion,
