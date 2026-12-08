@@ -30,9 +30,8 @@ void main() {
         );
         final temporaryDirectory = await getTemporaryDirectory();
         final fixture = File(
-          temporaryDirectory.path +
-              Platform.pathSeparator +
-              'cutawan-pipeline-coordinator-fixture.mp4',
+          '${temporaryDirectory.path}${Platform.pathSeparator}'
+          'cutawan-pipeline-coordinator-fixture.mp4',
         );
         await fixture.writeAsBytes(
           asset.buffer.asUint8List(),
@@ -163,7 +162,7 @@ void main() {
             expectedEngineId: engineId,
             discoveryExecutionProfile: profile,
             onProgress: (stage, progress) {
-              progressEvents.add(stage + ':' + progress.toStringAsFixed(2));
+              progressEvents.add('$stage:${progress.toStringAsFixed(2)}');
             },
           );
 
@@ -176,22 +175,16 @@ void main() {
 
           if (workInfo?.state != WorkState.succeeded) {
             throw StateError(
-              'Pipeline coordinator WorkManager state is ' +
-                  (workInfo?.state.toString() ?? 'missing') +
-                  '.',
+              'Pipeline coordinator WorkManager state is ${workInfo?.state ?? 'missing'}.',
             );
           }
           if (savedProject?.job.status != ProjectJobStatus.prepared ||
               savedProject?.job.stage != 'pipeline_analysis_ready_for_resume' ||
               savedProject?.job.progress != 0.58) {
             throw StateError(
-              'Pipeline coordinator did not persist its prepared handoff state: ' +
-                  (savedProject?.job.status.toString() ?? 'missing') +
-                  '/' +
-                  (savedProject?.job.stage ?? 'missing') +
-                  '/' +
-                  (savedProject?.job.progress?.toString() ?? 'missing') +
-                  '.',
+              'Pipeline coordinator did not persist its prepared handoff state: '
+              '${savedProject?.job.status}/${savedProject.job.stage}/'
+              '${savedProject.job.progress}.',
             );
           }
           if (savedTranscript == null ||
