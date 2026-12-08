@@ -7,6 +7,7 @@ import 'local_project_repository.dart';
 import 'processing_discovery_stage_service.dart';
 import 'processing_discovery_work_scheduler.dart';
 import 'processing_stage_work_scheduler.dart';
+import 'processing_pipeline_work_scheduler.dart';
 
 const cutawanMediaBridgeRegistrationTaskName = 'cutawan.media_bridge.verify.v1';
 
@@ -19,6 +20,10 @@ void cutawanWorkmanagerDispatcher() {
       if (registration['registered'] != true) {
         throw StateError('CUTAWAN media bridge is not registered in the headless engine.');
       }
+      return true;
+    }
+    if (taskName == ProcessingPipelineWorkScheduler.taskName) {
+      await ProcessingPipelineWorkScheduler.executeTask(inputData);
       return true;
     }
     if (taskName == ProcessingStageWorkScheduler.transcriptionTaskName) {

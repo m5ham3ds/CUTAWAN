@@ -157,6 +157,14 @@ class ProcessingPipelineWorkScheduler {
           await Future<void>.delayed(const Duration(milliseconds: 700));
           break;
         case WorkState.succeeded:
+          final completedProject = await repository.load(projectId);
+          if (completedProject == null ||
+              completedProject.job.status != ProjectJobStatus.prepared ||
+              completedProject.job.stage != 'pipeline_analysis_ready_for_resume') {
+            throw StateError(
+              'The background pipeline worker finished without committing its handoff state.',
+            );
+          }
           await _verifyPreparedArtifacts(
             repository: repository,
             projectId: projectId,
@@ -261,10 +269,11 @@ class ProcessingPipelineWorkScheduler {
     }
 
     try {
-      var project = await repository.load(projectId);
-      if (project == null) {
+      final loadedProject = await repository.load(projectId);
+      if (loadedProject == null) {
         throw StateError('The project no longer exists.');
       }
+      var project = loadedProject;
       if (await jobs.isCancellationRequested(projectId)) {
         throw const ProcessingCancelled();
       }
@@ -284,8 +293,8 @@ class ProcessingPipelineWorkScheduler {
         configuration: 'android-media-metadata-v1',
         artifactPaths: const <String>[],
         work: () async {
-          final inspected = await AndroidVideoPicker.inspectVideo(project!.source.uri);
-          final source = project!.source;
+          final inspected = await AndroidVideoPicker.inspectVideo(project.source.uri);
+          final source = project.source;
           final changed = source.sizeBytes != inspected.sizeBytes ||
               source.durationMs != inspected.durationMs ||
               source.width != inspected.width ||
@@ -294,10 +303,11 @@ class ProcessingPipelineWorkScheduler {
               source.mimeType != inspected.mimeType;
           if (changed) {
             await repository.refreshSource(projectId, inspected);
-            project = await repository.load(projectId);
-            if (project == null) {
+            final refreshedProject = await repository.load(projectId);
+            if (refreshedProject == null) {
               throw StateError('The project disappeared after source inspection.');
             }
+            project = refreshedProject;
           }
         },
       );
@@ -515,10 +525,6 @@ class ProcessingPipelineWorkScheduler {
       throw StateError('The project is missing at the analysis handoff.');
     }
     final jobs = ProcessingJobService(repository: repository);
-    if (await jobs.fingerprintSource(project) != sourceSha256) {
-      throw StateError('The project source changed during pre-render processing.');
-    }
-
     final transcript = await repository.loadTranscript(projectId);
     final candidates = await repository.loadCandidates(projectId);
     final reframe = await repository.loadReframePlan(projectId);

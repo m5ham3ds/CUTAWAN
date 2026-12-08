@@ -14,6 +14,7 @@ import '../../services/android_video_picker.dart';
 import '../../services/local_project_repository.dart';
 import '../../services/notification_permission_service.dart';
 import '../../services/processing_pipeline_service.dart';
+import '../../services/processing_pipeline_work_scheduler.dart';
 import '../../services/processing_transcription_stage_service.dart';
 import '../../services/processing_discovery_execution_profile.dart';
 import '../../services/processing_discovery_work_scheduler.dart';
@@ -770,9 +771,42 @@ class _ReviewPageState extends State<ReviewPage> {
           );
         }
       }
-      final transcriptionEngine = await ProcessingTranscriptionStageService(repository: widget.repository).resolveExecutionEngine();
+      final transcriptionEngine =
+          await ProcessingTranscriptionStageService(
+        repository: widget.repository,
+      ).resolveExecutionEngine();
       final discoveryExecutionFingerprint =
           await ProcessingDiscoveryExecutionProfile.load();
+      final sourceSha256 =
+          await ProcessingJobService(repository: widget.repository)
+              .fingerprintSource(project);
+
+      void reportPipelineProgress(String stage, double progress) {
+        if (!mounted) return;
+        setState(() {
+          _pipelineStage = stage;
+          _pipelineProgress = progress;
+        });
+        if (notificationsEnabled) {
+          unawaited(
+            NotificationPermissionService.showProcessing(
+              projectId: project.id,
+              stage: stage,
+              progress: progress,
+            ),
+          );
+        }
+      }
+
+      await const ProcessingPipelineWorkScheduler().scheduleAndWait(
+        repository: widget.repository,
+        projectId: project.id,
+        sourceSha256: sourceSha256,
+        expectedEngineId: transcriptionEngine,
+        discoveryExecutionProfile: discoveryExecutionFingerprint,
+        onProgress: reportPipelineProgress,
+      );
+
       final result = await ProcessingPipelineService(
         repository: widget.repository,
       ).run(
@@ -793,24 +827,7 @@ class _ReviewPageState extends State<ReviewPage> {
         onlyClipId: onlyClipId,
         transcriptionEngine: transcriptionEngine,
         discoveryExecutionFingerprint: discoveryExecutionFingerprint,
-        onProgress: (stage, progress) {
-          if (!mounted) {
-            return;
-          }
-          setState(() {
-            _pipelineStage = stage;
-            _pipelineProgress = progress;
-          });
-          if (notificationsEnabled) {
-            unawaited(
-              NotificationPermissionService.showProcessing(
-                projectId: project.id,
-                stage: stage,
-                progress: progress,
-              ),
-            );
-          }
-        },
+        onProgress: reportPipelineProgress,
       );
       await _loadArtifacts(project.id);
       await widget.onProjectsChanged();

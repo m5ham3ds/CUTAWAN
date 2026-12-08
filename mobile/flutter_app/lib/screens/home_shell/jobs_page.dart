@@ -8,6 +8,7 @@ import '../../services/android_video_picker.dart';
 import '../../services/direct_video_downloader.dart';
 import '../../services/local_project_repository.dart';
 import '../../services/processing_job_service.dart';
+import '../../services/processing_pipeline_work_scheduler.dart';
 import '../../services/processing_discovery_work_scheduler.dart';
 import '../../services/processing_stage_work_scheduler.dart';
 import 'shared_ui_primitives.dart';
@@ -186,10 +187,13 @@ class _JobsPageState extends State<JobsPage> {
               .cancelDiscoveryForProject(project.id);
       final stageCancellationRequested =
           await const ProcessingStageWorkScheduler().cancelForProject(project.id);
+      final pipelineCancellationRequested =
+          await const ProcessingPipelineWorkScheduler().cancelForProject(project.id);
       final backgroundCancellationRequested =
           renderCancellationRequested ||
           discoveryCancellationRequested ||
-          stageCancellationRequested;
+          stageCancellationRequested ||
+          pipelineCancellationRequested;
       await widget.onProjectsChanged();
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
