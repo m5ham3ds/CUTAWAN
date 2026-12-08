@@ -57,9 +57,17 @@ jobs:
           flutter-version: "3.47.6"
           cache: true
       - name: Install FFmpeg for deterministic Media3 test fixture
+        timeout-minutes: 12
         run: |
-          sudo apt-get update
-          sudo apt-get install -y ffmpeg
+          APT_OPTIONS=(
+            -o Acquire::Retries=3
+            -o Acquire::http::Timeout=30
+            -o Acquire::https::Timeout=30
+            -o DPkg::Lock::Timeout=60
+          )
+          sudo apt-get "${APT_OPTIONS[@]}" update
+          sudo apt-get "${APT_OPTIONS[@]}" install -y --no-install-recommends ffmpeg
+          ffmpeg -version | head -n 1
       - name: Generate and validate deterministic Media3 fixture
         run: bash tooling/generate_media3_transition_fixture.sh
       - name: Install pinned Android NDK
