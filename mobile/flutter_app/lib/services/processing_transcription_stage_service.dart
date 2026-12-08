@@ -49,6 +49,23 @@ class ProcessingTranscriptionStageService {
   final ProcessingTranscriptionEngineResolver _engineResolver;
   final ProcessingTranscriptionRunner _runner;
 
+  /// Maps the selected engine key to the identifier persisted by its provider.
+  /// The app key is "whisper-base", while the catalog descriptor is "base".
+  static String transcriptModelIdForEngine(String engineId) {
+    final normalized = engineId.trim();
+    if (normalized == 'whisper-base') {
+      return WhisperTranscriptionService.model.id;
+    }
+    if (normalized.startsWith('deepgram:')) {
+      final modelId = normalized.substring('deepgram:'.length).trim();
+      if (modelId.isEmpty) {
+        throw const FormatException('Deepgram model ID is empty.');
+      }
+      return 'deepgram:$modelId';
+    }
+    return normalized;
+  }
+
   Future<String> resolveExecutionEngine() => _engineResolver();
 
   Future<ProcessingTranscriptionStageResult> run({
@@ -103,6 +120,11 @@ class ProcessingTranscriptionStageService {
         throw const ProcessingCancelled();
       }
       transcript.validate();
+      if (transcript.whisperModelId != transcriptModelIdForEngine(engineId)) {
+        throw StateError(
+          'Transcription output model identity does not match the selected engine.',
+        );
+      }
       await _repository.saveTranscript(projectId, transcript);
       return ProcessingTranscriptionStageResult(
         transcript: transcript,

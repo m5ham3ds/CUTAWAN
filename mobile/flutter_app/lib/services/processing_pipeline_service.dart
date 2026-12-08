@@ -120,7 +120,10 @@ class ProcessingPipelineService {
       }
       transcriptForDiscovery.validate();
       if (!transcriptForDiscovery.wordTimingReliable ||
-          transcriptForDiscovery.whisperModelId != transcriptionEngine.trim()) {
+          transcriptForDiscovery.whisperModelId !=
+              ProcessingTranscriptionStageService.transcriptModelIdForEngine(
+                transcriptionEngine,
+              )) {
         throw StateError(
           'The persisted transcript does not match the requested transcription engine.',
         );
@@ -182,7 +185,10 @@ class ProcessingPipelineService {
       }
       transcript.validate();
       if (!transcript.wordTimingReliable ||
-          transcript.whisperModelId != transcriptionEngine.trim()) {
+          transcript.whisperModelId !=
+              ProcessingTranscriptionStageService.transcriptModelIdForEngine(
+                transcriptionEngine,
+              )) {
         throw StateError(
           'The persisted transcript does not match the requested transcription engine.',
         );

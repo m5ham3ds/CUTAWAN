@@ -60,13 +60,32 @@ void main() {
       audioEnergy: const [],
       visualSamples: const [],
       wordTimingReliable: true,
-      whisperModelId: 'whisper-base',
+      whisperModelId: 'base',
     );
     await repository.save(project);
   });
 
   tearDown(() async {
     if (await root.exists()) await root.delete(recursive: true);
+  });
+
+  test('maps selected engine keys to persisted provider model identities', () {
+    expect(
+      ProcessingTranscriptionStageService.transcriptModelIdForEngine('whisper-base'),
+      'base',
+    );
+    expect(
+      ProcessingTranscriptionStageService.transcriptModelIdForEngine('deepgram:nova-3'),
+      'deepgram:nova-3',
+    );
+    expect(
+      ProcessingTranscriptionStageService.transcriptModelIdForEngine(' test-engine '),
+      'test-engine',
+    );
+    expect(
+      () => ProcessingTranscriptionStageService.transcriptModelIdForEngine('deepgram:  '),
+      throwsFormatException,
+    );
   });
 
   test('persists transcript and ordered progress updates', () async {

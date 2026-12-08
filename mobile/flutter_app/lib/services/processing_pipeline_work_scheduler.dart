@@ -366,7 +366,10 @@ class ProcessingPipelineWorkScheduler {
       }
       transcriptForDiscovery.validate();
       if (!transcriptForDiscovery.wordTimingReliable ||
-          transcriptForDiscovery.whisperModelId != expectedEngineId) {
+          transcriptForDiscovery.whisperModelId !=
+              ProcessingTranscriptionStageService.transcriptModelIdForEngine(
+                expectedEngineId,
+              )) {
         throw StateError(
           'The persisted transcript does not match the requested transcription engine.',
         );
@@ -555,7 +558,10 @@ class ProcessingPipelineWorkScheduler {
     candidates.validate();
     reframe.validate();
     if (!transcript.wordTimingReliable ||
-        transcript.whisperModelId != expectedEngineId ||
+        transcript.whisperModelId !=
+            ProcessingTranscriptionStageService.transcriptModelIdForEngine(
+              expectedEngineId,
+            ) ||
         receipt['sourceSha256'] != sourceSha256 ||
         receipt['executionProfileJson'] != jsonEncode(discoveryExecutionProfile) ||
         receipt['candidateCount'] != candidates.candidates.length) {
