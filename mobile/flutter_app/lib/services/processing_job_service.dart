@@ -116,6 +116,18 @@ class ProcessingJobService {
     return sha256.convert(utf8.encode(jsonEncode(payload))).toString();
   }
 
+  /// Fingerprints a persisted transcript so downstream stages cannot reuse
+  /// checkpoints produced from different words, timings, or evidence.
+  String transcriptFingerprint({
+    required String sourceSha256,
+    required Map<String, Object?> transcriptPayload,
+  }) =>
+      stageFingerprint(
+        sourceSha256: sourceSha256,
+        stage: 'transcript_content',
+        configuration: transcriptPayload,
+      );
+
   Future<bool> isCancellationRequested(String projectId) async {
     final project = await _repository.load(projectId);
     return project == null ||

@@ -13,6 +13,7 @@ import 'package:cutawan_mobile/domain/transcript_contract.dart';
 import 'package:cutawan_mobile/services/android_video_picker.dart';
 import 'package:cutawan_mobile/services/local_project_repository.dart';
 import 'package:cutawan_mobile/services/processing_discovery_execution_profile.dart';
+import 'package:cutawan_mobile/services/processing_discovery_stage_service.dart';
 import 'package:cutawan_mobile/services/processing_job_service.dart';
 import 'package:cutawan_mobile/services/processing_pipeline_work_scheduler.dart';
 import 'package:cutawan_mobile/services/processing_workmanager_dispatcher.dart';
@@ -216,16 +217,14 @@ void main() {
           final discoveryFingerprint = jobs.stageFingerprint(
             sourceSha256: sourceSha256,
             stage: 'discovering',
-            configuration: <String, Object?>{
-              'requestedClipCount': project.preferences.requestedClipCount,
-              'durationMode': project.preferences.durationMode.name,
-              'customMinimumSeconds':
-                  project.preferences.customMinimumSeconds,
-              'customMaximumSeconds':
-                  project.preferences.customMaximumSeconds,
-              'engine': 'evidence-ranking-qwen-optional-v3-workmanager',
-              'executionFingerprint': profile,
-            },
+            configuration: ProcessingDiscoveryStageService.stageConfiguration(
+              project,
+              profile,
+              transcriptFingerprint: jobs.transcriptFingerprint(
+                sourceSha256: sourceSha256,
+                transcriptPayload: savedTranscript.toJson(),
+              ),
+            ),
           );
           final reframeFingerprint = jobs.stageFingerprint(
             sourceSha256: sourceSha256,
@@ -366,6 +365,112 @@ void main() {
               )) {
             throw StateError(
               'Idempotent pipeline replay lost a checkpoint or the prepared handoff.',
+            );
+          }
+
+          final reprocessedEngineId = 'test-seeded-transcript-v2';
+          final originalSegment = replayTranscript.segments.single;
+          final reprocessedWords = originalSegment.words
+              .asMap()
+              .entries
+              .map((entry) => TranscriptWord(
+                    text: entry.key == 1 ? 'reprocessed' : entry.value.text,
+                    startMs: entry.value.startMs,
+                    endMs: entry.value.endMs,
+                    probability: entry.value.probability,
+                  ))
+              .toList(growable: false);
+          final reprocessedTranscript = CutawanTranscript(
+            schemaVersion: replayTranscript.schemaVersion,
+            language: replayTranscript.language,
+            text: replayTranscript.text.replaceFirst('background', 'reprocessed'),
+            sourceDurationMs: replayTranscript.sourceDurationMs,
+            createdAtUtc: DateTime.now().toUtc(),
+            segments: <TranscriptSegment>[
+              TranscriptSegment(
+                text: originalSegment.text.replaceFirst('background', 'reprocessed'),
+                startMs: originalSegment.startMs,
+                endMs: originalSegment.endMs,
+                words: reprocessedWords,
+              ),
+            ],
+            audioEnergy: replayTranscript.audioEnergy,
+            visualSamples: replayTranscript.visualSamples,
+            wordTimingReliable: replayTranscript.wordTimingReliable,
+            whisperModelId: reprocessedEngineId,
+          );
+          await repository.saveTranscript(project.id, reprocessedTranscript);
+          final reprocessedTranscriptionFingerprint = jobs.stageFingerprint(
+            sourceSha256: sourceSha256,
+            stage: 'transcribing',
+            configuration: '$reprocessedEngineId-word-timestamps-v1',
+          );
+          await jobs.saveCheckpoint(
+            project.id,
+            stage: 'transcribing',
+            fingerprint: reprocessedTranscriptionFingerprint,
+            artifactPaths: const <String>['transcript.json'],
+          );
+          await const ProcessingPipelineWorkScheduler().scheduleAndWait(
+            repository: repository,
+            projectId: project.id,
+            sourceSha256: sourceSha256,
+            expectedEngineId: reprocessedEngineId,
+            discoveryExecutionProfile: profile,
+          );
+
+          final reprocessedProject = await repository.load(project.id);
+          final reprocessedSavedTranscript =
+              await repository.loadTranscript(project.id);
+          final reprocessedCandidates =
+              await repository.loadCandidates(project.id);
+          final reprocessedReceipt =
+              await repository.loadDiscoveryReceipt(project.id);
+          final reprocessedPlan = await repository.loadReframePlan(project.id);
+          final reprocessedDiscoveryFingerprint = jobs.stageFingerprint(
+            sourceSha256: sourceSha256,
+            stage: 'discovering',
+            configuration: ProcessingDiscoveryStageService.stageConfiguration(
+              project,
+              profile,
+              transcriptFingerprint: jobs.transcriptFingerprint(
+                sourceSha256: sourceSha256,
+                transcriptPayload: reprocessedTranscript.toJson(),
+              ),
+            ),
+          );
+          if (reprocessedProject == null ||
+              reprocessedProject.job.status != ProjectJobStatus.prepared ||
+              reprocessedProject.job.stage != 'pipeline_analysis_ready_for_resume' ||
+              reprocessedSavedTranscript == null ||
+              reprocessedCandidates == null ||
+              reprocessedReceipt == null ||
+              reprocessedPlan == null ||
+              reprocessedSavedTranscript.whisperModelId != reprocessedEngineId ||
+              reprocessedReceipt['fingerprint'] == discoveryFingerprint ||
+              !await jobs.hasCheckpoint(
+                project.id,
+                stage: 'discovering',
+                fingerprint: reprocessedDiscoveryFingerprint,
+              ) ||
+              await jobs.hasCheckpoint(
+                project.id,
+                stage: 'discovering',
+                fingerprint: discoveryFingerprint,
+              ) ||
+              !await jobs.hasCheckpoint(
+                project.id,
+                stage: 'transcribing',
+                fingerprint: reprocessedTranscriptionFingerprint,
+              ) ||
+              !await jobs.hasCheckpoint(
+                project.id,
+                stage: 'reframing',
+                fingerprint: reframeFingerprint,
+              ) ||
+              jsonEncode(reprocessedPlan.toJson()) != reframeSnapshot) {
+            throw StateError(
+              'A changed transcript did not invalidate only its dependent stages.',
             );
           }
 

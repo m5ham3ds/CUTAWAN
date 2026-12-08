@@ -114,6 +114,22 @@ class ProcessingPipelineService {
         },
       );
 
+      final transcriptForDiscovery = await _repository.loadTranscript(project.id);
+      if (transcriptForDiscovery == null) {
+        throw StateError('Transcription completed without a persisted transcript.');
+      }
+      transcriptForDiscovery.validate();
+      if (!transcriptForDiscovery.wordTimingReliable ||
+          transcriptForDiscovery.whisperModelId != transcriptionEngine.trim()) {
+        throw StateError(
+          'The persisted transcript does not match the requested transcription engine.',
+        );
+      }
+      final transcriptFingerprint = _jobs.transcriptFingerprint(
+        sourceSha256: sourceSha,
+        transcriptPayload: transcriptForDiscovery.toJson(),
+      );
+
       currentStage = 'discovering';
       await _stage(
         project,
@@ -123,6 +139,7 @@ class ProcessingPipelineService {
         fingerprintConfiguration: ProcessingDiscoveryStageService.stageConfiguration(
           project,
           discoveryExecutionFingerprint,
+          transcriptFingerprint: transcriptFingerprint,
         ),
         artifacts: const ['candidates.json'],
         onProgress: onProgress,
@@ -164,6 +181,12 @@ class ProcessingPipelineService {
         throw StateError('A required analysis artifact is missing before rendering.');
       }
       transcript.validate();
+      if (!transcript.wordTimingReliable ||
+          transcript.whisperModelId != transcriptionEngine.trim()) {
+        throw StateError(
+          'The persisted transcript does not match the requested transcription engine.',
+        );
+      }
       candidates.validate();
       reframe.validate();
       if (onlyClipId != null &&
@@ -200,6 +223,10 @@ class ProcessingPipelineService {
           'uppercase': project.preferences.captionUppercase,
           'bold': project.preferences.captionBold,
           'timingOffsetMs': project.preferences.captionTimingOffsetMs,
+          'transcriptFingerprint': _jobs.transcriptFingerprint(
+            sourceSha256: sourceSha,
+            transcriptPayload: transcript.toJson(),
+          ),
           'candidates': candidates.candidates
               .map((item) => item.toJson())
               .toList(growable: false),

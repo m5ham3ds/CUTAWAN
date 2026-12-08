@@ -360,6 +360,22 @@ class ProcessingPipelineWorkScheduler {
         },
       );
 
+      final transcriptForDiscovery = await repository.loadTranscript(projectId);
+      if (transcriptForDiscovery == null) {
+        throw StateError('Transcription completed without a persisted transcript.');
+      }
+      transcriptForDiscovery.validate();
+      if (!transcriptForDiscovery.wordTimingReliable ||
+          transcriptForDiscovery.whisperModelId != expectedEngineId) {
+        throw StateError(
+          'The persisted transcript does not match the requested transcription engine.',
+        );
+      }
+      final transcriptFingerprint = jobs.transcriptFingerprint(
+        sourceSha256: sourceSha256,
+        transcriptPayload: transcriptForDiscovery.toJson(),
+      );
+
       currentStage = 'discovering';
       await _runCheckpointedStage(
         repository: repository,
@@ -371,6 +387,7 @@ class ProcessingPipelineWorkScheduler {
         configuration: ProcessingDiscoveryStageService.stageConfiguration(
           project,
           profile,
+          transcriptFingerprint: transcriptFingerprint,
         ),
         artifactPaths: const <String>['candidates.json'],
         work: () async {
@@ -538,6 +555,7 @@ class ProcessingPipelineWorkScheduler {
     candidates.validate();
     reframe.validate();
     if (!transcript.wordTimingReliable ||
+        transcript.whisperModelId != expectedEngineId ||
         receipt['sourceSha256'] != sourceSha256 ||
         receipt['executionProfileJson'] != jsonEncode(discoveryExecutionProfile) ||
         receipt['candidateCount'] != candidates.candidates.length) {
@@ -550,6 +568,10 @@ class ProcessingPipelineWorkScheduler {
       'discovering': ProcessingDiscoveryStageService.stageConfiguration(
         project,
         discoveryExecutionProfile,
+        transcriptFingerprint: jobs.transcriptFingerprint(
+          sourceSha256: sourceSha256,
+          transcriptPayload: transcript.toJson(),
+        ),
       ),
       'reframing': ProcessingStageWorkScheduler.reframeStageConfiguration(project),
     };

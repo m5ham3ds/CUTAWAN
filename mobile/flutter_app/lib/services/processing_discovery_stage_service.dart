@@ -113,8 +113,9 @@ class ProcessingDiscoveryStageService {
 
   static Map<String, Object?> stageConfiguration(
     CutawanProject project,
-    Map<String, Object?> executionFingerprint,
-  ) =>
+    Map<String, Object?> executionFingerprint, {
+    required String transcriptFingerprint,
+  }) =>
       <String, Object?>{
         'requestedClipCount': project.preferences.requestedClipCount,
         'durationMode': project.preferences.durationMode.name,
@@ -122,6 +123,7 @@ class ProcessingDiscoveryStageService {
         'customMaximumSeconds': project.preferences.customMaximumSeconds,
         'engine': 'evidence-ranking-qwen-optional-v3-workmanager',
         'executionFingerprint': executionFingerprint,
+        'transcriptFingerprint': transcriptFingerprint,
       };
 
   static String stageFingerprint({
@@ -129,11 +131,16 @@ class ProcessingDiscoveryStageService {
     required CutawanProject project,
     required String sourceSha256,
     required Map<String, Object?> executionFingerprint,
+    required String transcriptFingerprint,
   }) =>
       jobs.stageFingerprint(
         sourceSha256: sourceSha256,
         stage: 'discovering',
-        configuration: stageConfiguration(project, executionFingerprint),
+        configuration: stageConfiguration(
+          project,
+          executionFingerprint,
+          transcriptFingerprint: transcriptFingerprint,
+        ),
       );
 
   Future<ProcessingDiscoveryStageReceipt> run({
@@ -167,11 +174,16 @@ class ProcessingDiscoveryStageService {
         );
       }
 
+      final transcriptFingerprint = _jobs.transcriptFingerprint(
+        sourceSha256: sourceSha256,
+        transcriptPayload: transcript.toJson(),
+      );
       final fingerprint = stageFingerprint(
         jobs: _jobs,
         project: project,
         sourceSha256: sourceSha256,
         executionFingerprint: currentProfile,
+        transcriptFingerprint: transcriptFingerprint,
       );
       if (await _jobs.hasCheckpoint(
         projectId,

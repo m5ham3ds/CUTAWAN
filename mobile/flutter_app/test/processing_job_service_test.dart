@@ -62,6 +62,39 @@ void main() {
     expect(first, isNot(changed));
   });
 
+  test('transcript fingerprints are stable and change with transcript content', () {
+    final jobs = ProcessingJobService(
+      repository: repository,
+      fingerprintVideo: (_) async => List.filled(64, 'a').join(),
+    );
+    const source = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+    final firstPayload = <String, Object?>{
+      'language': 'en',
+      'text': 'Hello world',
+      'words': <String>['Hello', 'world'],
+    };
+    final changedPayload = <String, Object?>{
+      'language': 'en',
+      'text': 'Hello changed',
+      'words': <String>['Hello', 'changed'],
+    };
+    final first = jobs.transcriptFingerprint(
+      sourceSha256: source,
+      transcriptPayload: firstPayload,
+    );
+    final stable = jobs.transcriptFingerprint(
+      sourceSha256: source,
+      transcriptPayload: firstPayload,
+    );
+    final changed = jobs.transcriptFingerprint(
+      sourceSha256: source,
+      transcriptPayload: changedPayload,
+    );
+
+    expect(first, stable);
+    expect(first, isNot(changed));
+  });
+
   test('discovery stage fingerprint changes with annotation execution identity', () {
     final jobs = ProcessingJobService(
       repository: repository,
