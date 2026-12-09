@@ -493,6 +493,45 @@ class LocalProjectRepository {
         return updated;
       });
 
+  /// Promotes a newly prepared project to running exactly once.
+  ///
+  /// This transition is deliberately narrower than saveJobState: a delayed
+  /// transcription start must never revive a completed, failed, or cancelled
+  /// job. The status check and write share the project mutation lock.
+  Future<CutawanProject?> startJobIfPrepared(
+    String projectId, {
+    required String stage,
+    required double progress,
+  }) =>
+      _withProjectMutation(projectId, () async {
+        final project = await load(projectId);
+        if (project == null ||
+            project.job.status != ProjectJobStatus.prepared ||
+            project.job.cancelRequested) {
+          return project;
+        }
+        if (!progress.isFinite || progress < 0 || progress > 0.99) {
+          throw const FormatException(
+            'Initial job progress must be between 0 and 0.99.',
+          );
+        }
+        final minimumProgress =
+            project.job.progress.clamp(0.0, 0.99).toDouble();
+        final value = progress.clamp(minimumProgress, 0.99).toDouble();
+        final now = DateTime.now().toUtc();
+        final updated = project.copyWith(
+          updatedAtUtc: now,
+          job: project.job.copyWith(
+            status: ProjectJobStatus.running,
+            stage: stage,
+            progress: value,
+            updatedAtUtc: now,
+          ),
+        );
+        await _writeProject(updated);
+        return updated;
+      });
+
   /// Applies progress only while the project is still running. The state check
   /// and write happen under the same per-project mutation lock so a queued
   /// progress callback cannot overwrite a later completed/failed/cancelled job.

@@ -99,6 +99,14 @@ class ProcessingTranscriptionStageService {
     }
 
     try {
+      // A standalone transcription stage may be launched directly from a
+      // newly imported project. Promote only prepared jobs; active pipeline
+      // jobs keep their current stage, and terminal jobs are never revived.
+      await _repository.startJobIfPrepared(
+        projectId,
+        stage: 'transcribing',
+        progress: 0.12,
+      );
       final engineId = await resolveExecutionEngine();
       if (expectedEngineId != null && expectedEngineId != engineId) {
         throw StateError(

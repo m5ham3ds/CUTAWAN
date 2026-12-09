@@ -119,6 +119,66 @@ void main() {
     expect(restored.job.progress, 1);
   });
 
+  test('prepared jobs transition to running before stage progress is recorded', () async {
+    final project = makeProject();
+    await repository.save(project);
+
+    final started = await repository.startJobIfPrepared(
+      project.id,
+      stage: 'transcribing',
+      progress: 0.12,
+    );
+    final progressed = await repository.saveJobProgressIfRunning(
+      project.id,
+      stage: 'extracting',
+      progress: 0.18,
+    );
+
+    expect(started!.job.status, ProjectJobStatus.running);
+    expect(started.job.stage, 'transcribing');
+    expect(progressed!.job.status, ProjectJobStatus.running);
+    expect(progressed.job.stage, 'extracting');
+    expect(progressed.job.progress, 0.18);
+  });
+
+  test('starting a prepared job never revives terminal job states', () async {
+    for (final status in [
+      ProjectJobStatus.completed,
+      ProjectJobStatus.failed,
+      ProjectJobStatus.cancelled,
+    ]) {
+      final project = makeProject();
+      await repository.save(project);
+      await repository.saveJobState(
+        project.id,
+        status: status,
+        stage: status == ProjectJobStatus.completed ? 'complete' : 'terminal',
+        progress: status == ProjectJobStatus.completed ? 1 : 0.45,
+        cancelRequested: status == ProjectJobStatus.cancelled,
+      );
+
+      final attempted = await repository.startJobIfPrepared(
+        project.id,
+        stage: 'transcribing',
+        progress: 0.12,
+      );
+
+      expect(attempted!.job.status, status);
+      expect(
+        attempted.job.stage,
+        status == ProjectJobStatus.completed ? 'complete' : 'terminal',
+      );
+      expect(
+        attempted.job.progress,
+        status == ProjectJobStatus.completed ? 1 : 0.45,
+      );
+      expect(
+        attempted.job.cancelRequested,
+        status == ProjectJobStatus.cancelled,
+      );
+    }
+  });
+
   test('cancelling a prepared job is persisted and cannot be repeated', () async {
     final project = makeProject();
     await repository.save(project);
