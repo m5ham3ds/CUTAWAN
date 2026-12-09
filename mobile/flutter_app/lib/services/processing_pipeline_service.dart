@@ -747,16 +747,8 @@ class ProcessingPipelineService {
     _lastProgressWrite = now;
     _pendingProgressWrite = _pendingProgressWrite.then((_) async {
       try {
-        final current = await _repository.load(projectId);
-        if (current == null ||
-            current.job.status != ProjectJobStatus.running ||
-            current.job.cancelRequested ||
-            current.job.stage == 'complete') {
-          return;
-        }
-        await _repository.saveJobState(
+        await _repository.saveJobProgressIfRunning(
           projectId,
-          status: ProjectJobStatus.running,
           stage: stage,
           progress: progress.clamp(0.0, 0.99).toDouble(),
         );
