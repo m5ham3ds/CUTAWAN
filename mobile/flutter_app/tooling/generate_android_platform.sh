@@ -217,11 +217,11 @@ path = Path("android/app/src/debug/AndroidManifest.xml")
 source = path.read_text()
 permission = 'android.permission.INTERNET'
 if permission not in source:
-    root = re.search(r"<manifest\\b[^>]*>", source, flags=re.S)
+    root = re.search(r"<manifest\b[^>]*>", source, flags=re.S)
     if not root:
         raise SystemExit("Generated debug Android manifest has no manifest root.")
     source = source[:root.end()] + (
-        '\\n    <uses-permission android:name="android.permission.INTERNET" />'
+        '\n    <uses-permission android:name="android.permission.INTERNET" />'
         + source[root.end():]
     )
 path.write_text(source)
