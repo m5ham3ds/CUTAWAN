@@ -55,6 +55,37 @@ void main() {
     );
   });
 
+  test('concurrent job-state writes remain valid and preserve queued updates', () async {
+    final project = makeProject();
+    await repository.save(project);
+
+    const updateCount = 64;
+    await Future.wait(
+      List<Future<CutawanProject>>.generate(
+        updateCount,
+        (index) => repository.saveJobState(
+          project.id,
+          status: ProjectJobStatus.running,
+          stage: 'concurrent_stage_$index',
+          progress: (index + 1) / 100,
+        ),
+      ),
+    );
+
+    final restored = await repository.load(project.id);
+    expect(restored, isNotNull);
+    expect(restored!.job.status, ProjectJobStatus.running);
+    expect(restored.job.stage, 'concurrent_stage_63');
+    expect(restored.job.progress, 0.64);
+    expect(
+      directory
+          .listSync()
+          .whereType<File>()
+          .where((file) => file.path.endsWith('.tmp')),
+      isEmpty,
+    );
+  });
+
   test('cancelling a prepared job is persisted and cannot be repeated', () async {
     final project = makeProject();
     await repository.save(project);
