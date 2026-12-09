@@ -111,6 +111,37 @@ class ProcessingPipelineWorkScheduler {
     final existing = await Workmanager().getWorkInfo(workName);
     final active = existing?.state == WorkState.scheduled ||
         existing?.state == WorkState.running;
+
+    // A completed unique WorkManager request is also the durable result of a
+    // repeated schedule call. Reuse it only when the project has not changed
+    // since that completion and every prerequisite checkpoint still matches.
+    if (existing?.state == WorkState.succeeded &&
+        onlyClipId == null &&
+        await _canReuseCompletedPipeline(
+          repository: repository,
+          projectId: projectId,
+          sourceSha256: sourceSha256,
+          expectedEngineId: expectedEngineId,
+          discoveryExecutionProfile: discoveryExecutionProfile,
+        )) {
+      final verified = await _verifyCompletedArtifacts(
+        repository: repository,
+        projectId: projectId,
+        sourceSha256: sourceSha256,
+      );
+      onProgress?.call('complete', 1);
+      return ProcessingPipelineResult(
+        sourceSha256: sourceSha256,
+        exportedCount: 0,
+        skippedCount: verified.candidatesCount,
+        candidatesCount: verified.candidatesCount,
+      );
+    }
+
+    final replacingTerminalWork = !active &&
+        (existing?.state == WorkState.succeeded ||
+            existing?.state == WorkState.failed ||
+            existing?.state == WorkState.cancelled);
     if (!active) {
       await repository.saveJobState(
         projectId,
@@ -142,6 +173,7 @@ class ProcessingPipelineWorkScheduler {
     );
 
     var missingStateReads = 0;
+    var staleTerminalStateReads = 0;
     while (true) {
       final info = await Workmanager().getWorkInfo(workName);
       if (info == null) {
@@ -168,23 +200,141 @@ class ProcessingPipelineWorkScheduler {
           await Future<void>.delayed(const Duration(milliseconds: 700));
           break;
         case WorkState.succeeded:
-          final result = await _verifyCompletedArtifacts(
-            repository: repository,
-            projectId: projectId,
-            sourceSha256: sourceSha256,
-          );
-          onProgress?.call('complete', 1);
-          return result;
         case WorkState.failed:
-          final failed = await repository.load(projectId);
-          throw StateError(
-            'Background project pipeline failed '
-            '(${failed?.job.stage ?? 'unknown stage'}).',
-          );
         case WorkState.cancelled:
-          throw const ProcessingCancelled();
+          final current = await repository.load(projectId);
+          if (current?.job.status == ProjectJobStatus.completed &&
+              current?.job.stage == 'complete' &&
+              current?.job.progress == 1) {
+            final result = await _verifyCompletedArtifacts(
+              repository: repository,
+              projectId: projectId,
+              sourceSha256: sourceSha256,
+            );
+            onProgress?.call('complete', 1);
+            return result;
+          }
+
+          // When replacing a prior terminal unique request, WorkManager can
+          // briefly expose that old terminal WorkInfo before the replacement
+          // reaches ENQUEUED/RUNNING. The project is set to the queued state
+          // before registration; wait for that new attempt to advance rather
+          // than validating the old success against the new running job.
+          if (replacingTerminalWork &&
+              (current?.job.status == ProjectJobStatus.running ||
+                  current?.job.status == ProjectJobStatus.prepared)) {
+            if (current?.job.stage == 'pipeline_pre_render_queued') {
+              staleTerminalStateReads++;
+              if (staleTerminalStateReads > 30) {
+                throw StateError(
+                  'WorkManager did not start the replacement pipeline attempt '
+                  'after the previous terminal request.',
+                );
+              }
+            } else {
+              staleTerminalStateReads = 0;
+            }
+            onProgress?.call(
+              current!.job.stage,
+              current.job.progress.clamp(0.02, 0.99).toDouble(),
+            );
+            await Future<void>.delayed(const Duration(milliseconds: 700));
+            break;
+          }
+
+          if (info.state == WorkState.failed) {
+            throw StateError(
+              'Background project pipeline failed '
+              '(${current?.job.stage ?? 'unknown stage'}).',
+            );
+          }
+          if (info.state == WorkState.cancelled) {
+            throw const ProcessingCancelled();
+          }
+          throw StateError(
+            'Background project pipeline reported success without a completed '
+            'project state (${current?.job.status.name ?? 'missing'}/'
+            '${current?.job.stage ?? 'unknown stage'}).',
+          );
       }
     }
+  }
+
+  static Future<bool> _canReuseCompletedPipeline({
+    required LocalProjectRepository repository,
+    required String projectId,
+    required String sourceSha256,
+    required String expectedEngineId,
+    required Map<String, Object?> discoveryExecutionProfile,
+  }) async {
+    final project = await repository.load(projectId);
+    if (project == null ||
+        project.job.status != ProjectJobStatus.completed ||
+        project.job.stage != 'complete' ||
+        project.job.progress < 1 ||
+        project.job.cancelRequested ||
+        project.updatedAtUtc.isAfter(project.job.updatedAtUtc)) {
+      return false;
+    }
+
+    final transcript = await repository.loadTranscript(projectId);
+    final candidates = await repository.loadCandidates(projectId);
+    final reframe = await repository.loadReframePlan(projectId);
+    final receipt = await repository.loadDiscoveryReceipt(projectId);
+    if (transcript == null ||
+        candidates == null ||
+        reframe == null ||
+        receipt == null) {
+      return false;
+    }
+
+    transcript.validate();
+    candidates.validate();
+    reframe.validate();
+    final profileJson = jsonEncode(discoveryExecutionProfile);
+    if (!transcript.wordTimingReliable ||
+        transcript.whisperModelId !=
+            ProcessingTranscriptionStageService.transcriptModelIdForEngine(
+              expectedEngineId,
+            ) ||
+        receipt['sourceSha256'] != sourceSha256 ||
+        receipt['executionProfileJson'] != profileJson ||
+        receipt['candidateCount'] != candidates.candidates.length) {
+      return false;
+    }
+
+    final jobs = ProcessingJobService(repository: repository);
+    final transcriptFingerprint = jobs.transcriptFingerprint(
+      sourceSha256: sourceSha256,
+      transcriptPayload: transcript.toJson(),
+    );
+    final checkpoints = <String, Object?>{
+      'inspecting': 'android-media-metadata-v1',
+      'transcribing': '${expectedEngineId.trim()}-word-timestamps-v1',
+      'discovering': ProcessingDiscoveryStageService.stageConfiguration(
+        project,
+        discoveryExecutionProfile,
+        transcriptFingerprint: transcriptFingerprint,
+      ),
+      'reframing': ProcessingStageWorkScheduler.reframeStageConfiguration(
+        project,
+      ),
+    };
+    for (final entry in checkpoints.entries) {
+      final fingerprint = jobs.stageFingerprint(
+        sourceSha256: sourceSha256,
+        stage: entry.key,
+        configuration: entry.value,
+      );
+      if (!await jobs.hasCheckpoint(
+        projectId,
+        stage: entry.key,
+        fingerprint: fingerprint,
+      )) {
+        return false;
+      }
+    }
+    return true;
   }
 
   static Future<ProcessingPipelineResult> _verifyCompletedArtifacts({
@@ -350,21 +500,10 @@ class ProcessingPipelineWorkScheduler {
     void persistProgress(String stage, double progress) {
       pendingProgressWrites = pendingProgressWrites.then((_) async {
         try {
-          final current = await repository.load(projectId);
-          if (current == null ||
-              current.job.status != ProjectJobStatus.running ||
-              current.job.cancelRequested ||
-              current.job.stage == 'complete') {
-            return;
-          }
-          final nextProgress = progress
-              .clamp(current.job.progress, 0.99)
-              .toDouble();
-          await repository.saveJobState(
+          await repository.saveJobProgressIfRunning(
             projectId,
-            status: ProjectJobStatus.running,
             stage: stage,
-            progress: nextProgress,
+            progress: progress,
           );
         } catch (_) {
           // A progress write must not interrupt active transcription.
