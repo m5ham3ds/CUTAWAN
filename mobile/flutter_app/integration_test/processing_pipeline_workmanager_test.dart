@@ -544,7 +544,7 @@ void main() {
 
       expect(completed, isNotNull);
       expect(completed!['workState'], WorkState.succeeded.name);
-      expect(completed['finalStage'], 'pipeline_analysis_ready_for_resume');
+      expect(completed['finalStage'], 'complete');
       expect(completed['candidateCount'], 1);
       expect(
         (completed['checkpoints'] as Map<String, bool>).values,
