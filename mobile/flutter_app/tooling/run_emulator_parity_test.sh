@@ -7,6 +7,15 @@ ANDROID_DIR="$PROJECT_DIR/android"
 ARM64_APK="$PROJECT_DIR/build/app/outputs/flutter-apk/app-debug.apk"
 
 cd "$ANDROID_DIR"
+DEBUG_MANIFEST="$PROJECT_DIR/android/app/src/debug/AndroidManifest.xml"
+MAIN_MANIFEST="$PROJECT_DIR/android/app/src/main/AndroidManifest.xml"
+for manifest in "$MAIN_MANIFEST" "$DEBUG_MANIFEST"; do
+  if [[ ! -f "$manifest" ]] || ! grep -q 'android.permission.INTERNET' "$manifest"; then
+    echo "Android integration-test VM service requires INTERNET in $manifest." >&2
+    exit 1
+  fi
+done
+echo "Verified INTERNET permission in main and debug Android manifests."
 ./gradlew --no-daemon --stacktrace app:connectedDebugAndroidTest
 
 if [[ ! -s "$ARM64_APK" ]]; then
@@ -62,7 +71,7 @@ if timeout 20m flutter test integration_test/clip_preview_export_parity_test.dar
 else
   test_status=$?
   echo "Flutter integration test failed; collecting emulator startup diagnostics."
-  adb -s emulator-5554 logcat -d -v threadtime | grep -E -i "AndroidRuntime|FATAL EXCEPTION|UnsatisfiedLinkError|dlopen failed|libflutter|ActivityTaskManager|fatal signal|process.*died" | tail -n 220 || true
+  adb -s emulator-5554 logcat -d -v threadtime | grep -E -i "I/flutter|E/flutter|Dart VM service|VM Service|Observatory|SocketException|Permission denied|AndroidRuntime|FATAL EXCEPTION|UnsatisfiedLinkError|dlopen failed|libflutter|ActivityTaskManager|fatal signal|process.*died" | tail -n 220 || true
   adb -s emulator-5554 shell dumpsys activity activities | tail -n 100 || true
   exit "$test_status"
 fi
@@ -72,7 +81,7 @@ if timeout 20m flutter test integration_test/clip_preview_export_parity_matrix_t
 else
   test_status=$?
   echo "Flutter preview/export parity matrix failed; collecting emulator diagnostics."
-  adb -s emulator-5554 logcat -d -v threadtime | grep -E -i "AndroidRuntime|FATAL EXCEPTION|UnsatisfiedLinkError|dlopen failed|libflutter|ActivityTaskManager|fatal signal|process.*died" | tail -n 220 || true
+  adb -s emulator-5554 logcat -d -v threadtime | grep -E -i "I/flutter|E/flutter|Dart VM service|VM Service|Observatory|SocketException|Permission denied|AndroidRuntime|FATAL EXCEPTION|UnsatisfiedLinkError|dlopen failed|libflutter|ActivityTaskManager|fatal signal|process.*died" | tail -n 220 || true
   adb -s emulator-5554 shell dumpsys activity activities | tail -n 100 || true
   exit "$test_status"
 fi

@@ -198,6 +198,39 @@ if ! grep -q 'android.permission.INTERNET' "$MAIN_MANIFEST"; then
 fi
 grep -q 'android.permission.INTERNET' "$MAIN_MANIFEST"
 
+# Flutter's integration-test VM service communicates over the Android app's
+# loopback HTTP socket. Keep INTERNET in the debug overlay even when the
+# generated Flutter template changes; release already receives it above.
+DEBUG_MANIFEST="android/app/src/debug/AndroidManifest.xml"
+mkdir -p "$(dirname "$DEBUG_MANIFEST")"
+if [[ ! -f "$DEBUG_MANIFEST" ]]; then
+  cat > "$DEBUG_MANIFEST" <<'EOF'
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+</manifest>
+EOF
+fi
+python3 - <<'PY'
+from pathlib import Path
+import re
+
+path = Path("android/app/src/debug/AndroidManifest.xml")
+source = path.read_text()
+permission = 'android.permission.INTERNET'
+if permission not in source:
+    root = re.search(r"<manifest\\b[^>]*>", source, flags=re.S)
+    if not root:
+        raise SystemExit("Generated debug Android manifest has no manifest root.")
+    source = source[:root.end()] + (
+        '\\n    <uses-permission android:name="android.permission.INTERNET" />'
+        + source[root.end():]
+    )
+path.write_text(source)
+if permission not in path.read_text():
+    raise SystemExit("Android debug manifest is missing INTERNET permission.")
+print("Verified INTERNET permission in the Android debug manifest.")
+PY
+grep -q 'android.permission.INTERNET' "$DEBUG_MANIFEST"
+
 # Keep Keystore-backed credentials from being restored onto a device that
 # does not possess the original Android Keystore key material.
 python3 - <<'PY'
