@@ -97,11 +97,11 @@ else
   exit "$test_status"
 fi
 
-if timeout 8m flutter test integration_test/processing_pipeline_workmanager_test.dart -d emulator-5554 --reporter expanded --dart-define=CUTAWAN_DISABLE_INTRO=true; then
-  echo "WorkManager pre-render pipeline coordinator integration test completed."
+if timeout 15m flutter test integration_test/processing_pipeline_workmanager_test.dart -d emulator-5554 --reporter expanded --dart-define=CUTAWAN_DISABLE_INTRO=true; then
+  echo "WorkManager full caption/export project pipeline integration test completed."
 else
   test_status=$?
-  echo "WorkManager pre-render pipeline coordinator failed; collecting worker and emulator diagnostics."
+  echo "WorkManager caption/export project pipeline failed; collecting worker and emulator diagnostics."
   adb -s emulator-5554 logcat -d -v threadtime | grep -E -i "WorkManager|WorkerWrapper|cutawan|AndroidRuntime|FATAL EXCEPTION|PlatformException|channel-error|ForegroundService|MediaCodec|MediaExtractor|processing.pipeline" | tail -n 320 || true
   adb -s emulator-5554 shell dumpsys jobscheduler | grep -A 8 -B 3 -i cutawan | tail -n 160 || true
   adb -s emulator-5554 shell dumpsys activity services | grep -A 8 -B 3 -i cutawan | tail -n 160 || true

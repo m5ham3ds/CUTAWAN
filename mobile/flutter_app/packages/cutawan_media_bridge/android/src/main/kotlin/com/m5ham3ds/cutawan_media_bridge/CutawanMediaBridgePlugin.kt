@@ -42,6 +42,9 @@ class CutawanMediaBridgePlugin : FlutterPlugin, MethodChannel.MethodCallHandler 
     private var channel: MethodChannel? = null
     private val ioExecutor = Executors.newFixedThreadPool(2)
     private val mainHandler = Handler(Looper.getMainLooper())
+    private val renderBridge by lazy {
+        WorkManagerRenderBridge(appContext, ioExecutor, mainHandler)
+    }
 
     override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         appContext = binding.applicationContext
@@ -65,7 +68,7 @@ class CutawanMediaBridgePlugin : FlutterPlugin, MethodChannel.MethodCallHandler 
             "fingerprintVideo" -> withUri(call, result) { rawUri -> fingerprintVideo(rawUri, result) }
             "extractAudio" -> withUri(call, result) { rawUri -> extractAudio(rawUri, result) }
             "analyzeFaces" -> withUri(call, result) { rawUri -> analyzeFaces(rawUri, result) }
-            else -> result.notImplemented()
+            else -> if (!renderBridge.handle(call, result)) result.notImplemented()
         }
     }
 

@@ -243,25 +243,32 @@ class ProcessingJobService {
       }
 
       final stage = project.job.stage.trim();
-      if (stage.startsWith('pipeline_pre_render_')) {
-        if (pipelineState == ProcessingBackgroundWorkState.cancelled) {
-          await _repository.saveJobState(
-            project.id,
-            status: ProjectJobStatus.cancelled,
-            stage: 'cancelled_pipeline_pre_render',
-            cancelRequested: true,
-          );
-          continue;
-        }
-        if (pipelineState == ProcessingBackgroundWorkState.failed) {
-          await _repository.saveJobState(
-            project.id,
-            status: ProjectJobStatus.failed,
-            stage: 'failed_pipeline_pre_render',
-            cancelRequested: false,
-          );
-          continue;
-        }
+      if (pipelineState == ProcessingBackgroundWorkState.cancelled) {
+        await _repository.saveJobState(
+          project.id,
+          status: ProjectJobStatus.cancelled,
+          stage: 'cancelled_pipeline_workmanager',
+          cancelRequested: true,
+        );
+        continue;
+      }
+      if (pipelineState == ProcessingBackgroundWorkState.failed) {
+        await _repository.saveJobState(
+          project.id,
+          status: ProjectJobStatus.failed,
+          stage: 'failed_pipeline_workmanager',
+          cancelRequested: false,
+        );
+        continue;
+      }
+      if (pipelineState == ProcessingBackgroundWorkState.succeeded) {
+        await _repository.saveJobState(
+          project.id,
+          status: ProjectJobStatus.failed,
+          stage: 'pipeline_worker_succeeded_without_terminal_state',
+          cancelRequested: false,
+        );
+        continue;
       }
       final transcriptionWorkerStage =
           stage.startsWith('transcribing_background_') ||

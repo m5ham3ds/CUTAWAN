@@ -632,6 +632,17 @@ class LocalProjectRepository {
     await temp.rename(target.path);
   }
 
+  Future<Map<String, dynamic>?> loadExportManifest(String projectId) async {
+    final directory = await _exportDirectory(projectId);
+    final target = File('${directory.path}${Platform.pathSeparator}manifest.json');
+    if (!await target.exists()) return null;
+    final decoded = jsonDecode(await target.readAsString());
+    if (decoded is! Map<String, dynamic>) {
+      throw const FormatException('The export manifest is not a JSON object.');
+    }
+    return Map<String, dynamic>.from(decoded);
+  }
+
   Future<Directory> _exportDirectory(String projectId) async {
     final artifacts = await _artifactDirectory(projectId);
     final directory = Directory('${artifacts.path}${Platform.pathSeparator}exports');

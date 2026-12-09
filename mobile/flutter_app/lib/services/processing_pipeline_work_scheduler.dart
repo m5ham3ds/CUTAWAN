@@ -11,9 +11,11 @@ import 'local_project_repository.dart';
 import 'processing_discovery_stage_service.dart';
 import 'processing_discovery_work_scheduler.dart';
 import 'processing_job_service.dart';
+import 'processing_pipeline_service.dart';
 import 'processing_reframe_stage_service.dart';
 import 'processing_stage_work_scheduler.dart';
 import 'processing_transcription_stage_service.dart';
+import 'video_export_service.dart';
 
 typedef ProcessingPipelineWorkProgress = void Function(
   String stage,
@@ -44,6 +46,7 @@ class ProcessingPipelineWorkScheduler {
     required String sourceSha256,
     required String expectedEngineId,
     required Map<String, Object?> discoveryExecutionProfile,
+    String? onlyClipId,
   }) {
     uniqueWorkName(projectId);
     if (!ProcessingJobService.isSha256(sourceSha256)) {
@@ -55,6 +58,10 @@ class ProcessingPipelineWorkScheduler {
       throw const FormatException('Pipeline transcription engine is invalid.');
     }
 
+    if (onlyClipId != null &&
+        !RegExp(r'^[A-Za-z0-9_-]{1,160}$').hasMatch(onlyClipId)) {
+      throw const FormatException('Pipeline target clip ID is invalid.');
+    }
     final profileJson = jsonEncode(discoveryExecutionProfile);
     if (utf8.encode(profileJson).length > _maximumExecutionProfileBytes) {
       throw const FormatException(
@@ -71,15 +78,17 @@ class ProcessingPipelineWorkScheduler {
       'sourceSha256': sourceSha256,
       'expectedEngineId': expectedEngineId,
       'discoveryExecutionProfileJson': profileJson,
+      if (onlyClipId != null) 'onlyClipId': onlyClipId,
     };
   }
 
-  Future<void> scheduleAndWait({
+  Future<ProcessingPipelineResult> scheduleAndWait({
     required LocalProjectRepository repository,
     required String projectId,
     required String sourceSha256,
     required String expectedEngineId,
     required Map<String, Object?> discoveryExecutionProfile,
+    String? onlyClipId,
     ProcessingPipelineWorkProgress? onProgress,
   }) async {
     if (!Platform.isAndroid) {
@@ -92,6 +101,7 @@ class ProcessingPipelineWorkScheduler {
       sourceSha256: sourceSha256,
       expectedEngineId: expectedEngineId,
       discoveryExecutionProfile: discoveryExecutionProfile,
+      onlyClipId: onlyClipId,
     );
     if (await repository.load(projectId) == null) {
       throw StateError('Cannot schedule a pipeline for a missing project.');
@@ -123,7 +133,7 @@ class ProcessingPipelineWorkScheduler {
           : null,
       foregroundServiceConfig: ForegroundServiceConfig(
         notificationTitle: 'CUTAWAN',
-        notificationText: 'Preparing your video project in the background',
+        notificationText: 'Preparing and exporting your video in the background',
         notificationChannelId: 'cutawan_pipeline',
         notificationChannelName: 'CUTAWAN project processing',
         notificationId: _foregroundNotificationId,
@@ -158,23 +168,13 @@ class ProcessingPipelineWorkScheduler {
           await Future<void>.delayed(const Duration(milliseconds: 700));
           break;
         case WorkState.succeeded:
-          final completedProject = await repository.load(projectId);
-          if (completedProject == null ||
-              completedProject.job.status != ProjectJobStatus.prepared ||
-              completedProject.job.stage != 'pipeline_analysis_ready_for_resume') {
-            throw StateError(
-              'The background pipeline worker finished without committing its handoff state.',
-            );
-          }
-          await _verifyPreparedArtifacts(
+          final result = await _verifyCompletedArtifacts(
             repository: repository,
             projectId: projectId,
             sourceSha256: sourceSha256,
-            expectedEngineId: expectedEngineId,
-            discoveryExecutionProfile: discoveryExecutionProfile,
           );
-          onProgress?.call('pipeline_analysis_ready_for_resume', 0.58);
-          return;
+          onProgress?.call('complete', 1);
+          return result;
         case WorkState.failed:
           final failed = await repository.load(projectId);
           throw StateError(
@@ -185,6 +185,103 @@ class ProcessingPipelineWorkScheduler {
           throw const ProcessingCancelled();
       }
     }
+  }
+
+  static Future<ProcessingPipelineResult> _verifyCompletedArtifacts({
+    required LocalProjectRepository repository,
+    required String projectId,
+    required String sourceSha256,
+  }) async {
+    final project = await repository.load(projectId);
+    if (project == null ||
+        project.job.status != ProjectJobStatus.completed ||
+        project.job.stage != 'complete' ||
+        project.job.progress < 1) {
+      throw StateError(
+        'The background pipeline worker finished without committing a completed export.',
+      );
+    }
+    final candidates = await repository.loadCandidates(projectId);
+    final manifest = await repository.loadExportManifest(projectId);
+    final records = await repository.loadExportRecords(projectId);
+    if (candidates == null || manifest == null) {
+      throw StateError('The completed pipeline is missing its candidate or export manifest.');
+    }
+    candidates.validate();
+    final manifestExports = manifest['exports'];
+    if (manifest['sourceSha256'] != sourceSha256 ||
+        manifest['candidateCount'] != candidates.candidates.length ||
+        manifest['exportedCount'] != candidates.candidates.length ||
+        manifestExports is! List ||
+        manifestExports.length != candidates.candidates.length ||
+        records.length != candidates.candidates.length) {
+      throw StateError('The completed export manifest does not match the project.');
+    }
+
+    final recordsByClip = <String, Map<String, dynamic>>{};
+    for (final record in records) {
+      final clipId = record['clipId'];
+      if (clipId is! String || recordsByClip.containsKey(clipId)) {
+        throw StateError('The completed export records contain an invalid or duplicate clip ID.');
+      }
+      recordsByClip[clipId] = record;
+    }
+
+    final exporter = VideoExportService();
+    for (final candidate in candidates.candidates) {
+      final record = recordsByClip[candidate.id];
+      if (record == null ||
+          record['projectId'] != projectId ||
+          record['validated'] != true ||
+          record['fullyDecodeValidated'] != true ||
+          record['outputUri'] is! String ||
+          record['sha256'] is! String ||
+          !ProcessingJobService.isSha256(record['sha256'] as String) ||
+          record['sizeBytes'] is! num ||
+          record['durationMs'] is! num ||
+          record['width'] is! num ||
+          record['height'] is! num ||
+          (project.preferences.captionsEnabled &&
+              (record['subtitleSrtPath'] is! String ||
+                  record['subtitleAssPath'] is! String))) {
+        throw StateError('Export validation is incomplete for candidate ${candidate.id}.');
+      }
+      if (!await exporter.verifyExport(
+        outputUri: record['outputUri'] as String,
+        sha256: record['sha256'] as String,
+        sizeBytes: (record['sizeBytes'] as num).toInt(),
+        durationMs: (record['durationMs'] as num).toInt(),
+        width: (record['width'] as num).toInt(),
+        height: (record['height'] as num).toInt(),
+      )) {
+        throw StateError('The exported MP4 for ${candidate.id} failed full-decode verification.');
+      }
+      if (project.preferences.captionsEnabled) {
+        for (final entry in <String, String>{
+          'SRT': record['subtitleSrtPath'] as String,
+          'ASS': record['subtitleAssPath'] as String,
+        }.entries) {
+          final sidecar = File(entry.value);
+          if (!await sidecar.exists() || await sidecar.length() == 0) {
+            throw StateError('${entry.key} caption sidecar is missing for ${candidate.id}.');
+          }
+        }
+      }
+    }
+    final exportedCount = (manifest['newlyRenderedCount'] as num?)?.toInt() ?? 0;
+    final reusedCount = (manifest['reusedCount'] as num?)?.toInt() ??
+        (records.length - exportedCount);
+    if (exportedCount < 0 ||
+        reusedCount < 0 ||
+        exportedCount + reusedCount != records.length) {
+      throw StateError('The export manifest contains inconsistent render counts.');
+    }
+    return ProcessingPipelineResult(
+      sourceSha256: sourceSha256,
+      exportedCount: exportedCount,
+      skippedCount: reusedCount,
+      candidatesCount: candidates.candidates.length,
+    );
   }
 
   Future<ProcessingBackgroundWorkState?> stateForProject(
@@ -240,6 +337,7 @@ class ProcessingPipelineWorkScheduler {
     final sourceSha256 = data['sourceSha256'] as String;
     final expectedEngineId = data['expectedEngineId'] as String;
     final profileJson = data['discoveryExecutionProfileJson'] as String;
+    final onlyClipId = data['onlyClipId'] as String?;
     final profile = Map<String, Object?>.from(
       jsonDecode(profileJson) as Map<String, dynamic>,
     );
@@ -253,7 +351,12 @@ class ProcessingPipelineWorkScheduler {
       pendingProgressWrites = pendingProgressWrites.then((_) async {
         try {
           final current = await repository.load(projectId);
-          if (current == null || current.job.cancelRequested) return;
+          if (current == null ||
+              current.job.status != ProjectJobStatus.running ||
+              current.job.cancelRequested ||
+              current.job.stage == 'complete') {
+            return;
+          }
           final nextProgress = progress
               .clamp(current.job.progress, 0.99)
               .toDouble();
@@ -453,17 +556,72 @@ class ProcessingPipelineWorkScheduler {
         progress: 0.58,
         cancelRequested: false,
       );
+      if (await jobs.isCancellationRequested(projectId)) {
+        throw const ProcessingCancelled();
+      }
+
+      currentStage = 'captioning';
+      await ProcessingPipelineService(
+        repository: repository,
+        jobs: jobs,
+      ).run(
+        projectId: projectId,
+        transcribe: (currentProject, _) async {
+          await ProcessingTranscriptionStageService(
+            repository: repository,
+            jobs: jobs,
+          ).run(
+            projectId: currentProject.id,
+            expectedEngineId: expectedEngineId,
+          );
+        },
+        discover: (currentProject, fingerprint, _) async {
+          await ProcessingDiscoveryStageService(
+            repository: repository,
+            jobs: jobs,
+          ).run(
+            projectId: currentProject.id,
+            sourceSha256: fingerprint,
+            expectedExecutionProfileJson: profileJson,
+          );
+        },
+        analyzeFraming: (currentProject, _) async {
+          await ProcessingReframeStageService(
+            repository: repository,
+            jobs: jobs,
+          ).run(projectId: currentProject.id);
+        },
+        onlyClipId: onlyClipId,
+        transcriptionEngine: expectedEngineId,
+        discoveryExecutionFingerprint: profile,
+        onProgress: (stage, progress) {
+          currentStage = stage;
+          persistProgress(stage, progress);
+        },
+      );
+      await pendingProgressWrites;
     } on ProcessingCancelled {
       await jobs.cancel(projectId);
       rethrow;
     } catch (error) {
       try {
-        await jobs.fail(
-          projectId,
-          stage: 'pipeline_pre_render_${currentStage}_${error.runtimeType}',
-        );
+        final current = await repository.load(projectId);
+        if (current != null &&
+            current.job.status != ProjectJobStatus.failed &&
+            current.job.status != ProjectJobStatus.cancelled &&
+            current.job.status != ProjectJobStatus.completed) {
+          final prefix = currentStage == 'captioning' ||
+                  currentStage.startsWith('rendering') ||
+                  currentStage == 'validating'
+              ? 'pipeline'
+              : 'pipeline_pre_render';
+          await jobs.fail(
+            projectId,
+            stage: '${prefix}_${currentStage}_${error.runtimeType}',
+          );
+        }
       } catch (_) {
-        // Preserve the original worker failure.
+        // Preserve the original worker failure and its last durable stage.
       }
       rethrow;
     }
@@ -524,6 +682,10 @@ class ProcessingPipelineWorkScheduler {
         engineId.isEmpty ||
         engineId.length > 256 ||
         !RegExp(r'^[A-Za-z0-9_.:-]+$').hasMatch(engineId) ||
+        (inputData?['onlyClipId'] != null &&
+            (inputData?['onlyClipId'] is! String ||
+                !RegExp(r'^[A-Za-z0-9_-]{1,160}$')
+                    .hasMatch(inputData!['onlyClipId'] as String))) ||
         profileJson is! String ||
         utf8.encode(profileJson).length > _maximumExecutionProfileBytes) {
       throw const FormatException('Background project pipeline input is malformed.');

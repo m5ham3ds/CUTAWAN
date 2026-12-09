@@ -13,7 +13,6 @@ import '../../domain/transcript_contract.dart';
 import '../../services/android_video_picker.dart';
 import '../../services/local_project_repository.dart';
 import '../../services/notification_permission_service.dart';
-import '../../services/processing_pipeline_service.dart';
 import '../../services/processing_pipeline_work_scheduler.dart';
 import '../../services/processing_transcription_stage_service.dart';
 import '../../services/processing_discovery_execution_profile.dart';
@@ -798,35 +797,14 @@ class _ReviewPageState extends State<ReviewPage> {
         }
       }
 
-      await const ProcessingPipelineWorkScheduler().scheduleAndWait(
+      final result =
+          await const ProcessingPipelineWorkScheduler().scheduleAndWait(
         repository: widget.repository,
         projectId: project.id,
         sourceSha256: sourceSha256,
         expectedEngineId: transcriptionEngine,
         discoveryExecutionProfile: discoveryExecutionFingerprint,
-        onProgress: reportPipelineProgress,
-      );
-
-      final result = await ProcessingPipelineService(
-        repository: widget.repository,
-      ).run(
-        projectId: project.id,
-        transcribe: (project, sourceSha256) => _transcribe(
-          project,
-          expectedEngineId: transcriptionEngine,
-          sourceSha256: sourceSha256,
-        ),
-        discover: (project, sourceFingerprint, executionFingerprint) =>
-            _discover(
-          project,
-          sourceSha256: sourceFingerprint,
-          executionFingerprint: executionFingerprint,
-        ),
-        analyzeFraming: (project, sourceSha256) =>
-            _analyzeFraming(project, sourceSha256: sourceSha256),
         onlyClipId: onlyClipId,
-        transcriptionEngine: transcriptionEngine,
-        discoveryExecutionFingerprint: discoveryExecutionFingerprint,
         onProgress: reportPipelineProgress,
       );
       await _loadArtifacts(project.id);

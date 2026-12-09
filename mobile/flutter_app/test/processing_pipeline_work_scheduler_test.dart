@@ -84,6 +84,27 @@ void main() {
     );
   });
 
+  test('input validates optional clip-scoped re-export identity', () {
+    final input = ProcessingPipelineWorkScheduler.buildInputData(
+      projectId: 'project_01',
+      sourceSha256: sourceSha,
+      expectedEngineId: 'whisper-base',
+      discoveryExecutionProfile: const {},
+      onlyClipId: 'clip_01',
+    );
+    expect(input['onlyClipId'], 'clip_01');
+    expect(
+      () => ProcessingPipelineWorkScheduler.buildInputData(
+        projectId: 'project_01',
+        sourceSha256: sourceSha,
+        expectedEngineId: 'whisper-base',
+        discoveryExecutionProfile: const {},
+        onlyClipId: '../clip',
+      ),
+      throwsFormatException,
+    );
+  });
+
   test('input rejects execution profiles beyond the WorkManager payload budget', () {
     expect(
       () => ProcessingPipelineWorkScheduler.buildInputData(

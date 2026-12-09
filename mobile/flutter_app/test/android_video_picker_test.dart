@@ -40,6 +40,7 @@ void main() {
           'sha256': 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
         };
       }
+      if (call.method == 'getAvailableStorageBytes') return 987654321;
       return null;
     });
   });
@@ -97,6 +98,11 @@ void main() {
     expect(backgroundCalls.single.arguments, {
       'uri': 'content://media/external/video/media/42',
     });
+  });
+
+  test('available storage is queried through the headless-capable media bridge', () async {
+    expect(await AndroidVideoPicker.availableStorageBytes(), 987654321);
+    expect(backgroundCalls.single.method, 'getAvailableStorageBytes');
   });
 
   test('cancelled selection returns null', () async {

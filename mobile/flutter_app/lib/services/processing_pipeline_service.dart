@@ -44,6 +44,7 @@ class ProcessingPipelineService {
   final VideoExportService _exporter;
   final CaptionSidecarGenerator _captions;
   DateTime _lastProgressWrite = DateTime.fromMillisecondsSinceEpoch(0);
+  Future<void> _pendingProgressWrite = Future<void>.value();
 
   Future<ProcessingPipelineResult> run({
     required String projectId,
@@ -61,6 +62,8 @@ class ProcessingPipelineService {
     void Function(String renderId)? onRenderStarted,
   }) async {
     var currentStage = 'inspecting';
+    _lastProgressWrite = DateTime.fromMillisecondsSinceEpoch(0);
+    _pendingProgressWrite = Future<void>.value();
     try {
       await _jobs.begin(projectId);
       final loadedProject = await _repository.load(projectId);
@@ -649,12 +652,15 @@ class ProcessingPipelineService {
       if (records.length != candidates.candidates.length) {
         throw StateError('The export manifest is missing one or more candidate clips.');
       }
+      await _pendingProgressWrite;
       await _repository.saveExportManifest(projectId, {
         'schemaVersion': 1,
         'sourceSha256': sourceSha,
         'renderer': 'androidx-media3-transformer-1.11.1-reframe-v2-black-fade-v1',
         'candidateCount': candidates.candidates.length,
         'exportedCount': records.length,
+        'newlyRenderedCount': exported,
+        'reusedCount': skipped,
         'exports': records,
         'createdAtUtc': DateTime.now().toUtc().toIso8601String(),
       });
@@ -739,14 +745,25 @@ class ProcessingPipelineService {
     final now = DateTime.now();
     if (now.difference(_lastProgressWrite).inMilliseconds < 1200) return;
     _lastProgressWrite = now;
-    unawaited(
-      _repository.saveJobState(
-        projectId,
-        status: ProjectJobStatus.running,
-        stage: stage,
-        progress: progress.clamp(0.0, 0.99).toDouble(),
-      ).then<void>((_) {}, onError: (Object _) {}),
-    );
+    _pendingProgressWrite = _pendingProgressWrite.then((_) async {
+      try {
+        final current = await _repository.load(projectId);
+        if (current == null ||
+            current.job.status != ProjectJobStatus.running ||
+            current.job.cancelRequested ||
+            current.job.stage == 'complete') {
+          return;
+        }
+        await _repository.saveJobState(
+          projectId,
+          status: ProjectJobStatus.running,
+          stage: stage,
+          progress: progress.clamp(0.0, 0.99).toDouble(),
+        );
+      } catch (_) {
+        // A progress update must never replace the job's terminal state.
+      }
+    });
   }
 
   static CaptionStylePreset _resolveCaptionStyle(ClipPreferences preferences) {

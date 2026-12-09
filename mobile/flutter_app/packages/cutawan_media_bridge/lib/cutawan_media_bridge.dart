@@ -11,6 +11,14 @@ class CutawanMediaBridge {
   static Future<Map<String, dynamic>> verifyRegistration() =>
       _invokeMap('verifyHeadlessRegistration');
 
+  static Future<int> availableStorageBytes() async {
+    final response = await _channel.invokeMethod<num>('getAvailableStorageBytes');
+    if (response == null || response < 0) {
+      throw const FormatException('Android returned an invalid free-space value.');
+    }
+    return response.toInt();
+  }
+
   static Future<Map<String, dynamic>> inspectVideo(String uri) =>
       _invokeMap('inspectVideo', <String, Object?>{'uri': uri});
 

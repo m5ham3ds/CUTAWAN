@@ -22,6 +22,10 @@ extensions.configure<LibraryExtension> {
     }
 }
 
+dependencies {
+    implementation("androidx.work:work-runtime-ktx:2.12.0")
+}
+
 // Explicitly align AGP 9 built-in Kotlin with the Java compile target.
 kotlin {
     compilerOptions {

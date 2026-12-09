@@ -22,7 +22,7 @@ void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
   testWidgets(
-    'WorkManager coordinates pre-render stages headlessly and reuses checkpoints idempotently',
+    'WorkManager runs captioned exports headlessly and resumes idempotently',
     (tester) async {
       final completed = await tester.runAsync(() async {
         await Workmanager().initialize(cutawanWorkmanagerDispatcher);
@@ -59,7 +59,8 @@ void main() {
             durationMode: ClipDurationMode.custom,
             customMinimumSeconds: 5,
             customMaximumSeconds: 6,
-            captionsEnabled: false,
+            captionsEnabled: true,
+             captionAnimationId: 'karaoke_fill',
           ),
           now: DateTime.now().toUtc(),
         );
@@ -157,7 +158,8 @@ void main() {
           workName = ProcessingPipelineWorkScheduler.uniqueWorkName(project.id);
           final progressEvents = <String>[];
 
-          await const ProcessingPipelineWorkScheduler().scheduleAndWait(
+          final firstResult =
+              await const ProcessingPipelineWorkScheduler().scheduleAndWait(
             repository: repository,
             projectId: project.id,
             sourceSha256: sourceSha256,
@@ -174,6 +176,8 @@ void main() {
           final candidates = await repository.loadCandidates(project.id);
           final receipt = await repository.loadDiscoveryReceipt(project.id);
           final reframe = await repository.loadReframePlan(project.id);
+          final firstExportRecords = await repository.loadExportRecords(project.id);
+          final firstManifest = await repository.loadExportManifest(project.id);
 
           if (workInfo?.state != WorkState.succeeded) {
             throw StateError(
@@ -184,11 +188,14 @@ void main() {
             throw StateError('Pipeline coordinator did not persist the project.');
           }
           final savedJob = savedProject.job;
-          if (savedJob.status != ProjectJobStatus.prepared ||
-              savedJob.stage != 'pipeline_analysis_ready_for_resume' ||
-              savedJob.progress != 0.58) {
+          if (savedJob.status != ProjectJobStatus.completed ||
+              savedJob.stage != 'complete' ||
+              savedJob.progress != 1 ||
+              firstResult.exportedCount != 1 ||
+              firstResult.skippedCount != 0 ||
+              firstResult.candidatesCount != 1) {
             throw StateError(
-              'Pipeline coordinator did not persist its prepared handoff state: '
+              'The background pipeline did not finish captioning and export: '
               '${savedJob.status}/${savedJob.stage}/${savedJob.progress}.',
             );
           }
@@ -201,7 +208,12 @@ void main() {
               receipt['candidateCount'] != candidates.candidates.length ||
               receipt['executionProfileJson'] !=
                   ProcessingDiscoveryExecutionProfile.encode(profile) ||
-              reframe == null) {
+              reframe == null ||
+              firstExportRecords.length != 1 ||
+              firstManifest == null ||
+              firstManifest['exportedCount'] != 1 ||
+              firstManifest['newlyRenderedCount'] != 1 ||
+              firstManifest['reusedCount'] != 0) {
             throw StateError(
               'Pipeline coordinator did not persist all expected analysis artifacts.',
             );
@@ -264,11 +276,20 @@ void main() {
             );
           }
           if (progressEvents.isEmpty ||
-              !progressEvents.last.startsWith(
-                'pipeline_analysis_ready_for_resume:',
-              )) {
+              !progressEvents.last.startsWith('complete:')) {
             throw StateError(
-              'Pipeline coordinator did not publish its verified handoff progress.',
+              'The durable pipeline did not publish terminal completion progress.',
+            );
+          }
+          final firstExport = firstExportRecords.single;
+          if (firstExport['validated'] != true ||
+              firstExport['fullyDecodeValidated'] != true ||
+              firstExport['subtitleSrtPath'] is! String ||
+              firstExport['subtitleAssPath'] is! String ||
+              !await File(firstExport['subtitleSrtPath'] as String).exists() ||
+              !await File(firstExport['subtitleAssPath'] as String).exists()) {
+            throw StateError(
+              'The headless worker did not persist a decoded MP4 and both caption sidecars.',
             );
           }
 
@@ -284,7 +305,8 @@ void main() {
               .toList(growable: false);
           final replayProgressEvents = <String>[];
 
-          await const ProcessingPipelineWorkScheduler().scheduleAndWait(
+          final replayResult =
+              await const ProcessingPipelineWorkScheduler().scheduleAndWait(
             repository: repository,
             projectId: project.id,
             sourceSha256: sourceSha256,
@@ -301,14 +323,18 @@ void main() {
           final replayCandidates = await repository.loadCandidates(project.id);
           final replayReceipt = await repository.loadDiscoveryReceipt(project.id);
           final replayReframe = await repository.loadReframePlan(project.id);
+          final replayExportRecords = await repository.loadExportRecords(project.id);
+          final replayManifest = await repository.loadExportManifest(project.id);
 
           if (replayWorkInfo?.state != WorkState.succeeded ||
               replayProject == null ||
-              replayProject.job.status != ProjectJobStatus.prepared ||
-              replayProject.job.stage != 'pipeline_analysis_ready_for_resume' ||
-              replayProject.job.progress != 0.58) {
+              replayProject.job.status != ProjectJobStatus.completed ||
+              replayProject.job.stage != 'complete' ||
+              replayProject.job.progress != 1 ||
+              replayResult.exportedCount != 0 ||
+              replayResult.skippedCount != 1) {
             throw StateError(
-              'Idempotent pipeline replay did not reach the prepared handoff.',
+              'Idempotent replay did not reuse the completed MP4 export.',
             );
           }
           if (replayTranscript == null ||
@@ -329,6 +355,10 @@ void main() {
               jsonEncode(replayCandidates.toJson()) != candidatesSnapshot ||
               jsonEncode(replayReceipt) != discoveryReceiptSnapshot ||
               jsonEncode(replayReframe.toJson()) != reframeSnapshot ||
+              replayExportRecords.length != 1 ||
+              jsonEncode(replayExportRecords.single) != jsonEncode(firstExport) ||
+              replayManifest?['newlyRenderedCount'] != 0 ||
+              replayManifest?['reusedCount'] != 1 ||
               replayCandidateIds.length != originalCandidateIds.length ||
               replayCandidateIds.join('|') != originalCandidateIds.join('|')) {
             throw StateError(
@@ -360,11 +390,9 @@ void main() {
           };
           if (replayCheckpoints.values.any((value) => !value) ||
               replayProgressEvents.isEmpty ||
-              !replayProgressEvents.last.startsWith(
-                'pipeline_analysis_ready_for_resume:',
-              )) {
+              !replayProgressEvents.last.startsWith('complete:')) {
             throw StateError(
-              'Idempotent pipeline replay lost a checkpoint or the prepared handoff.',
+              'Idempotent pipeline replay lost a checkpoint or terminal completion.',
             );
           }
 
@@ -411,7 +439,8 @@ void main() {
             fingerprint: reprocessedTranscriptionFingerprint,
             artifactPaths: const <String>['transcript.json'],
           );
-          await const ProcessingPipelineWorkScheduler().scheduleAndWait(
+          final reprocessedResult =
+              await const ProcessingPipelineWorkScheduler().scheduleAndWait(
             repository: repository,
             projectId: project.id,
             sourceSha256: sourceSha256,
@@ -427,6 +456,8 @@ void main() {
           final reprocessedReceipt =
               await repository.loadDiscoveryReceipt(project.id);
           final reprocessedPlan = await repository.loadReframePlan(project.id);
+          final reprocessedExports = await repository.loadExportRecords(project.id);
+          final reprocessedManifest = await repository.loadExportManifest(project.id);
           final reprocessedDiscoveryFingerprint = jobs.stageFingerprint(
             sourceSha256: sourceSha256,
             stage: 'discovering',
@@ -440,8 +471,15 @@ void main() {
             ),
           );
           if (reprocessedProject == null ||
-              reprocessedProject.job.status != ProjectJobStatus.prepared ||
-              reprocessedProject.job.stage != 'pipeline_analysis_ready_for_resume' ||
+              reprocessedProject.job.status != ProjectJobStatus.completed ||
+              reprocessedProject.job.stage != 'complete' ||
+              reprocessedProject.job.progress != 1 ||
+              reprocessedResult.exportedCount != 1 ||
+              reprocessedResult.skippedCount != 0 ||
+              reprocessedExports.length != 1 ||
+              reprocessedManifest?['newlyRenderedCount'] != 1 ||
+              reprocessedManifest?['reusedCount'] != 0 ||
+              reprocessedExports.single['sha256'] == firstExport['sha256'] ||
               reprocessedSavedTranscript == null ||
               reprocessedCandidates == null ||
               reprocessedReceipt == null ||
@@ -476,8 +514,12 @@ void main() {
 
           return <String, Object?>{
             'workState': workInfo?.state.name,
-            'finalStage': savedJob.stage,
+            'finalStage': reprocessedProject.job.stage,
             'candidateCount': candidates.candidates.length,
+            'firstExportCount': firstResult.exportedCount,
+            'replayExportCount': replayResult.exportedCount,
+            'reprocessedExportCount': reprocessedResult.exportedCount,
+            'captionSidecars': true,
             'reframeSegments': reframe.shots.length,
             'checkpoints': checkpoints,
             'replayWorkState': replayWorkInfo?.state.name,

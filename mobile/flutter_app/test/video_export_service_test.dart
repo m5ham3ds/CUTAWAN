@@ -5,7 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  const channel = MethodChannel('com.cutawan.mobile/media');
+  const channel = MethodChannel('com.cutawan.mobile/media_background');
+  const activityChannel = MethodChannel('com.cutawan.mobile/media');
   final calls = <MethodCall>[];
   final expectedHash = List<String>.filled(64, 'a').join();
 
@@ -26,8 +27,7 @@ void main() {
 
   setUp(() {
     calls.clear();
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(channel, (call) async {
+    Future<Object?> handleCall(MethodCall call) async {
       calls.add(call);
       switch (call.method) {
         case 'startRender':
@@ -67,16 +67,21 @@ void main() {
         default:
           return null;
       }
-    });
+    }
+
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+      ..setMockMethodCallHandler(channel, handleCall)
+      ..setMockMethodCallHandler(activityChannel, handleCall);
   });
 
   tearDown(() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(channel, null);
+      ..setMockMethodCallHandler(channel, null)
+      ..setMockMethodCallHandler(activityChannel, null);
   });
 
   test('renders a clip and passes its crop plan to Android', () async {
-    final service = VideoExportService(channel: channel);
+    final service = VideoExportService(channel: channel, activityChannel: activityChannel);
     String? startedId;
     var progress = 0.0;
     final cropPlan = <Map<String, Object?>>[
@@ -192,7 +197,7 @@ void main() {
       return null;
     });
 
-    final service = VideoExportService(channel: channel);
+    final service = VideoExportService(channel: channel, activityChannel: activityChannel);
     final recovered = await service.consumeCompletedRender(
       renderKey: expectedHash,
     );
@@ -222,7 +227,7 @@ void main() {
   });
 
   test('rejects malformed durable render identities before parsing payloads', () async {
-    final service = VideoExportService(channel: channel);
+    final service = VideoExportService(channel: channel, activityChannel: activityChannel);
     await expectLater(
       service.consumeCompletedRender(renderKey: 'not-a-fingerprint'),
       throwsA(isA<FormatException>()),
@@ -231,7 +236,7 @@ void main() {
   });
 
   test('rejects reframe segments that do not cover the complete clip', () async {
-    final service = VideoExportService(channel: channel);
+    final service = VideoExportService(channel: channel, activityChannel: activityChannel);
     await expectLater(
       service.renderClip(
         clipId: 'clip_invalid',
@@ -256,7 +261,7 @@ void main() {
   });
 
   test('rejects visual fades that exceed the selected clip range', () async {
-    final service = VideoExportService(channel: channel);
+    final service = VideoExportService(channel: channel, activityChannel: activityChannel);
     await expectLater(service.renderClip(
       clipId: 'clip_bad_fade',
       sourceUri: 'content://media/external/video/media/42',
@@ -282,7 +287,7 @@ void main() {
   });
 
   test('rejects crop geometry with the wrong target aspect ratio', () async {
-    final service = VideoExportService(channel: channel);
+    final service = VideoExportService(channel: channel, activityChannel: activityChannel);
     await expectLater(
       service.renderClip(
         clipId: 'clip_wrong_ratio',
@@ -312,7 +317,7 @@ void main() {
   });
 
   test('rejects caption word offsets that do not match the cue text', () async {
-    final service = VideoExportService(channel: channel);
+    final service = VideoExportService(channel: channel, activityChannel: activityChannel);
     await expectLater(
       service.renderClip(
         clipId: 'clip_bad_caption',
@@ -358,7 +363,7 @@ void main() {
   });
 
   test('cancellation requests cancel the native render and release the session', () async {
-    final service = VideoExportService(channel: channel);
+    final service = VideoExportService(channel: channel, activityChannel: activityChannel);
     await expectLater(
       service.renderClip(
         clipId: 'clip_2',
@@ -380,7 +385,7 @@ void main() {
   });
 
   test('resume verification checks exact native file metadata', () async {
-    final service = VideoExportService(channel: channel);
+    final service = VideoExportService(channel: channel, activityChannel: activityChannel);
     final valid = await service.verifyExport(
       outputUri: 'content://media/external/video/media/9001',
       sha256: expectedHash,
@@ -395,7 +400,7 @@ void main() {
   });
 
   test('opens, shares and deletes validated export URIs through Android', () async {
-    final service = VideoExportService(channel: channel);
+    final service = VideoExportService(channel: channel, activityChannel: activityChannel);
     const uri = 'content://media/external/video/media/9001';
 
     expect(await service.openExport(uri), isTrue);
@@ -412,7 +417,7 @@ void main() {
   });
 
   test('rejects non-owned or unsupported export URI schemes before Android calls', () async {
-    final service = VideoExportService(channel: channel);
+    final service = VideoExportService(channel: channel, activityChannel: activityChannel);
     await expectLater(
       service.openExport('https://example.com/video.mp4'),
       throwsA(isA<FormatException>()),
@@ -437,7 +442,7 @@ void main() {
   });
 
   test('invalid export fingerprints are rejected before calling Android', () async {
-    final service = VideoExportService(channel: channel);
+    final service = VideoExportService(channel: channel, activityChannel: activityChannel);
     final valid = await service.verifyExport(
       outputUri: 'content://media/external/video/media/9001',
       sha256: 'not-a-sha256',

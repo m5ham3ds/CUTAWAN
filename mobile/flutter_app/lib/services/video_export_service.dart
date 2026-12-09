@@ -82,10 +82,16 @@ class VideoExportResult {
 }
 
 class VideoExportService {
-  VideoExportService({MethodChannel? channel})
-      : _channel = channel ?? const MethodChannel('com.cutawan.mobile/media');
+  VideoExportService({
+    MethodChannel? channel,
+    MethodChannel? activityChannel,
+  })  : _channel = channel ??
+            const MethodChannel('com.cutawan.mobile/media_background'),
+        _activityChannel = activityChannel ??
+            const MethodChannel('com.cutawan.mobile/media');
 
   final MethodChannel _channel;
+  final MethodChannel _activityChannel;
 
   Future<VideoExportResult> renderClip({
     required String clipId,
@@ -489,15 +495,19 @@ class VideoExportService {
   }
 
   Future<bool> openExport(String outputUri) =>
-      _runExportAction('openExport', outputUri);
+      _runExportAction(_activityChannel, 'openExport', outputUri);
 
   Future<bool> shareExport(String outputUri) =>
-      _runExportAction('shareExport', outputUri);
+      _runExportAction(_activityChannel, 'shareExport', outputUri);
 
   Future<bool> deleteExport(String outputUri) =>
-      _runExportAction('deleteExport', outputUri);
+      _runExportAction(_channel, 'deleteExport', outputUri);
 
-  Future<bool> _runExportAction(String method, String outputUri) async {
+  Future<bool> _runExportAction(
+    MethodChannel channel,
+    String method,
+    String outputUri,
+  ) async {
     final uri = Uri.tryParse(outputUri.trim());
     if (uri == null ||
         (uri.scheme != 'content' && uri.scheme != 'file') ||
@@ -505,7 +515,7 @@ class VideoExportService {
         (uri.scheme == 'file' && uri.path.isEmpty)) {
       throw const FormatException('Export URI is invalid or unsupported.');
     }
-    return await _channel.invokeMethod<bool>(
+    return await channel.invokeMethod<bool>(
           method,
           <String, Object?>{'outputUri': uri.toString()},
         ) ??
