@@ -142,13 +142,17 @@ it('stops a running inference on cancellation, including its Windows process tre
 
 it('overlaps independent requests with a maximum of two and reserves every request', async () => {
   configureSubscription({ ...DEFAULT_SUBSCRIPTION, provider: 'chatgpt', dailyRequestLimit: 3 })
-  mock.delay = 50
+  mock.delay = 250
   await Promise.all(['one', 'two', 'three'].map(content => subscriptionJSON([{ role: 'user', content }], schema)))
-  // Low-memory hosts intentionally keep the admission limit at one.
-  const { totalmem } = await import('node:os')
+  // Resource-constrained hosts intentionally keep the admission limit at one.
+  const { totalmem, availableParallelism } = await import('node:os')
   expect(mock.peak).toBeGreaterThanOrEqual(1)
   expect(mock.peak).toBeLessThanOrEqual(2)
-  if (totalmem() >= 8 * 1024 ** 3) expect(mock.peak).toBe(2)
+  if (totalmem() >= 8 * 1024 ** 3 && availableParallelism() >= 2) {
+    expect(mock.peak).toBe(2)
+  } else {
+    expect(mock.peak).toBe(1)
+  }
   expect(JSON.parse(await readFile(join(mock.root, 'subscription-usage.json'), 'utf8')).requests).toBe(3)
 })
 it('deduplicates simultaneous identical requests before reserving usage', async () => {
