@@ -78,7 +78,7 @@ class ProcessingPipelineWorkScheduler {
       'sourceSha256': sourceSha256,
       'expectedEngineId': expectedEngineId,
       'discoveryExecutionProfileJson': profileJson,
-      if (onlyClipId != null) 'onlyClipId': onlyClipId,
+      ...?onlyClipId == null ? null : <String, dynamic>{'onlyClipId': onlyClipId},
     };
   }
 
