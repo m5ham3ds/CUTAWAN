@@ -86,6 +86,39 @@ void main() {
     );
   });
 
+  test('late progress writes cannot overwrite terminal job state', () async {
+    final project = makeProject();
+    await repository.save(project);
+    await repository.saveJobState(
+      project.id,
+      status: ProjectJobStatus.running,
+      stage: 'rendering_clip_01',
+      progress: 0.72,
+    );
+
+    await Future.wait([
+      for (var index = 0; index < 64; index++)
+        repository.saveJobProgressIfRunning(
+          project.id,
+          stage: 'rendering_clip_01',
+          progress: 0.73 + index / 1000,
+        ),
+      repository.saveJobState(
+        project.id,
+        status: ProjectJobStatus.completed,
+        stage: 'complete',
+        progress: 1,
+        cancelRequested: false,
+      ),
+    ]);
+
+    final restored = await repository.load(project.id);
+    expect(restored, isNotNull);
+    expect(restored!.job.status, ProjectJobStatus.completed);
+    expect(restored.job.stage, 'complete');
+    expect(restored.job.progress, 1);
+  });
+
   test('cancelling a prepared job is persisted and cannot be repeated', () async {
     final project = makeProject();
     await repository.save(project);
