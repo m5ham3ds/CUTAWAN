@@ -53,7 +53,7 @@ class LocalProjectRepository {
     );
     final sequence = ++_temporaryFileSequence;
     final temporary = File(
-      '${target.path}.${pid}.${DateTime.now().microsecondsSinceEpoch}.$sequence.tmp',
+      '${target.path}.$pid.${DateTime.now().microsecondsSinceEpoch}.$sequence.tmp',
     );
 
     try {
