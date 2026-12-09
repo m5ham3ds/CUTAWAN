@@ -87,9 +87,8 @@ class ProcessingTranscriptionStageService {
           : (0.12 + 0.20 * percent / 100).clamp(0.12, 0.32).toDouble();
       pendingWrites = pendingWrites.then((_) async {
         try {
-          await _repository.saveJobState(
+          await _repository.saveJobProgressIfRunning(
             projectId,
-            status: ProjectJobStatus.running,
             stage: stage,
             progress: progress,
           );
