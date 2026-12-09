@@ -493,6 +493,43 @@ class LocalProjectRepository {
         return updated;
       });
 
+  /// Applies progress only while the project is still running. The state check
+  /// and write happen under the same per-project mutation lock so a queued
+  /// progress callback cannot overwrite a later completed/failed/cancelled job.
+  Future<CutawanProject?> saveJobProgressIfRunning(
+    String projectId, {
+    required String stage,
+    required double progress,
+  }) =>
+      _withProjectMutation(projectId, () async {
+        final project = await load(projectId);
+        if (project == null ||
+            project.job.status != ProjectJobStatus.running ||
+            project.job.cancelRequested ||
+            project.job.stage == 'complete' ||
+            stage == 'complete') {
+          return project;
+        }
+        if (!progress.isFinite || progress < 0 || progress > 1) {
+          throw const FormatException('Job progress must be between 0 and 1.');
+        }
+        final minimumProgress =
+            project.job.progress.clamp(0.0, 0.99).toDouble();
+        final value = progress.clamp(minimumProgress, 0.99).toDouble();
+        final now = DateTime.now().toUtc();
+        final updated = project.copyWith(
+          updatedAtUtc: now,
+          job: project.job.copyWith(
+            status: ProjectJobStatus.running,
+            stage: stage,
+            progress: value,
+            updatedAtUtc: now,
+          ),
+        );
+        await _writeProject(updated);
+        return updated;
+      });
+
   Future<void> saveStageCheckpoint(
     String projectId, {
     required String stage,
