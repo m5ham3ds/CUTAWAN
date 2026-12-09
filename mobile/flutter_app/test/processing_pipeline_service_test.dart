@@ -16,7 +16,6 @@ import 'package:cutawan_mobile/services/processing_pipeline_service.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  const channel = MethodChannel('com.cutawan.mobile/media');
   const backgroundChannel =
       MethodChannel('com.cutawan.mobile/media_background');
   const sourceSha = 'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc';
@@ -228,13 +227,14 @@ void main() {
         artifactPaths: ['exports/${peer.id}.json'],
       );
 
-      final nativeCalls = <MethodCall>[];
       final backgroundCalls = <MethodCall>[];
       final deletedUris = <String>[];
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(channel, (call) async {
-        nativeCalls.add(call);
+          .setMockMethodCallHandler(backgroundChannel, (call) async {
+        backgroundCalls.add(call);
         switch (call.method) {
+          case 'inspectVideo':
+            return source.toJson();
           case 'getAvailableStorageBytes':
             return 1024 * 1024 * 1024;
           case 'getCompletedRender':
@@ -287,15 +287,7 @@ void main() {
             return null;
         }
       });
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(backgroundChannel, (call) async {
-        backgroundCalls.add(call);
-        if (call.method == 'inspectVideo') return source.toJson();
-        return null;
-      });
       addTearDown(() {
-        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-            .setMockMethodCallHandler(channel, null);
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
             .setMockMethodCallHandler(backgroundChannel, null);
       });
@@ -320,12 +312,12 @@ void main() {
           contains('inspectVideo'),
         );
 
-        final startCalls = nativeCalls.where((call) => call.method == 'startRender').toList();
+        final startCalls = backgroundCalls.where((call) => call.method == 'startRender').toList();
         expect(startCalls, hasLength(1));
         expect((startCalls.single.arguments as Map)['clipId'], target.id);
 
         final verifyCalls =
-            nativeCalls.where((call) => call.method == 'verifyExport').toList();
+            backgroundCalls.where((call) => call.method == 'verifyExport').toList();
         expect(verifyCalls, hasLength(1));
         expect((verifyCalls.single.arguments as Map)['outputUri'], otherClipUri);
 
@@ -346,8 +338,6 @@ void main() {
         expect(await manifest.exists(), isTrue);
         expect((await repository.load(project.id))!.job.status, ProjectJobStatus.completed);
       } finally {
-        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-            .setMockMethodCallHandler(channel, null);
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
             .setMockMethodCallHandler(backgroundChannel, null);
         await root.delete(recursive: true);

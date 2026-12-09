@@ -82,15 +82,23 @@ void main() {
     'validated export gallery opens, shares and deletes only the selected CUTAWAN video',
     (tester) async {
       const channel = MethodChannel('com.cutawan.mobile/media');
+      const backgroundChannel =
+          MethodChannel('com.cutawan.mobile/media_background');
       final nativeCalls = <MethodCall>[];
+      final backgroundCalls = <MethodCall>[];
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(channel, (call) async {
-        nativeCalls.add(call);
-        return true;
-      });
+        ..setMockMethodCallHandler(channel, (call) async {
+          nativeCalls.add(call);
+          return true;
+        })
+        ..setMockMethodCallHandler(backgroundChannel, (call) async {
+          backgroundCalls.add(call);
+          return true;
+        });
       addTearDown(() {
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-            .setMockMethodCallHandler(channel, null);
+          ..setMockMethodCallHandler(channel, null)
+          ..setMockMethodCallHandler(backgroundChannel, null);
       });
 
       tester.view.physicalSize = const Size(320, 720);
@@ -170,7 +178,7 @@ void main() {
       await tester.tap(cleanupButton);
       await tester.pumpAndSettle();
       expect(
-        nativeCalls.any((call) =>
+        backgroundCalls.any((call) =>
             call.method == 'deleteExport' &&
             (call.arguments as Map)['outputUri'] ==
                 'content://media/external/video/media/9000'),
@@ -190,7 +198,7 @@ void main() {
       await tester.tap(find.text('حذف الملف'));
       await tester.pumpAndSettle();
 
-      expect(nativeCalls.map((call) => call.method), contains('deleteExport'));
+      expect(backgroundCalls.map((call) => call.method), contains('deleteExport'));
       expect(repository._exports[project.id], isEmpty);
       expect(find.byKey(const ValueKey('export-card-clip_gallery_1')), findsNothing);
       expect(tester.takeException(), isNull);
