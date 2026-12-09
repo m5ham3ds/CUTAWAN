@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -15,6 +16,58 @@ class LocalProjectRepository {
       : _rootDirectoryOverride = rootDirectory;
 
   final Directory? _rootDirectoryOverride;
+
+  // Project job state can be updated by several stage callbacks at once.
+  // Serialize read-modify-write operations across repository instances that
+  // share the same application-support directory and avoid a shared temp path.
+  static final Map<String, Future<void>> _projectMutationTails =
+      <String, Future<void>>{};
+  static int _temporaryFileSequence = 0;
+
+  Future<T> _withProjectMutation<T>(
+    String projectId,
+    Future<T> Function() mutation,
+  ) async {
+    final directory = await _projectsDirectory();
+    final key = '${directory.path}${Platform.pathSeparator}$projectId';
+    final previous = _projectMutationTails[key] ?? Future<void>.value();
+    final released = Completer<void>();
+    final tail = released.future;
+    _projectMutationTails[key] = tail;
+
+    await previous;
+    try {
+      return await mutation();
+    } finally {
+      released.complete();
+      if (identical(_projectMutationTails[key], tail)) {
+        _projectMutationTails.remove(key);
+      }
+    }
+  }
+
+  Future<void> _writeProject(CutawanProject project) async {
+    final directory = await _projectsDirectory();
+    final target = File(
+      '${directory.path}${Platform.pathSeparator}${project.id}.json',
+    );
+    final sequence = ++_temporaryFileSequence;
+    final temporary = File(
+      '${target.path}.${pid}.${DateTime.now().microsecondsSinceEpoch}.$sequence.tmp',
+    );
+
+    try {
+      await temporary.writeAsString(
+        jsonEncode(project.toJson()),
+        flush: true,
+      );
+      await temporary.rename(target.path);
+    } finally {
+      if (await temporary.exists()) {
+        await temporary.delete();
+      }
+    }
+  }
 
   Future<Directory> _projectsDirectory() async {
     final root = _rootDirectoryOverride ??
@@ -37,16 +90,10 @@ class LocalProjectRepository {
     if (validationError != null) {
       throw FormatException(validationError);
     }
-    final directory = await _projectsDirectory();
-    final target = File(
-      '${directory.path}${Platform.pathSeparator}${project.id}.json',
+    await _withProjectMutation(
+      project.id,
+      () => _writeProject(project),
     );
-    final temporary = File('${target.path}.tmp');
-    await temporary.writeAsString(
-      jsonEncode(project.toJson()),
-      flush: true,
-    );
-    await temporary.rename(target.path);
   }
 
   Future<CutawanProject?> load(String projectId) async {
@@ -82,43 +129,45 @@ class LocalProjectRepository {
     return projects;
   }
 
-  Future<CutawanProject> cancelJob(String projectId) async {
-    final project = await load(projectId);
-    if (project == null) {
-      throw StateError('Project not found: $projectId');
-    }
-    if (!project.job.canCancel) {
-      throw StateError('This job can no longer be cancelled.');
-    }
-    final now = DateTime.now().toUtc();
-    final updated = project.copyWith(
-      updatedAtUtc: now,
-      job: project.job.copyWith(
-        status: ProjectJobStatus.cancelled,
-        stage: 'cancelled_by_user',
-        cancelRequested: true,
-        updatedAtUtc: now,
-      ),
-    );
-    await save(updated);
-    return updated;
-  }
+  Future<CutawanProject> cancelJob(String projectId) =>
+      _withProjectMutation(projectId, () async {
+        final project = await load(projectId);
+        if (project == null) {
+          throw StateError('Project not found: $projectId');
+        }
+        if (!project.job.canCancel) {
+          throw StateError('This job can no longer be cancelled.');
+        }
+        final now = DateTime.now().toUtc();
+        final updated = project.copyWith(
+          updatedAtUtc: now,
+          job: project.job.copyWith(
+            status: ProjectJobStatus.cancelled,
+            stage: 'cancelled_by_user',
+            cancelRequested: true,
+            updatedAtUtc: now,
+          ),
+        );
+        await _writeProject(updated);
+        return updated;
+      });
 
   Future<CutawanProject> refreshSource(
     String projectId,
     VideoAssetMetadata source,
-  ) async {
-    final project = await load(projectId);
-    if (project == null) {
-      throw StateError('Project not found: $projectId');
-    }
-    final updated = project.copyWith(
-      source: source,
-      updatedAtUtc: DateTime.now().toUtc(),
-    );
-    await save(updated);
-    return updated;
-  }
+  ) =>
+      _withProjectMutation(projectId, () async {
+        final project = await load(projectId);
+        if (project == null) {
+          throw StateError('Project not found: $projectId');
+        }
+        final updated = project.copyWith(
+          source: source,
+          updatedAtUtc: DateTime.now().toUtc(),
+        );
+        await _writeProject(updated);
+        return updated;
+      });
 
   Future<Directory> _artifactDirectory(String projectId) async {
     _validateId(projectId);
@@ -394,20 +443,22 @@ class LocalProjectRepository {
 
   Future<void> delete(String projectId) async {
     _validateId(projectId);
-    final directory = await _projectsDirectory();
-    final file = File(
-      '${directory.path}${Platform.pathSeparator}$projectId.json',
-    );
-    if (await file.exists()) {
-      await file.delete();
-    }
-    final artifacts = Directory(
-      '${directory.path}${Platform.pathSeparator}artifacts'
-      '${Platform.pathSeparator}$projectId',
-    );
-    if (await artifacts.exists()) {
-      await artifacts.delete(recursive: true);
-    }
+    await _withProjectMutation(projectId, () async {
+      final directory = await _projectsDirectory();
+      final file = File(
+        '${directory.path}${Platform.pathSeparator}$projectId.json',
+      );
+      if (await file.exists()) {
+        await file.delete();
+      }
+      final artifacts = Directory(
+        '${directory.path}${Platform.pathSeparator}artifacts'
+        '${Platform.pathSeparator}$projectId',
+      );
+      if (await artifacts.exists()) {
+        await artifacts.delete(recursive: true);
+      }
+    });
   }
 
 
@@ -417,29 +468,30 @@ class LocalProjectRepository {
     String? stage,
     double? progress,
     bool? cancelRequested,
-  }) async {
-    final project = await load(projectId);
-    if (project == null) {
-      throw StateError('Project not found: $projectId');
-    }
-    final value = progress ?? project.job.progress;
-    if (!value.isFinite || value < 0 || value > 1) {
-      throw const FormatException('Job progress must be between 0 and 1.');
-    }
-    final now = DateTime.now().toUtc();
-    final updated = project.copyWith(
-      updatedAtUtc: now,
-      job: project.job.copyWith(
-        status: status,
-        stage: stage,
-        progress: value,
-        cancelRequested: cancelRequested,
-        updatedAtUtc: now,
-      ),
-    );
-    await save(updated);
-    return updated;
-  }
+  }) =>
+      _withProjectMutation(projectId, () async {
+        final project = await load(projectId);
+        if (project == null) {
+          throw StateError('Project not found: $projectId');
+        }
+        final value = progress ?? project.job.progress;
+        if (!value.isFinite || value < 0 || value > 1) {
+          throw const FormatException('Job progress must be between 0 and 1.');
+        }
+        final now = DateTime.now().toUtc();
+        final updated = project.copyWith(
+          updatedAtUtc: now,
+          job: project.job.copyWith(
+            status: status,
+            stage: stage,
+            progress: value,
+            cancelRequested: cancelRequested,
+            updatedAtUtc: now,
+          ),
+        );
+        await _writeProject(updated);
+        return updated;
+      });
 
   Future<void> saveStageCheckpoint(
     String projectId, {
