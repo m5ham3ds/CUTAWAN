@@ -351,18 +351,44 @@ void main() {
           final replayCandidateIds = replayCandidates.candidates
               .map((candidate) => candidate.id)
               .toList(growable: false);
-          if (jsonEncode(replayTranscript.toJson()) != transcriptSnapshot ||
-              jsonEncode(replayCandidates.toJson()) != candidatesSnapshot ||
-              jsonEncode(replayReceipt) != discoveryReceiptSnapshot ||
-              jsonEncode(replayReframe.toJson()) != reframeSnapshot ||
-              replayExportRecords.length != 1 ||
-              jsonEncode(replayExportRecords.single) != jsonEncode(firstExport) ||
-              replayManifest?['newlyRenderedCount'] != 0 ||
-              replayManifest?['reusedCount'] != 1 ||
-              replayCandidateIds.length != originalCandidateIds.length ||
-              replayCandidateIds.join('|') != originalCandidateIds.join('|')) {
+          final replayDifferences = <String>[];
+          if (jsonEncode(replayTranscript.toJson()) != transcriptSnapshot) {
+            replayDifferences.add('transcript_changed');
+          }
+          if (jsonEncode(replayCandidates.toJson()) != candidatesSnapshot) {
+            replayDifferences.add('candidates_changed');
+          }
+          if (jsonEncode(replayReceipt) != discoveryReceiptSnapshot) {
+            replayDifferences.add('discovery_receipt_changed');
+          }
+          if (jsonEncode(replayReframe.toJson()) != reframeSnapshot) {
+            replayDifferences.add('reframe_plan_changed');
+          }
+          if (replayExportRecords.length != 1) {
+            replayDifferences.add('export_record_count=${replayExportRecords.length}');
+          } else if (jsonEncode(replayExportRecords.single) !=
+              jsonEncode(firstExport)) {
+            replayDifferences.add('export_record_changed');
+          }
+          if (replayManifest?['newlyRenderedCount'] != 0) {
+            replayDifferences.add(
+              'manifest_newlyRenderedCount=${replayManifest?['newlyRenderedCount']}',
+            );
+          }
+          if (replayManifest?['reusedCount'] != 1) {
+            replayDifferences.add(
+              'manifest_reusedCount=${replayManifest?['reusedCount']}',
+            );
+          }
+          if (replayCandidateIds.length != originalCandidateIds.length) {
+            replayDifferences.add('candidate_id_count_changed');
+          } else if (replayCandidateIds.join('|') !=
+              originalCandidateIds.join('|')) {
+            replayDifferences.add('candidate_ids_changed');
+          }
+          if (replayDifferences.isNotEmpty) {
             throw StateError(
-              'Idempotent pipeline replay rewrote or duplicated persisted artifacts.',
+              'Idempotent pipeline replay failed: ${replayDifferences.join(', ')}.',
             );
           }
 
