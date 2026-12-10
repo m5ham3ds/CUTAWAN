@@ -8,6 +8,7 @@ import 'package:cutawan_mobile/screens/features/dashboard_page.dart';
 import 'package:cutawan_mobile/screens/features/settings_page.dart';
 import 'package:cutawan_mobile/screens/home_shell/models_page.dart';
 import 'package:cutawan_mobile/services/ai_model_gateway.dart';
+import 'package:cutawan_mobile/services/ai_model_library_store.dart';
 import 'package:cutawan_mobile/services/app_preferences_store.dart';
 import 'package:cutawan_mobile/services/device_acceptance_service.dart';
 import 'package:cutawan_mobile/theme/cutawan_theme.dart';
@@ -323,4 +324,120 @@ void main() {
     semantics.dispose();
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('Settings reduced-motion SwitchListTile focus goldens',
+      (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final semantics = tester.ensureSemantics();
+    final store = AppPreferencesStore.inMemory();
+    addTearDown(store.dispose);
+
+    for (final variant in _focusVariants) {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: variant.theme,
+          home: Directionality(
+            textDirection: variant.direction,
+            child: RepaintBoundary(
+              key: const ValueKey('focused-page-golden'),
+              child: SettingsPage(
+                store: store,
+                onDiagnostics: () {},
+                onModels: () {},
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      final target = find.byKey(const ValueKey('settings-reduce-motion'));
+      await tester.scrollUntilVisible(
+        target,
+        220,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pump();
+      await _expectFocusedGolden(
+        tester,
+        fileName: 'focus-settings-reduce-motion-${variant.name}',
+        target: target,
+      );
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+    semantics.dispose();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Models Center category FilterChip focus goldens',
+      (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final semantics = tester.ensureSemantics();
+
+    final library = AiModelLibraryStore.inMemory();
+    await library.upsert(
+      AiModelChoice.fromPublicCatalog(
+        'cutawan-focus-image-model',
+        <String, Object?>{
+          'name': 'Focus image model',
+          'modalities': <String, Object?>{
+            'input': <String>['text'],
+            'output': <String>['image'],
+          },
+        },
+        AiProviderId.openAi,
+      ),
+      source: 'public_catalog',
+    );
+
+    final credentials = AiCredentialStore(
+      storage: _MemoryCredentialStorage(),
+    );
+    for (final variant in _focusVariants) {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: variant.theme,
+          home: Directionality(
+            textDirection: variant.direction,
+            child: RepaintBoundary(
+              key: const ValueKey('focused-page-golden'),
+              child: ModelsPage(
+                modelLibrary: library,
+                credentials: credentials,
+                checkWhisperInstalled: () async => false,
+                checkQwenInstalled: () async => false,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final label = find.text('توليد الصور');
+      await tester.scrollUntilVisible(
+        label,
+        220,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pump();
+      final target = find.ancestor(
+        of: label,
+        matching: find.byType(FilterChip),
+      ).first;
+      await _expectFocusedGolden(
+        tester,
+        fileName: 'focus-models-filter-chip-${variant.name}',
+        target: target,
+      );
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+    semantics.dispose();
+    expect(tester.takeException(), isNull);
+  });
+
 }
