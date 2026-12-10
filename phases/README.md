@@ -1,9 +1,10 @@
 # CUTAWAN Mobile — canonical phase register
 
-**Last synchronized:** 2026-12-10  
+**Last synchronized:** 2026-12-10 (after Android #730 / Root CI #831)  
 **Repository:** `m5ham3ds/CUTAWAN`  
 **Authoritative branch:** `main` only  
-**Current mobile app-code SHA:** `45d6d2e8d4b8569950edf8a162d9d1b45b8ec8e5`
+**Current repository head:** `06535dfea1f0df922c6d3faedc2d5c5772b71d5c` (golden images committed by Android workflow)  
+**Latest Android test/build SHA:** `de9f1b258ab0aa8410cb182331ee73dea80b60bd`
 
 This is the current source of truth for the ten-phase CUTAWAN Mobile plan. The active product target is the native Flutter Android app in `mobile/flutter_app/`. The repository also contains a legacy/reference Electron desktop application; the repository's `AGENTS.md` says not to treat that desktop tree as the mobile product or modify it as part of mobile work. Historical implementation notes remain intact; the current register and newest dated records supersede older status snapshots.
 
@@ -11,18 +12,17 @@ This is the current source of truth for the ten-phase CUTAWAN Mobile plan. The a
 
 | Check | Current verified result |
 |---|---|
-| Repository / branch | `main` only; latest documentation head is `880a02de23d945b38e68e8373d2f62a0871af421`; latest app-code/build SHA remains `45d6d2e8d4b8569950edf8a162d9d1b45b8ec8e5`. |
-| Android [#729](https://github.com/m5ham3ds/CUTAWAN/actions/runs/48457606233) | **Success** on the current SHA. Format, strict Analyze, Flutter tests, ARM64 debug APK build, Media3 parity, WorkManager discovery/media bridge, ordinary process-death recovery and explicit Force Stop/manual-relaunch recovery all passed. |
-| Root CI [#828](https://github.com/m5ham3ds/CUTAWAN/actions/runs/48580081275) | **Success** on the latest documentation head: checks, offline media pipeline, Xvfb UI smoke and packaged Apple Silicon inference/export all passed. |
-| Branch Policy [#478](https://github.com/m5ham3ds/CUTAWAN/actions/runs/48580081419) | **Success** on the latest documentation head; verified `main` is the only branch. |
-| Release [#815](https://github.com/m5ham3ds/CUTAWAN/actions/runs/48457606165) | Skipped as expected. No signed production release was requested or published. |
-| ARM64 debug APK | [Artifact 16360803784](https://github.com/m5ham3ds/CUTAWAN/actions/runs/48457606233/artifacts/16360803784), 63,889,760 bytes; exactly `arm64-v8a`, 10 unique native libraries and no duplicate basenames. This is a debug CI artifact, not a production-signed release. |
-| Flutter coverage | [Artifact 16359474653](https://github.com/m5ham3ds/CUTAWAN/actions/runs/48457606233/artifacts/16359474653). |
-| Production signing / update safety | **Not accepted.** No owner-controlled release keystore and approved certificate fingerprint were supplied; update-over-install has not been proven. Never uninstall an app containing local projects or credentials as a signing workaround. |
+| Repository / branch | main only. Current head: 06535dfea1f0df922c6d3faedc2d5c5772b71d5c; Branch Policy #481 passed on the preceding code/test SHA and the current GitHub branch listing contains only main. |
+| Android [#730](https://github.com/m5ham3ds/CUTAWAN/actions/runs/48599868588) | **Success** on test/build SHA de9f1b258ab0aa8410cb182331ee73dea80b60bd. Format, strict Analyze, **368/368 Flutter tests**, ARM64 debug APK, preview/export parity (24/24), WorkManager headless discovery/media bridge, full caption/export, ordinary process-death recovery, explicit Force Stop/manual-relaunch recovery and package ABI checks all passed. The run also refreshed and committed the four new SwitchListTile/FilterChip focus goldens to main. |
+| Root CI [#831](https://github.com/m5ham3ds/CUTAWAN/actions/runs/48599869018) | **Success**: checks, offline media pipeline, Xvfb UI smoke and Apple Silicon packaging all passed. |
+| Branch Policy [#481](https://github.com/m5ham3ds/CUTAWAN/actions/runs/48599869139) | **Success** on main; current branch listing after the workflow-generated golden commit still contains only main. |
+| ARM64 debug APK | [Artifact 16431937308](https://github.com/m5ham3ds/CUTAWAN/actions/runs/48599868588/artifacts/16431937308), 63,902,319 bytes; archive SHA-256 e259e81926a21dfb23c8cdadbff4d2ab0cd59dc042d15e35e641b141c52e35e2. Exactly arm64-v8a, 10 unique native libraries, no duplicate basenames, GGML runtime libraries present. Debug CI artifact only, not a production-signed distributable. |
+| Flutter coverage | [Artifact 16430356908](https://github.com/m5ham3ds/CUTAWAN/actions/runs/48599868588/artifacts/16430356908), 31,751 bytes. |
+| Refreshed page/focus goldens | [Artifact 16431735291](https://github.com/m5ham3ds/CUTAWAN/actions/runs/48599868588/artifacts/16431735291), 729,933 bytes. Four new focus goldens were committed in 06535dfea1f0df922c6d3faedc2d5c5772b71d5c. |
+| Root CI artifacts | smoke-screenshots and mac-package-check uploaded in Root CI #831. |
+| Production signing / update safety | **Not accepted.** The signed-release lane was skipped because owner-controlled keystore secrets and the approved certificate fingerprint are not configured. Do not update or uninstall an installed app as a workaround. |
 
-The automated end-to-end WorkManager execution, completed-run idempotent reuse, ordinary process-death recovery and Force Stop/manual-relaunch recovery are recorded in [the December 10 lifecycle acceptance report](PHASE-08-END-TO-END-WORKMANAGER-RECOVERY-2026-12-10.md) and [the Phase 8 pipeline update](08-end-to-end-pipeline-and-export.md). The December 8 coordinator report remains a historical implementation snapshot. Emulator results close automated lifecycle gates only; Phase 8 and its physical-device checklist remain open.
-
-The documentation-only head `880a02d` was also checked by Root CI #828 and Branch Policy #478; both passed. The app-code path has not changed since Android #729 on `45d6d2e`, so that ARM64/emulator result remains the current Android build evidence. Earlier Root CI runs #824–#826 had their Apple Silicon packaging job cancelled by overlapping newer pushes; their other executed jobs passed, and the complete later runs #827 and #828 both passed.
+Android #730 used a deterministic test fixture and a pre-seeded word-timed transcript. Its emulator lifecycle results are accepted automated coverage, not proof of fresh speech quality or physical-device behavior. The Phase 8 and Phase 9 physical checklists remain open.
 
 ## Historical CI snapshot — 2026-12-03 (superseded)
 
