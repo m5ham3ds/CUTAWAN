@@ -7,6 +7,8 @@ import android.content.Intent
 import android.app.PendingIntent
 import android.content.pm.ServiceInfo
 import android.os.Build
+import android.os.SystemClock
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.work.Data
 import androidx.work.ForegroundInfo
@@ -53,6 +55,7 @@ class NativeRenderWorker(
                 request = request,
                 onProgress = { progress ->
                     val value = progress.coerceIn(0, 100)
+                    pauseAtNativeRenderForProcessDeathTest(request, projectId, value)
                     setProgressAsync(Data.Builder().putInt(KEY_PROGRESS, value).build())
                     setForegroundAsync(foregroundInfo(value, projectId))
                 },
@@ -79,6 +82,60 @@ class NativeRenderWorker(
             Result.failure(errorData(error.message ?: "Render was cancelled."))
         } catch (error: Throwable) {
             Result.failure(errorData(error.message ?: "Background video export failed."))
+        }
+    }
+
+
+    /**
+     * Debug-only integration gate used by the emulator process-death harness.
+     * The test arms a private marker, lets Media3 begin a real export, then
+     * crashes this process with adb "am crash" (not force-stop). WorkManager
+     * must restart the same durable render request after the app is relaunched.
+     */
+    private fun pauseAtNativeRenderForProcessDeathTest(
+        request: Map<String, Any?>,
+        projectId: String,
+        progress: Int,
+    ) {
+        if (!BuildConfig.DEBUG || request["processDeathTest"] != true || progress < 5) {
+            return
+        }
+        val marker = File(applicationContext.filesDir, PROCESS_DEATH_TEST_MARKER)
+        if (!marker.isFile) return
+        val state = JSONObject(marker.readText())
+        if (state.optString("projectId") != projectId) return
+        val expiresAt = state.optLong("expiresAtEpochMs", 0L)
+        if (expiresAt <= System.currentTimeMillis()) {
+            throw IllegalStateException("The native process-death test marker expired.")
+        }
+
+        when (state.optString("nativeRenderState")) {
+            "armed" -> {
+                state.put("nativeRenderState", "paused")
+                marker.writeText(state.toString())
+                Log.i(
+                    PROCESS_DEATH_TEST_TAG,
+                    "CUTAWAN_PROCESS_DEATH_NATIVE_READY:$projectId:$progress",
+                )
+                val deadline = SystemClock.elapsedRealtime() + PROCESS_DEATH_TEST_TIMEOUT_MS
+                while (SystemClock.elapsedRealtime() < deadline) {
+                    if (isStopped || Thread.currentThread().isInterrupted) {
+                        throw InterruptedException("Native render process-death gate was stopped.")
+                    }
+                    Thread.sleep(200L)
+                }
+                throw IllegalStateException(
+                    "The emulator did not crash the app during the native render process-death gate.",
+                )
+            }
+            "paused" -> {
+                state.put("nativeRenderState", "resumed")
+                marker.writeText(state.toString())
+                Log.i(
+                    PROCESS_DEATH_TEST_TAG,
+                    "CUTAWAN_PROCESS_DEATH_NATIVE_RESUMED:$projectId:$progress",
+                )
+            }
         }
     }
 
@@ -170,6 +227,9 @@ class NativeRenderWorker(
         const val KEY_RESULT_JSON = "resultJson"
         const val KEY_ERROR = "error"
         const val KEY_PROGRESS = "progress"
+        private const val PROCESS_DEATH_TEST_MARKER = "cutawan-process-death-test.json"
+        private const val PROCESS_DEATH_TEST_TAG = "CutawanProcessDeath"
+        private const val PROCESS_DEATH_TEST_TIMEOUT_MS = 180_000L
         private const val CHANNEL_ID = "cutawan_video_exports"
         private const val NOTIFICATION_ID = 4109
     }

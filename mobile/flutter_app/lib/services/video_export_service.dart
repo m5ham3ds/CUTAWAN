@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import 'processing_job_service.dart';
@@ -168,6 +169,9 @@ class VideoExportService {
         'captionStyle': captionStyle,
         'captionAnimationId': captionAnimationId,
         'outputPath': outputPath,
+        if (kDebugMode &&
+            const bool.fromEnvironment('CUTAWAN_PROCESS_DEATH_TEST'))
+          'processDeathTest': true,
       },
     );
     final renderId = start?['renderId'];

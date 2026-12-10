@@ -110,7 +110,72 @@ if timeout 15m flutter test integration_test/processing_pipeline_workmanager_tes
   echo "WorkManager full caption/export project pipeline integration test completed."
 else
   test_status=$?
-  echo "WorkManager caption/export project pipeline failed; collecting worker and emulator diagnostics."
+  exit "$test_status"
+fi
+
+# Simulate abrupt app-process death while a real native Media3 WorkManager
+# export is active. This is intentionally "am crash", not "am force-stop":
+# Android's force-stop state is a separate Phase 8 acceptance case.
+PROCESS_DEATH_LOG="$(mktemp)"
+(
+  timeout 180s flutter test integration_test/processing_pipeline_process_death_test.dart -d emulator-5554 --reporter expanded --dart-define=CUTAWAN_DISABLE_INTRO=true --dart-define=CUTAWAN_PROCESS_DEATH_TEST=true
+) >"$PROCESS_DEATH_LOG" 2>&1 &
+PROCESS_DEATH_TEST_PID=$!
+PROCESS_DEATH_READY=0
+for attempt in $(seq 1 180); do
+  if adb -s emulator-5554 logcat -d -v threadtime | grep -Fq "CUTAWAN_PROCESS_DEATH_NATIVE_READY:"; then
+    PROCESS_DEATH_READY=1
+    break
+  fi
+  if ! kill -0 "$PROCESS_DEATH_TEST_PID" 2>/dev/null; then
+    break
+  fi
+  sleep 1
+done
+if [[ "$PROCESS_DEATH_READY" != "1" ]]; then
+  echo "Native Media3 process-death gate was not reached; refusing to claim process-death coverage." >&2
+  cat "$PROCESS_DEATH_LOG" || true
+  adb -s emulator-5554 logcat -d -v threadtime | grep -E -i "CutawanProcessDeath|WorkManager|WorkerWrapper|AndroidRuntime|FATAL EXCEPTION|Media3|MediaCodec|cutawan" | tail -n 260 || true
+  kill "$PROCESS_DEATH_TEST_PID" 2>/dev/null || true
+  wait "$PROCESS_DEATH_TEST_PID" 2>/dev/null || true
+  rm -f "$PROCESS_DEATH_LOG"
+  exit 1
+fi
+
+if ! adb -s emulator-5554 shell am crash com.m5ham3ds.cutawan_mobile; then
+  echo "Android could not crash the CUTAWAN process for the process-death acceptance test." >&2
+  cat "$PROCESS_DEATH_LOG" || true
+  kill "$PROCESS_DEATH_TEST_PID" 2>/dev/null || true
+  wait "$PROCESS_DEATH_TEST_PID" 2>/dev/null || true
+  rm -f "$PROCESS_DEATH_LOG"
+  exit 1
+fi
+
+# The first Flutter test loses its app VM because the app process was deliberately
+# crashed. Reap only the host-side test command; Android app data and WorkManager
+# records remain on the emulator for the recovery invocation below.
+for attempt in $(seq 1 30); do
+  if ! kill -0 "$PROCESS_DEATH_TEST_PID" 2>/dev/null; then break; fi
+  sleep 1
+done
+if kill -0 "$PROCESS_DEATH_TEST_PID" 2>/dev/null; then
+  kill "$PROCESS_DEATH_TEST_PID" 2>/dev/null || true
+fi
+wait "$PROCESS_DEATH_TEST_PID" 2>/dev/null || true
+
+if timeout 15m flutter test integration_test/processing_pipeline_process_death_test.dart -d emulator-5554 --reporter expanded --dart-define=CUTAWAN_DISABLE_INTRO=true --dart-define=CUTAWAN_PROCESS_DEATH_TEST=true; then
+  echo "WorkManager and Media3 recovered the same export after abrupt process death; the replay produced no duplicate."
+else
+  test_status=$?
+  echo "Process-death recovery integration failed; collecting worker, completion-store and emulator diagnostics."
+  cat "$PROCESS_DEATH_LOG" || true
+  adb -s emulator-5554 logcat -d -v threadtime | grep -E -i "CutawanProcessDeath|WorkManager|WorkerWrapper|AndroidRuntime|FATAL EXCEPTION|Media3|MediaCodec|NativeRender|cutawan" | tail -n 360 || true
+  adb -s emulator-5554 shell dumpsys jobscheduler | grep -A 8 -B 3 -i cutawan | tail -n 180 || true
+  adb -s emulator-5554 shell dumpsys activity services | grep -A 8 -B 3 -i cutawan | tail -n 180 || true
+  rm -f "$PROCESS_DEATH_LOG"
+  exit "$test_status"
+fi
+rm -f "$PROCESS_DEATH_LOG"
   adb -s emulator-5554 logcat -d -v threadtime | grep -E -i "WorkManager|WorkerWrapper|cutawan|AndroidRuntime|FATAL EXCEPTION|PlatformException|channel-error|ForegroundService|MediaCodec|MediaExtractor|processing.pipeline" | tail -n 320 || true
   adb -s emulator-5554 shell dumpsys jobscheduler | grep -A 8 -B 3 -i cutawan | tail -n 160 || true
   adb -s emulator-5554 shell dumpsys activity services | grep -A 8 -B 3 -i cutawan | tail -n 160 || true
