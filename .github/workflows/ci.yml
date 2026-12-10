@@ -45,6 +45,10 @@ jobs:
           path: .tmp/mac-package-check/
   checks:
     runs-on: ubuntu-latest
+    # Linux CI runners are CPU-only. ONNX Runtime bundles its CPU binaries;
+    # skip the optional CUDA/TensorRT NuGet download during npm postinstall.
+    env:
+      ONNXRUNTIME_NODE_INSTALL: skip
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -58,6 +62,9 @@ jobs:
   pipeline:
     name: offline pipeline test (ffmpeg, captions, renders)
     runs-on: ubuntu-latest
+    # The offline pipeline uses the bundled CPU provider, not Linux CUDA.
+    env:
+      ONNXRUNTIME_NODE_INSTALL: skip
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -69,6 +76,9 @@ jobs:
   smoke:
     name: UI smoke test (Xvfb screenshots)
     runs-on: ubuntu-latest
+    # Xvfb smoke uses CPU inference; avoid fetching optional CUDA/TensorRT.
+    env:
+      ONNXRUNTIME_NODE_INSTALL: skip
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
