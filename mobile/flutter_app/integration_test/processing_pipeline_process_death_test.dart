@@ -22,19 +22,30 @@ import 'package:cutawan_mobile/services/processing_workmanager_dispatcher.dart';
 const _processDeathTestEnabled = bool.fromEnvironment(
   'CUTAWAN_PROCESS_DEATH_TEST',
 );
-const _engineId = 'test-seeded-transcript-process-death-v1';
-const _markerFileName = 'cutawan-process-death-test.json';
+const _forceStopTestEnabled = bool.fromEnvironment(
+  'CUTAWAN_FORCE_STOP_TEST',
+);
+const _lifecycleTestEnabled =
+    _processDeathTestEnabled || _forceStopTestEnabled;
+const _lifecycleMode = _forceStopTestEnabled ? 'force_stop' : 'process_death';
+const _engineId = _forceStopTestEnabled
+    ? 'test-seeded-transcript-force-stop-v1'
+    : 'test-seeded-transcript-process-death-v1';
+const _markerFileName = 'cutawan-native-lifecycle-test.json';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
   testWidgets(
-    'WorkManager and Media3 resume one export after abrupt app process death',
+    _forceStopTestEnabled
+        ? 'WorkManager and Media3 resume one export after explicit Android Force Stop'
+        : 'WorkManager and Media3 resume one export after abrupt app process death',
     (tester) async {
       final result = await tester.runAsync(() async {
-        if (!_processDeathTestEnabled) {
+        if (!_lifecycleTestEnabled ||
+            _processDeathTestEnabled == _forceStopTestEnabled) {
           throw StateError(
-            'This integration must run with CUTAWAN_PROCESS_DEATH_TEST=true.',
+            'Run exactly one lifecycle mode: CUTAWAN_PROCESS_DEATH_TEST or CUTAWAN_FORCE_STOP_TEST.',
           );
         }
         await Workmanager().initialize(cutawanWorkmanagerDispatcher);
@@ -48,14 +59,15 @@ void main() {
 
         // First invocation creates and queues the deterministic project. The
         // native WorkManager worker pauses only after Media3 has begun rendering.
-        // The host script then crashes the app process and runs this test again.
+        // The host script then performs exactly one selected lifecycle action
+        // (ordinary crash OR explicit Force Stop), relaunches, and runs this test again.
         if (!await marker.exists()) {
           final asset = await rootBundle.load(
             'assets/testdata/pipeline-coordinator-workmanager.mp4',
           );
           final fixture = File(
             '${supportDirectory.path}${Platform.pathSeparator}'
-            'cutawan-process-death-fixture.mp4',
+            'cutawan-native-lifecycle-fixture.mp4',
           );
           await fixture.writeAsBytes(asset.buffer.asUint8List(), flush: true);
 
@@ -131,6 +143,7 @@ void main() {
           await marker.writeAsString(
             jsonEncode(<String, Object?>{
               'schemaVersion': 1,
+              'lifecycleMode': _lifecycleMode,
               'projectId': project.id,
               'sourceSha256': sourceSha256,
               'expectedEngineId': _engineId,
@@ -151,20 +164,21 @@ void main() {
             discoveryExecutionProfile: profile,
           );
           throw StateError(
-            'The process-death gate was not reached; the first pipeline run completed unexpectedly.',
+            'The $_lifecycleMode gate was not reached; the first pipeline run completed unexpectedly.',
           );
         }
 
         final decoded = jsonDecode(await marker.readAsString());
         if (decoded is! Map<String, dynamic> ||
             decoded['schemaVersion'] != 1 ||
+            decoded['lifecycleMode'] != _lifecycleMode ||
             decoded['projectId'] is! String ||
             decoded['sourceSha256'] is! String ||
             decoded['expectedEngineId'] != _engineId ||
             decoded['discoveryExecutionProfile'] is! Map ||
             decoded['fixturePath'] is! String ||
             decoded['nativeRenderState'] is! String) {
-          throw const FormatException('Process-death recovery marker is malformed.');
+          throw const FormatException('Native lifecycle recovery marker is malformed.');
         }
         final projectId = decoded['projectId'] as String;
         final sourceSha256 = decoded['sourceSha256'] as String;
@@ -173,11 +187,11 @@ void main() {
         );
         final project = await repository.load(projectId);
         if (project == null) {
-          throw StateError('The process-death project was not persisted.');
+          throw StateError('The $_lifecycleMode project was not persisted.');
         }
         if (DateTime.now().millisecondsSinceEpoch >
             (decoded['expiresAtEpochMs'] as num).toInt()) {
-          throw StateError('The process-death recovery marker expired.');
+          throw StateError('The $_lifecycleMode recovery marker expired.');
         }
 
         final recoveryResult =
@@ -200,7 +214,7 @@ void main() {
         final manifest = await repository.loadExportManifest(projectId);
         if (recoveredMarker['nativeRenderState'] != 'resumed') {
           throw StateError(
-            'Media3 did not resume the same durable native render after process death: '
+            'Media3 did not resume the same durable native render after $_lifecycleMode: '
             '${recoveredMarker['nativeRenderState']}.',
           );
         }
@@ -316,7 +330,7 @@ void main() {
         };
         if (checkpoints.values.any((value) => !value)) {
           throw StateError(
-            'One or more process-death recovery checkpoints were lost: $checkpoints',
+            'One or more $_lifecycleMode recovery checkpoints were lost: $checkpoints',
           );
         }
 

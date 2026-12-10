@@ -180,3 +180,117 @@ else
   exit "$test_status"
 fi
 rm -f "$PROCESS_DEATH_LOG" "$PROCESS_DEATH_LOGCAT"
+
+# Explicit Android Force Stop is a separate acceptance case from "am crash".
+# The same WorkManager/Media3 render is paused after native export has begun;
+# Android then force-stops the package. We verify its process is gone, explicitly
+# relaunch the app with the launcher, and rerun the same durable project test.
+FORCE_STOP_LOG="$(mktemp)"
+FORCE_STOP_LOGCAT="$(mktemp)"
+adb -s emulator-5554 logcat -c
+timeout 180s flutter test integration_test/processing_pipeline_process_death_test.dart -d emulator-5554 --reporter expanded --dart-define=CUTAWAN_DISABLE_INTRO=true --dart-define=CUTAWAN_FORCE_STOP_TEST=true >"$FORCE_STOP_LOG" 2>&1 &
+FORCE_STOP_TEST_PID=$!
+FORCE_STOP_READY=0
+for attempt in $(seq 1 120); do
+  adb -s emulator-5554 logcat -d -v threadtime >"$FORCE_STOP_LOGCAT" 2>&1 || true
+  if grep -Fq "CUTAWAN_FORCE_STOP_NATIVE_READY:" "$FORCE_STOP_LOGCAT"; then
+    FORCE_STOP_READY=1
+    break
+  fi
+  if ! kill -0 "$FORCE_STOP_TEST_PID" 2>/dev/null; then
+    break
+  fi
+  sleep 1
+done
+if [[ "$FORCE_STOP_READY" != "1" ]]; then
+  echo "Native Media3 Force Stop gate was not reached; refusing to claim Force Stop coverage." >&2
+  cat "$FORCE_STOP_LOG" || true
+  cat "$FORCE_STOP_LOGCAT" || true
+  adb -s emulator-5554 shell dumpsys jobscheduler | grep -A 8 -B 3 -i cutawan | tail -n 180 || true
+  kill "$FORCE_STOP_TEST_PID" 2>/dev/null || true
+  wait "$FORCE_STOP_TEST_PID" 2>/dev/null || true
+  rm -f "$FORCE_STOP_LOG" "$FORCE_STOP_LOGCAT"
+  exit 1
+fi
+
+if ! adb -s emulator-5554 shell am force-stop com.m5ham3ds.cutawan_mobile; then
+  echo "Android could not explicitly Force Stop the CUTAWAN package." >&2
+  cat "$FORCE_STOP_LOG" || true
+  cat "$FORCE_STOP_LOGCAT" || true
+  kill "$FORCE_STOP_TEST_PID" 2>/dev/null || true
+  wait "$FORCE_STOP_TEST_PID" 2>/dev/null || true
+  rm -f "$FORCE_STOP_LOG" "$FORCE_STOP_LOGCAT"
+  exit 1
+fi
+
+FORCE_STOP_CONFIRMED=0
+for attempt in $(seq 1 20); do
+  FORCE_STOP_PID="$(adb -s emulator-5554 shell pidof com.m5ham3ds.cutawan_mobile 2>/dev/null | tr -d '\r' || true)"
+  if [[ -z "$FORCE_STOP_PID" ]]; then
+    FORCE_STOP_CONFIRMED=1
+    break
+  fi
+  sleep 1
+done
+if [[ "$FORCE_STOP_CONFIRMED" != "1" ]]; then
+  echo "The CUTAWAN process was still running after Android Force Stop." >&2
+  adb -s emulator-5554 shell pidof com.m5ham3ds.cutawan_mobile || true
+  cat "$FORCE_STOP_LOGCAT" || true
+  kill "$FORCE_STOP_TEST_PID" 2>/dev/null || true
+  wait "$FORCE_STOP_TEST_PID" 2>/dev/null || true
+  rm -f "$FORCE_STOP_LOG" "$FORCE_STOP_LOGCAT"
+  exit 1
+fi
+
+# The app-side Flutter VM is expected to disappear. Stop only the host-side test
+# harness, then explicitly open the launcher activity to clear Android's stopped
+# package state before asking Flutter integration_test to verify recovery.
+for attempt in $(seq 1 30); do
+  if ! kill -0 "$FORCE_STOP_TEST_PID" 2>/dev/null; then break; fi
+  sleep 1
+done
+if kill -0 "$FORCE_STOP_TEST_PID" 2>/dev/null; then
+  kill "$FORCE_STOP_TEST_PID" 2>/dev/null || true
+fi
+wait "$FORCE_STOP_TEST_PID" 2>/dev/null || true
+
+if ! adb -s emulator-5554 shell monkey -p com.m5ham3ds.cutawan_mobile 1; then
+  echo "Android could not explicitly relaunch CUTAWAN after Force Stop." >&2
+  cat "$FORCE_STOP_LOG" || true
+  cat "$FORCE_STOP_LOGCAT" || true
+  rm -f "$FORCE_STOP_LOG" "$FORCE_STOP_LOGCAT"
+  exit 1
+fi
+
+FORCE_STOP_RELAUNCHED=0
+for attempt in $(seq 1 30); do
+  FORCE_STOP_PID="$(adb -s emulator-5554 shell pidof com.m5ham3ds.cutawan_mobile 2>/dev/null | tr -d '\r' || true)"
+  if [[ -n "$FORCE_STOP_PID" ]]; then
+    FORCE_STOP_RELAUNCHED=1
+    break
+  fi
+  sleep 1
+done
+if [[ "$FORCE_STOP_RELAUNCHED" != "1" ]]; then
+  echo "CUTAWAN did not start after the explicit launcher relaunch." >&2
+  cat "$FORCE_STOP_LOG" || true
+  adb -s emulator-5554 logcat -d -v threadtime >"$FORCE_STOP_LOGCAT" 2>&1 || true
+  grep -E -i "WorkManager|WorkerWrapper|AndroidRuntime|FATAL EXCEPTION|Media3|NativeRender|cutawan" "$FORCE_STOP_LOGCAT" | tail -n 320 || true
+  rm -f "$FORCE_STOP_LOG" "$FORCE_STOP_LOGCAT"
+  exit 1
+fi
+
+if timeout 15m flutter test integration_test/processing_pipeline_process_death_test.dart -d emulator-5554 --reporter expanded --dart-define=CUTAWAN_DISABLE_INTRO=true --dart-define=CUTAWAN_FORCE_STOP_TEST=true; then
+  echo "WorkManager and Media3 recovered one validated export after explicit Android Force Stop and manual relaunch."
+else
+  test_status=$?
+  echo "Force Stop recovery integration failed; collecting worker, scheduler and emulator diagnostics."
+  cat "$FORCE_STOP_LOG" || true
+  adb -s emulator-5554 logcat -d -v threadtime >"$FORCE_STOP_LOGCAT" 2>&1 || true
+  grep -E -i "CutawanNativeLifecycle|WorkManager|WorkerWrapper|AndroidRuntime|FATAL EXCEPTION|Media3|MediaCodec|NativeRender|cutawan" "$FORCE_STOP_LOGCAT" | tail -n 360 || true
+  adb -s emulator-5554 shell dumpsys jobscheduler | grep -A 8 -B 3 -i cutawan | tail -n 180 || true
+  adb -s emulator-5554 shell dumpsys activity services | grep -A 8 -B 3 -i cutawan | tail -n 180 || true
+  rm -f "$FORCE_STOP_LOG" "$FORCE_STOP_LOGCAT"
+  exit "$test_status"
+fi
+rm -f "$FORCE_STOP_LOG" "$FORCE_STOP_LOGCAT"

@@ -172,6 +172,9 @@ class VideoExportService {
         if (kDebugMode &&
             const bool.fromEnvironment('CUTAWAN_PROCESS_DEATH_TEST'))
           'processDeathTest': true,
+        if (kDebugMode &&
+            const bool.fromEnvironment('CUTAWAN_FORCE_STOP_TEST'))
+          'forceStopTest': true,
       },
     );
     final renderId = start?['renderId'];

@@ -56,7 +56,7 @@ class NativeRenderWorker(
                 request = request,
                 onProgress = { progress ->
                     val value = progress.coerceIn(0, 100)
-                    pauseAtNativeRenderForProcessDeathTest(request, projectId, value)
+                    pauseAtNativeRenderForLifecycleTest(request, projectId, value)
                     setProgressAsync(Data.Builder().putInt(KEY_PROGRESS, value).build())
                     setForegroundAsync(foregroundInfo(value, projectId))
                 },
@@ -88,55 +88,64 @@ class NativeRenderWorker(
 
 
     /**
-     * Debug-only integration gate used by the emulator process-death harness.
-     * The test arms a private marker, lets Media3 begin a real export, then
-     * crashes this process with adb "am crash" (not force-stop). WorkManager
-     * must restart the same durable render request after the app is relaunched.
+     * Debug-only native-render lifecycle gate for two distinct emulator cases:
+     * ordinary process death (adb "am crash") and explicit Android Force Stop.
+     * Neither mode is compiled into a production export request.
      */
-    private fun pauseAtNativeRenderForProcessDeathTest(
+    private fun pauseAtNativeRenderForLifecycleTest(
         request: Map<String, Any?>,
         projectId: String,
         progress: Int,
     ) {
         val isDebuggable =
             applicationContext.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
-        if (!isDebuggable || request["processDeathTest"] != true || progress < 5) {
-            return
+        val lifecycleMode = when {
+            request["processDeathTest"] == true -> "process_death"
+            request["forceStopTest"] == true -> "force_stop"
+            else -> return
         }
-        val marker = File(applicationContext.filesDir, PROCESS_DEATH_TEST_MARKER)
+        if (!isDebuggable || progress < 5) return
+
+        val marker = File(applicationContext.filesDir, LIFECYCLE_TEST_MARKER)
         if (!marker.isFile) return
         val state = JSONObject(marker.readText())
-        if (state.optString("projectId") != projectId) return
+        if (state.optString("projectId") != projectId ||
+            state.optString("lifecycleMode") != lifecycleMode) {
+            return
+        }
         val expiresAt = state.optLong("expiresAtEpochMs", 0L)
         if (expiresAt <= System.currentTimeMillis()) {
-            throw IllegalStateException("The native process-death test marker expired.")
+            throw IllegalStateException("The native-render $lifecycleMode marker expired.")
         }
 
+        val modeToken = lifecycleMode.uppercase(Locale.ROOT)
         when (state.optString("nativeRenderState")) {
             "armed" -> {
                 state.put("nativeRenderState", "paused")
                 marker.writeText(state.toString())
                 Log.i(
-                    PROCESS_DEATH_TEST_TAG,
-                    "CUTAWAN_PROCESS_DEATH_NATIVE_READY:$projectId:$progress",
+                    LIFECYCLE_TEST_TAG,
+                    "CUTAWAN_${modeToken}_NATIVE_READY:$projectId:$progress",
                 )
-                val deadline = SystemClock.elapsedRealtime() + PROCESS_DEATH_TEST_TIMEOUT_MS
+                val deadline = SystemClock.elapsedRealtime() + LIFECYCLE_TEST_TIMEOUT_MS
                 while (SystemClock.elapsedRealtime() < deadline) {
                     if (isStopped || Thread.currentThread().isInterrupted) {
-                        throw InterruptedException("Native render process-death gate was stopped.")
+                        throw InterruptedException(
+                            "Native render $lifecycleMode gate was stopped.",
+                        )
                     }
                     Thread.sleep(200L)
                 }
                 throw IllegalStateException(
-                    "The emulator did not crash the app during the native render process-death gate.",
+                    "The emulator did not complete the $lifecycleMode termination action.",
                 )
             }
             "paused" -> {
                 state.put("nativeRenderState", "resumed")
                 marker.writeText(state.toString())
                 Log.i(
-                    PROCESS_DEATH_TEST_TAG,
-                    "CUTAWAN_PROCESS_DEATH_NATIVE_RESUMED:$projectId:$progress",
+                    LIFECYCLE_TEST_TAG,
+                    "CUTAWAN_${modeToken}_NATIVE_RESUMED:$projectId:$progress",
                 )
             }
         }
@@ -230,9 +239,9 @@ class NativeRenderWorker(
         const val KEY_RESULT_JSON = "resultJson"
         const val KEY_ERROR = "error"
         const val KEY_PROGRESS = "progress"
-        private const val PROCESS_DEATH_TEST_MARKER = "cutawan-process-death-test.json"
-        private const val PROCESS_DEATH_TEST_TAG = "CutawanProcessDeath"
-        private const val PROCESS_DEATH_TEST_TIMEOUT_MS = 180_000L
+        private const val LIFECYCLE_TEST_MARKER = "cutawan-native-lifecycle-test.json"
+        private const val LIFECYCLE_TEST_TAG = "CutawanNativeLifecycle"
+        private const val LIFECYCLE_TEST_TIMEOUT_MS = 180_000L
         private const val CHANNEL_ID = "cutawan_video_exports"
         private const val NOTIFICATION_ID = 4109
     }
