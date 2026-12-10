@@ -212,9 +212,10 @@ void main() {
     addTearDown(() => root.delete(recursive: true));
     final input = await _manifest(root);
     final fixtures = input['fixtures'] as List;
-    final fixture = fixtures.first as Map;
-    (fixture['rights'] as Map)['reviewStatus'] = 'pending';
-    (fixture['referenceTranscript'] as Map)['wordTimingReviewStatus'] = 'pending';
+    final fixtureWithInvalidRights = fixtures.first as Map;
+    final fixtureWithInvalidTiming = fixtures[1] as Map;
+    (fixtureWithInvalidRights['rights'] as Map)['reviewStatus'] = 'pending';
+    (fixtureWithInvalidTiming['referenceTranscript'] as Map)['wordTimingReviewStatus'] = 'pending';
 
     final report = await validatePhase10CorpusManifest(
       input,
