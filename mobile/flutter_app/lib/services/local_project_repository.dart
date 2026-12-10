@@ -28,8 +28,12 @@ class LocalProjectRepository {
     String projectId,
     Future<T> Function() mutation,
   ) async {
-    final directory = await _projectsDirectory();
-    final key = '${directory.path}${Platform.pathSeparator}$projectId';
+    // Reserve this operation's queue position synchronously, before any
+    // asynchronous directory lookup. Otherwise concurrent callers can enter
+    // the lock in completion order rather than invocation order.
+    final rootKey =
+        _rootDirectoryOverride?.absolute.path ?? 'default-application-support';
+    final key = '$rootKey${Platform.pathSeparator}$projectId';
     final previous = _projectMutationTails[key] ?? Future<void>.value();
     final released = Completer<void>();
     final tail = released.future;
