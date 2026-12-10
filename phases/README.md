@@ -11,16 +11,18 @@ This is the current source of truth for the ten-phase CUTAWAN Mobile plan. The a
 
 | Check | Current verified result |
 |---|---|
-| Repository / branch | `main` only; current mobile build SHA is `45d6d2e8d4b8569950edf8a162d9d1b45b8ec8e5`. |
+| Repository / branch | `main` only; latest documentation head is `880a02de23d945b38e68e8373d2f62a0871af421`; latest app-code/build SHA remains `45d6d2e8d4b8569950edf8a162d9d1b45b8ec8e5`. |
 | Android [#729](https://github.com/m5ham3ds/CUTAWAN/actions/runs/48457606233) | **Success** on the current SHA. Format, strict Analyze, Flutter tests, ARM64 debug APK build, Media3 parity, WorkManager discovery/media bridge, ordinary process-death recovery and explicit Force Stop/manual-relaunch recovery all passed. |
-| Root CI [#823](https://github.com/m5ham3ds/CUTAWAN/actions/runs/48457606229) | **Success**: checks, UI smoke, offline media pipeline and packaged Apple Silicon inference/export passed. |
-| Branch Policy [#473](https://github.com/m5ham3ds/CUTAWAN/actions/runs/48457606178) | **Success**; verified `main` is the only branch. |
+| Root CI [#828](https://github.com/m5ham3ds/CUTAWAN/actions/runs/48580081275) | **Success** on the latest documentation head: checks, offline media pipeline, Xvfb UI smoke and packaged Apple Silicon inference/export all passed. |
+| Branch Policy [#478](https://github.com/m5ham3ds/CUTAWAN/actions/runs/48580081419) | **Success** on the latest documentation head; verified `main` is the only branch. |
 | Release [#815](https://github.com/m5ham3ds/CUTAWAN/actions/runs/48457606165) | Skipped as expected. No signed production release was requested or published. |
 | ARM64 debug APK | [Artifact 16360803784](https://github.com/m5ham3ds/CUTAWAN/actions/runs/48457606233/artifacts/16360803784), 63,889,760 bytes; exactly `arm64-v8a`, 10 unique native libraries and no duplicate basenames. This is a debug CI artifact, not a production-signed release. |
 | Flutter coverage | [Artifact 16359474653](https://github.com/m5ham3ds/CUTAWAN/actions/runs/48457606233/artifacts/16359474653). |
 | Production signing / update safety | **Not accepted.** No owner-controlled release keystore and approved certificate fingerprint were supplied; update-over-install has not been proven. Never uninstall an app containing local projects or credentials as a signing workaround. |
 
 The automated end-to-end WorkManager execution, completed-run idempotent reuse, ordinary process-death recovery and Force Stop/manual-relaunch recovery are recorded in [the December 10 lifecycle acceptance report](PHASE-08-END-TO-END-WORKMANAGER-RECOVERY-2026-12-10.md) and [the Phase 8 pipeline update](08-end-to-end-pipeline-and-export.md). The December 8 coordinator report remains a historical implementation snapshot. Emulator results close automated lifecycle gates only; Phase 8 and its physical-device checklist remain open.
+
+The documentation-only head `880a02d` was also checked by Root CI #828 and Branch Policy #478; both passed. The app-code path has not changed since Android #729 on `45d6d2e`, so that ARM64/emulator result remains the current Android build evidence. Earlier Root CI runs #824–#826 had their Apple Silicon packaging job cancelled by overlapping newer pushes; their other executed jobs passed, and the complete later runs #827 and #828 both passed.
 
 ## Historical CI snapshot — 2026-12-03 (superseded)
 
