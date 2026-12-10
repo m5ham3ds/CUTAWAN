@@ -13,7 +13,9 @@ import 'package:cutawan_mobile/domain/transcript_contract.dart';
 import 'package:cutawan_mobile/services/android_video_picker.dart';
 import 'package:cutawan_mobile/services/local_project_repository.dart';
 import 'package:cutawan_mobile/services/processing_discovery_execution_profile.dart';
+import 'package:cutawan_mobile/services/processing_discovery_stage_service.dart';
 import 'package:cutawan_mobile/services/processing_job_service.dart';
+import 'package:cutawan_mobile/services/processing_stage_work_scheduler.dart';
 import 'package:cutawan_mobile/services/processing_pipeline_work_scheduler.dart';
 import 'package:cutawan_mobile/services/processing_workmanager_dispatcher.dart';
 
@@ -264,6 +266,19 @@ void main() {
           );
         }
 
+        final transcriptFingerprint = jobs.transcriptFingerprint(
+          sourceSha256: sourceSha256,
+          transcriptPayload: transcript.toJson(),
+        );
+        final discoveryFingerprint = jobs.stageFingerprint(
+          sourceSha256: sourceSha256,
+          stage: 'discovering',
+          configuration: ProcessingDiscoveryStageService.stageConfiguration(
+            project,
+            profile,
+            transcriptFingerprint: transcriptFingerprint,
+          ),
+        );
         final checkpoints = <String, bool>{
           'inspecting': await jobs.hasCheckpoint(
             projectId,
@@ -286,18 +301,23 @@ void main() {
           'discovering': await jobs.hasCheckpoint(
             projectId,
             stage: 'discovering',
+            fingerprint: discoveryFingerprint,
+          ),
+          'reframing': await jobs.hasCheckpoint(
+            projectId,
+            stage: 'reframing',
             fingerprint: jobs.stageFingerprint(
               sourceSha256: sourceSha256,
-              stage: 'discovering',
-              configuration: ProcessingDiscoveryExecutionProfile.encode(profile),
+              stage: 'reframing',
+              configuration:
+                  ProcessingStageWorkScheduler.reframeStageConfiguration(project),
             ),
           ),
         };
         if (checkpoints.values.any((value) => !value)) {
-          // Reframe and discovery fingerprints include persisted content and
-          // are asserted by their completion services; the reframe artifact
-          // is still required above.
-          throw StateError('One or more process-death recovery checkpoints were lost.');
+          throw StateError(
+            'One or more process-death recovery checkpoints were lost: $checkpoints',
+          );
         }
 
         final fixture = File(decoded['fixturePath'] as String);
