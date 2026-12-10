@@ -117,13 +117,14 @@ fi
 # export is active. This is intentionally "am crash", not "am force-stop":
 # Android's force-stop state is a separate Phase 8 acceptance case.
 PROCESS_DEATH_LOG="$(mktemp)"
-(
-  timeout 180s flutter test integration_test/processing_pipeline_process_death_test.dart -d emulator-5554 --reporter expanded --dart-define=CUTAWAN_DISABLE_INTRO=true --dart-define=CUTAWAN_PROCESS_DEATH_TEST=true
-) >"$PROCESS_DEATH_LOG" 2>&1 &
+PROCESS_DEATH_LOGCAT="$(mktemp)"
+adb -s emulator-5554 logcat -c
+timeout 180s flutter test integration_test/processing_pipeline_process_death_test.dart -d emulator-5554 --reporter expanded --dart-define=CUTAWAN_DISABLE_INTRO=true --dart-define=CUTAWAN_PROCESS_DEATH_TEST=true >"$PROCESS_DEATH_LOG" 2>&1 &
 PROCESS_DEATH_TEST_PID=$!
 PROCESS_DEATH_READY=0
 for attempt in $(seq 1 180); do
-  if adb -s emulator-5554 logcat -d -v threadtime | grep -Fq "CUTAWAN_PROCESS_DEATH_NATIVE_READY:"; then
+  adb -s emulator-5554 logcat -d -v threadtime >"$PROCESS_DEATH_LOGCAT" 2>&1 || true
+  if grep -Fq "CUTAWAN_PROCESS_DEATH_NATIVE_READY:" "$PROCESS_DEATH_LOGCAT"; then
     PROCESS_DEATH_READY=1
     break
   fi
@@ -135,25 +136,27 @@ done
 if [[ "$PROCESS_DEATH_READY" != "1" ]]; then
   echo "Native Media3 process-death gate was not reached; refusing to claim process-death coverage." >&2
   cat "$PROCESS_DEATH_LOG" || true
-  adb -s emulator-5554 logcat -d -v threadtime | grep -E -i "CutawanProcessDeath|WorkManager|WorkerWrapper|AndroidRuntime|FATAL EXCEPTION|Media3|MediaCodec|cutawan" | tail -n 260 || true
+  cat "$PROCESS_DEATH_LOGCAT" || true
+  adb -s emulator-5554 shell dumpsys jobscheduler | grep -A 8 -B 3 -i cutawan | tail -n 180 || true
   kill "$PROCESS_DEATH_TEST_PID" 2>/dev/null || true
   wait "$PROCESS_DEATH_TEST_PID" 2>/dev/null || true
-  rm -f "$PROCESS_DEATH_LOG"
+  rm -f "$PROCESS_DEATH_LOG" "$PROCESS_DEATH_LOGCAT"
   exit 1
 fi
 
 if ! adb -s emulator-5554 shell am crash com.m5ham3ds.cutawan_mobile; then
   echo "Android could not crash the CUTAWAN process for the process-death acceptance test." >&2
   cat "$PROCESS_DEATH_LOG" || true
+  cat "$PROCESS_DEATH_LOGCAT" || true
   kill "$PROCESS_DEATH_TEST_PID" 2>/dev/null || true
   wait "$PROCESS_DEATH_TEST_PID" 2>/dev/null || true
-  rm -f "$PROCESS_DEATH_LOG"
+  rm -f "$PROCESS_DEATH_LOG" "$PROCESS_DEATH_LOGCAT"
   exit 1
 fi
 
-# The first Flutter test loses its app VM because the app process was deliberately
-# crashed. Reap only the host-side test command; Android app data and WorkManager
-# records remain on the emulator for the recovery invocation below.
+# The initial Flutter test loses its app VM because the app process was
+# deliberately crashed. Reap only the host-side timeout command; Android app
+# data and WorkManager records remain on the emulator for the recovery run.
 for attempt in $(seq 1 30); do
   if ! kill -0 "$PROCESS_DEATH_TEST_PID" 2>/dev/null; then break; fi
   sleep 1
@@ -169,15 +172,11 @@ else
   test_status=$?
   echo "Process-death recovery integration failed; collecting worker, completion-store and emulator diagnostics."
   cat "$PROCESS_DEATH_LOG" || true
-  adb -s emulator-5554 logcat -d -v threadtime | grep -E -i "CutawanProcessDeath|WorkManager|WorkerWrapper|AndroidRuntime|FATAL EXCEPTION|Media3|MediaCodec|NativeRender|cutawan" | tail -n 360 || true
+  adb -s emulator-5554 logcat -d -v threadtime >"$PROCESS_DEATH_LOGCAT" 2>&1 || true
+  grep -E -i "CutawanProcessDeath|WorkManager|WorkerWrapper|AndroidRuntime|FATAL EXCEPTION|Media3|MediaCodec|NativeRender|cutawan" "$PROCESS_DEATH_LOGCAT" | tail -n 360 || true
   adb -s emulator-5554 shell dumpsys jobscheduler | grep -A 8 -B 3 -i cutawan | tail -n 180 || true
   adb -s emulator-5554 shell dumpsys activity services | grep -A 8 -B 3 -i cutawan | tail -n 180 || true
-  rm -f "$PROCESS_DEATH_LOG"
+  rm -f "$PROCESS_DEATH_LOG" "$PROCESS_DEATH_LOGCAT"
   exit "$test_status"
 fi
-rm -f "$PROCESS_DEATH_LOG"
-  adb -s emulator-5554 logcat -d -v threadtime | grep -E -i "WorkManager|WorkerWrapper|cutawan|AndroidRuntime|FATAL EXCEPTION|PlatformException|channel-error|ForegroundService|MediaCodec|MediaExtractor|processing.pipeline" | tail -n 320 || true
-  adb -s emulator-5554 shell dumpsys jobscheduler | grep -A 8 -B 3 -i cutawan | tail -n 160 || true
-  adb -s emulator-5554 shell dumpsys activity services | grep -A 8 -B 3 -i cutawan | tail -n 160 || true
-  exit "$test_status"
-fi
+rm -f "$PROCESS_DEATH_LOG" "$PROCESS_DEATH_LOGCAT"
