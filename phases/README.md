@@ -20,7 +20,7 @@ This is the current source of truth for the ten-phase CUTAWAN Mobile plan. The a
 | Flutter coverage | [Artifact 16359474653](https://github.com/m5ham3ds/CUTAWAN/actions/runs/48457606233/artifacts/16359474653). |
 | Production signing / update safety | **Not accepted.** No owner-controlled release keystore and approved certificate fingerprint were supplied; update-over-install has not been proven. Never uninstall an app containing local projects or credentials as a signing workaround. |
 
-The automated acceptance of the Android media bridge and the project-scoped pre-render coordinator is recorded in [the Phase 8 bridge report](PHASE-08-ANDROID-MEDIA-BRIDGE-2026-12-06.md), the [coordinator acceptance report](PHASE-08-PRE-RENDER-WORKMANAGER-COORDINATOR-2026-12-08.md), and the [Phase 8 pipeline update](08-end-to-end-pipeline-and-export.md). These close specific automated implementation slices only; Phase 8 and its physical-device checklist remain open.
+The automated end-to-end WorkManager execution, completed-run idempotent reuse, ordinary process-death recovery and Force Stop/manual-relaunch recovery are recorded in [the December 10 lifecycle acceptance report](PHASE-08-END-TO-END-WORKMANAGER-RECOVERY-2026-12-10.md) and [the Phase 8 pipeline update](08-end-to-end-pipeline-and-export.md). The December 8 coordinator report remains a historical implementation snapshot. Emulator results close automated lifecycle gates only; Phase 8 and its physical-device checklist remain open.
 
 ## Historical CI snapshot — 2026-12-03 (superseded)
 
