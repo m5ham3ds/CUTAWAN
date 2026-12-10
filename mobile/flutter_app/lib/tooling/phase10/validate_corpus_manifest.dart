@@ -62,7 +62,7 @@ String? _option(List<String> args, String name) {
     return null;
   }
   if (index + 1 >= args.length || args[index + 1].startsWith('--')) {
-    throw FormatException(name + ' requires a value');
+    throw FormatException('$name requires a value');
   }
   return args[index + 1];
 }

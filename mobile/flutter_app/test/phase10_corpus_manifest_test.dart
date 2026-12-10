@@ -14,7 +14,7 @@ Future<String> _writeFile(
   String contents,
 ) async {
   final file = File(
-    root.path + Platform.pathSeparator + path.split('/').join(Platform.pathSeparator),
+    '${root.path}${Platform.pathSeparator}${path.split('/').join(Platform.pathSeparator)}',
   );
   await file.parent.create(recursive: true);
   await file.writeAsString(contents);
@@ -26,17 +26,17 @@ Future<Map<String, Object?>> _manifest(Directory root) async {
   var index = 0;
   for (final tag in phase10RequiredCorpusCoverageTags) {
     index++;
-    final id = 'test-fixture-' + index.toString().padLeft(2, '0');
+    final id = 'test-fixture-${index.toString().padLeft(2, '0')}';
     final language = tag.startsWith('arabic-')
         ? 'ar'
         : tag == 'no-audio-source'
             ? 'none'
             : 'en';
-    final mediaPath = 'media/' + id + '.bin';
-    final rightsPath = 'rights/' + id + '.txt';
-    final editorialPath = 'references/' + id + '-moments.json';
-    final mediaSha = await _writeFile(root, mediaPath, 'test-media-' + id);
-    final rightsSha = await _writeFile(root, rightsPath, 'test-rights-' + id);
+    final mediaPath = 'media/$id.bin';
+    final rightsPath = 'rights/$id.txt';
+    final editorialPath = 'references/$id-moments.json';
+    final mediaSha = await _writeFile(root, mediaPath, 'test-media-$id');
+    final rightsSha = await _writeFile(root, rightsPath, 'test-rights-$id');
     final editorialSha = await _writeFile(
       root,
       editorialPath,
@@ -45,7 +45,7 @@ Future<Map<String, Object?>> _manifest(Directory root) async {
 
     Map<String, Object?>? transcript;
     if (language != 'none') {
-      final transcriptPath = 'references/' + id + '-transcript.json';
+      final transcriptPath = 'references/$id-transcript.json';
       final transcriptSha = await _writeFile(
         root,
         transcriptPath,
@@ -122,6 +122,29 @@ void main() {
     expect((report['coverage'] as Map)['missingTags'], isEmpty);
     expect(report.toString(), isNot(contains(root.path)));
     expect(report.toString(), isNot(contains('test-media-')));
+  });
+
+
+  test('transcript verification is recorded per fixture, not inherited from prior files',
+      () async {
+    final root = await Directory.systemTemp.createTemp('cutawan-phase10-transcript-');
+    addTearDown(() => root.delete(recursive: true));
+    final input = await _manifest(root);
+    final fixtures = input['fixtures'] as List;
+    final second = fixtures[1] as Map;
+    (second['referenceTranscript'] as Map)['sha256'] =
+        List<String>.filled(64, '0').join();
+
+    final report = await validatePhase10CorpusManifest(
+      input,
+      corpusRoot: root,
+    );
+    final results = report['fixtureResults'] as List;
+
+    expect(results[0]['transcriptReferenceSha256Verified'], isTrue);
+    expect(results[1]['transcriptReferenceSha256Verified'], isFalse);
+    expect(report['validFixtureCount'], phase10RequiredCorpusCoverageTags.length - 1);
+    expect(report['readyForFieldEvaluation'], isFalse);
   });
 
   test('hash mismatch prevents field-evaluation readiness', () async {
