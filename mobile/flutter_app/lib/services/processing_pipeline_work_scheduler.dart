@@ -129,6 +129,19 @@ class ProcessingPipelineWorkScheduler {
         projectId: projectId,
         sourceSha256: sourceSha256,
       );
+      // The exported MP4 and per-clip record remain immutable on an idempotent
+      // replay, while the manifest's run counters describe this replay rather
+      // than the original render attempt. Keep the durable summary consistent
+      // with the result returned to the caller.
+      final manifest = await repository.loadExportManifest(projectId);
+      if (manifest == null) {
+        throw StateError(
+          'The completed pipeline is missing its export manifest during replay.',
+        );
+      }
+      manifest['newlyRenderedCount'] = 0;
+      manifest['reusedCount'] = verified.candidatesCount;
+      await repository.saveExportManifest(projectId, manifest);
       onProgress?.call('complete', 1);
       return ProcessingPipelineResult(
         sourceSha256: sourceSha256,
