@@ -1,7 +1,8 @@
 # Phase 10 — corpus intake and SHA-256 manifest validation
 
-**Prepared:** 2026-12-10  
-**Status:** Intake validator implemented; no real corpus or field evidence is included.
+**Prepared:** 2026-12-11  
+**Latest automated verification:** Android [#734](https://github.com/m5ham3ds/CUTAWAN/actions/runs/48633943720) on SHA 0738105f168356a67888d1a0e76ecd96ea3d7a7d passed **375/375 Flutter tests**, Format, strict Analyze and ARM64 debug build. This verifies the validator/evaluator code only, not any real corpus or field result.
+**Status:** Intake validator implemented and covered by the successful Android #734 automated suite; no real corpus or field evidence is included.
 
 ## Purpose
 

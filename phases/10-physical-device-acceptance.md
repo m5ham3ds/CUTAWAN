@@ -1,5 +1,7 @@
 # Phase 10 — Physical-device, security, quality and performance acceptance
 
+> **Latest automated implementation/build evidence — 2026-12-11:** Android [#734](https://github.com/m5ham3ds/CUTAWAN/actions/runs/48633943720) passed on SHA 0738105f168356a67888d1a0e76ecd96ea3d7a7d, including **375/375 Flutter tests**, Format, strict Analyze, ARM64 debug APK packaging and Android Media3/WorkManager emulator integrations. The Phase 10 manifest, transcript and candidate evaluation code is covered by the automated test suite. Root CI [#835](https://github.com/m5ham3ds/CUTAWAN/actions/runs/48633943705) and Branch Policy [#485](https://github.com/m5ham3ds/CUTAWAN/actions/runs/48633943816) passed. This is implementation/test evidence only: no physical handset report, real licensed corpus or human-reviewed results were added, and Phase 10 remains NOT ACCEPTED.
+
 ## Purpose and acceptance rule
 
 Phase 10 verifies the mobile release on a real ARM64 Android handset using a hash-locked media corpus. It is not accepted by a successful CI build, a mocked platform response, or a heuristic device-class marker. Every result must record the handset, Android release/API, application build SHA, fixture SHA-256, method, measurements, and limitations.
