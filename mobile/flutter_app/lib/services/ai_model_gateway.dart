@@ -613,16 +613,107 @@ class AiCredentialStore {
   }
 }
 
-class AiProviderRequestException implements Exception {
-  const AiProviderRequestException(this.statusCode, this.code);
+enum AiProviderFailureKind {
+  authentication,
+  permissionDenied,
+  modelNotFound,
+  rateLimited,
+  quotaExceeded,
+  invalidRequest,
+  serviceUnavailable,
+  unknown,
+}
 
+class AiProviderRequestException implements Exception {
+  const AiProviderRequestException({
+    required this.provider,
+    required this.statusCode,
+    this.code,
+    this.retryAfter,
+  });
+
+  final AiProviderId provider;
   final int statusCode;
+
+  /// A short, sanitized provider error identifier. Response bodies are never
+  /// included because providers may echo prompt or credential material.
   final String? code;
+  final Duration? retryAfter;
+
+  AiProviderFailureKind get failureKind {
+    final normalizedCode = (code ?? '').toLowerCase();
+    if (statusCode == 401) return AiProviderFailureKind.authentication;
+    if (statusCode == 403) return AiProviderFailureKind.permissionDenied;
+    if (statusCode == 404) return AiProviderFailureKind.modelNotFound;
+    if (statusCode == 429 &&
+        (normalizedCode.contains('quota') ||
+            normalizedCode.contains('resource_exhausted') ||
+            normalizedCode.contains('billing'))) {
+      return AiProviderFailureKind.quotaExceeded;
+    }
+    if (statusCode == 429) return AiProviderFailureKind.rateLimited;
+    if (statusCode == 400 || statusCode == 422) {
+      return AiProviderFailureKind.invalidRequest;
+    }
+    if (statusCode >= 500) return AiProviderFailureKind.serviceUnavailable;
+    return AiProviderFailureKind.unknown;
+  }
+
+  /// Whether a response is transient. This does not mean every request is
+  /// automatically retried: automatic retries are restricted to GET requests.
+  bool get isRetryable =>
+      statusCode == 429 ||
+      statusCode == 500 ||
+      statusCode == 502 ||
+      statusCode == 503 ||
+      statusCode == 504;
+
+  String get userMessage {
+    switch (failureKind) {
+      case AiProviderFailureKind.authentication:
+        return switch (provider) {
+          AiProviderId.openAi =>
+            'رفض OpenAI بيانات الاعتماد. تحقق من مفتاح API وصلاحيات المشروع.',
+          AiProviderId.gemini =>
+            'رفض Gemini مفتاح API أو إعدادات المشروع. تحقق من المفتاح وإمكانية استخدام الواجهة.',
+          AiProviderId.huggingFace =>
+            'رفض Hugging Face الرمز. تحقق من صلاحيات الرمز وإمكانية الوصول إلى النموذج.',
+          AiProviderId.compatible =>
+            'رفض الخادم بيانات الاعتماد. تحقق من مفتاح API وإعدادات المصادقة.',
+        };
+      case AiProviderFailureKind.permissionDenied:
+        return switch (provider) {
+          AiProviderId.openAi =>
+            'لا يملك مفتاح OpenAI صلاحية هذا النموذج أو المشروع.',
+          AiProviderId.gemini =>
+            'لا تسمح إعدادات مشروع Google باستخدام هذا النموذج أو الواجهة.',
+          AiProviderId.huggingFace =>
+            'لا يملك رمز Hugging Face صلاحية مستودع النموذج أو مزوّد الاستدلال.',
+          AiProviderId.compatible =>
+            'رفض الخادم الصلاحية المطلوبة لهذا النموذج أو المسار.',
+        };
+      case AiProviderFailureKind.modelNotFound:
+        return provider == AiProviderId.huggingFace
+            ? 'تعذّر العثور على مستودع بهذا المعرّف في Hugging Face Hub. تحقق من صيغة owner/model ومن صلاحية الوصول.'
+            : 'لم يعثر المزوّد على هذا النموذج ضمن النماذج المتاحة لحسابك.';
+      case AiProviderFailureKind.rateLimited:
+        return retryAfter != null && retryAfter! > Duration.zero
+            ? 'فرض المزوّد مهلة بين الطلبات. انتظر قليلاً قبل إعادة المحاولة.'
+            : 'تجاوزت حدّ الطلبات لدى المزوّد. انتظر قليلاً ثم أعد المحاولة.';
+      case AiProviderFailureKind.quotaExceeded:
+        return 'انتهت الحصة أو حدود الاستخدام لدى المزوّد. تحقق من الرصيد والحدود قبل إعادة المحاولة.';
+      case AiProviderFailureKind.invalidRequest:
+        return 'رفض المزوّد صيغة الطلب أو إعداداته. تحقق من النموذج والطلب المحدد.';
+      case AiProviderFailureKind.serviceUnavailable:
+        return 'خدمة المزوّد غير متاحة مؤقتاً. حاول مجدداً بعد قليل.';
+      case AiProviderFailureKind.unknown:
+        return 'تعذّر إكمال الطلب لدى المزوّد. تحقق من إعداداته ثم أعد المحاولة.';
+    }
+  }
 
   @override
   String toString() =>
-      'AI provider request failed: HTTP $statusCode'
-      '${code == null ? '' : ' ($code)'}';
+      'AI provider request failed: ${failureKind.name} (HTTP $statusCode).';
 }
 
 class AiModelGateway {
@@ -662,10 +753,13 @@ class AiModelGateway {
     final uri = provider == AiProviderId.gemini
         ? _geminiModelsUri(base)
         : _openAiModelsUri(base);
-    final response = await _client
-        .get(uri, headers: _headers(provider, key))
-        .timeout(const Duration(seconds: 25));
-    final decoded = _decodeResponse(response);
+    final response = await _getWithRetry(
+      uri,
+      provider: provider,
+      headers: _headers(provider, key),
+      timeout: const Duration(seconds: 25),
+    );
+    final decoded = _decodeResponse(response, provider);
     final rawModels = provider == AiProviderId.gemini
         ? decoded['models']
         : decoded['data'];
@@ -730,11 +824,13 @@ class AiModelGateway {
         'أدخل عنوان الخادم المحلي أو المتوافق قبل اكتشاف نماذجه.',
       );
     }
-    final response = await _client
-        .get(Uri.https('models.dev', '/api.json'))
-        .timeout(const Duration(seconds: 30));
+    final response = await _getWithRetry(
+      Uri.https('models.dev', '/api.json'),
+      provider: provider,
+      timeout: const Duration(seconds: 30),
+    );
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw AiProviderRequestException(response.statusCode, null);
+      throw _providerException(response, provider);
     }
     final decoded = jsonDecode(response.body);
     if (decoded is! Map<String, dynamic>) {
@@ -808,10 +904,13 @@ class AiModelGateway {
       throw const FormatException('Model ID is invalid.');
     }
     final uri = base.resolve('models/${Uri.encodeComponent(normalizedId)}');
-    final response = await _client
-        .get(uri, headers: _headers(provider, key))
-        .timeout(const Duration(seconds: 25));
-    final body = _decodeResponse(response);
+    final response = await _getWithRetry(
+      uri,
+      provider: provider,
+      headers: _headers(provider, key),
+      timeout: const Duration(seconds: 25),
+    );
+    final body = _decodeResponse(response, provider);
     final returnedId = provider == AiProviderId.gemini
         ? (body['name'] as String? ?? '').replaceFirst('models/', '')
         : body['id'] as String? ?? '';
@@ -873,10 +972,13 @@ class AiModelGateway {
       '/api/models/${segments[0]}/${segments[1]}',
       {'expand': 'inferenceProviderMapping'},
     );
-    final hubResponse = await _client
-        .get(hubUri, headers: headers)
-        .timeout(const Duration(seconds: 25));
-    final hub = _decodeResponse(hubResponse);
+    final hubResponse = await _getWithRetry(
+      hubUri,
+      provider: AiProviderId.huggingFace,
+      headers: headers,
+      timeout: const Duration(seconds: 25),
+    );
+    final hub = _decodeResponse(hubResponse, AiProviderId.huggingFace);
     final hubId = hub['id'] as String? ?? hub['_id'] as String? ?? '';
     if (hubId != id) {
       throw const FormatException(
@@ -902,9 +1004,12 @@ class AiModelGateway {
         },
       );
       try {
-        final catalogResponse = await _client
-            .get(catalogUri, headers: headers)
-            .timeout(const Duration(seconds: 25));
+        final catalogResponse = await _getWithRetry(
+          catalogUri,
+          provider: AiProviderId.huggingFace,
+          headers: headers,
+          timeout: const Duration(seconds: 25),
+        );
         if (catalogResponse.statusCode >= 200 &&
             catalogResponse.statusCode < 300) {
           final decoded = jsonDecode(catalogResponse.body);
@@ -928,10 +1033,13 @@ class AiModelGateway {
 
     final routerUri = routerBase.resolve('models/$encodedId');
     try {
-      final routerResponse = await _client
-          .get(routerUri, headers: headers)
-          .timeout(const Duration(seconds: 25));
-      final router = _decodeResponse(routerResponse);
+      final routerResponse = await _getWithRetry(
+        routerUri,
+        provider: AiProviderId.huggingFace,
+        headers: headers,
+        timeout: const Duration(seconds: 25),
+      );
+      final router = _decodeResponse(routerResponse, AiProviderId.huggingFace);
       final routerId = router['id'] as String? ?? '';
       if (routerId.isNotEmpty && routerId != id) {
         throw const FormatException(
@@ -1099,7 +1207,7 @@ class AiModelGateway {
           }),
         )
         .timeout(const Duration(seconds: 90));
-    return _extractOpenAiText(_decodeResponse(response));
+    return _extractOpenAiText(_decodeResponse(response, provider));
   }
 
   Future<String> _completeGeminiInteractions(
@@ -1118,7 +1226,7 @@ class AiModelGateway {
           body: jsonEncode({'model': model, 'input': prompt}),
         )
         .timeout(const Duration(seconds: 90));
-    return _extractGeminiText(_decodeResponse(response));
+    return _extractGeminiText(_decodeResponse(response, AiProviderId.gemini));
   }
 
   Future<String> _completeGeminiGenerateContent(
@@ -1150,7 +1258,7 @@ class AiModelGateway {
           }),
         )
         .timeout(const Duration(seconds: 90));
-    final decoded = _decodeResponse(response);
+    final decoded = _decodeResponse(response, provider);
     final candidates = decoded['candidates'];
     if (candidates is! List || candidates.isEmpty ||
         candidates.first is! Map<String, dynamic>) {
@@ -1229,20 +1337,155 @@ class AiModelGateway {
           'x-goog-api-key': key,
       };
 
-  Map<String, dynamic> _decodeResponse(http.Response response) {
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      String? code;
+  static const _maximumSafeGetRetries = 2;
+
+  Future<http.Response> _getWithRetry(
+    Uri uri, {
+    required AiProviderId provider,
+    Map<String, String>? headers,
+    required Duration timeout,
+  }) async {
+    for (var attempt = 0; attempt <= _maximumSafeGetRetries; attempt++) {
       try {
-        final body = jsonDecode(response.body);
-        if (body is Map<String, dynamic>) {
-          final error = body['error'];
-          final rawCode = error is Map<String, dynamic> ? error['code'] : body['code'];
-          if (rawCode is String) code = rawCode;
+        final response = await _client
+            .get(uri, headers: headers)
+            .timeout(timeout);
+        final retryableStatus = response.statusCode == 429 ||
+            response.statusCode == 500 ||
+            response.statusCode == 502 ||
+            response.statusCode == 503 ||
+            response.statusCode == 504;
+        if (!retryableStatus || attempt == _maximumSafeGetRetries) {
+          return response;
         }
-      } on FormatException {
-        // Never include raw response bodies in errors; they can echo secrets.
+        final failure = _providerException(response, provider);
+        await Future<void>.delayed(_safeGetRetryDelay(failure.retryAfter, attempt));
+      } on TimeoutException {
+        if (attempt == _maximumSafeGetRetries) rethrow;
+        await Future<void>.delayed(_safeGetRetryDelay(null, attempt));
+      } on http.ClientException {
+        if (attempt == _maximumSafeGetRetries) rethrow;
+        await Future<void>.delayed(_safeGetRetryDelay(null, attempt));
       }
-      throw AiProviderRequestException(response.statusCode, code);
+    }
+    throw StateError('Safe GET retry loop ended unexpectedly.');
+  }
+
+  Duration _safeGetRetryDelay(Duration? retryAfter, int attempt) {
+    const maximumDelay = Duration(seconds: 2);
+    if (retryAfter != null) {
+      if (retryAfter <= Duration.zero) return Duration.zero;
+      return retryAfter > maximumDelay ? maximumDelay : retryAfter;
+    }
+    return Duration(milliseconds: 250 * (1 << attempt));
+  }
+
+  AiProviderRequestException _providerException(
+    http.Response response,
+    AiProviderId provider,
+  ) {
+    String? code;
+    try {
+      final body = jsonDecode(response.body);
+      if (body is Map<String, dynamic>) {
+        final error = body['error'];
+        Object? rawCode;
+        if (error is Map<String, dynamic>) {
+          rawCode = error['code'];
+          if (rawCode is! String) {
+            rawCode = error['status'] ?? error['type'];
+          }
+        } else {
+          rawCode = body['code'];
+        }
+        if (rawCode is String) {
+          final normalized = rawCode.trim();
+          if (normalized.length <= 64 &&
+              RegExp(r'^[A-Za-z0-9_.-]+
+    final decoded = jsonDecode(response.body);
+    if (decoded is! Map<String, dynamic>) {
+      throw const FormatException('AI provider returned invalid JSON.');
+    }
+    return decoded;
+  }
+
+  String _extractOpenAiText(Map<String, dynamic> body) {
+    final choices = body['choices'];
+    if (choices is! List || choices.isEmpty || choices.first is! Map<String, dynamic>) {
+      throw const FormatException('Chat completion returned no choices.');
+    }
+    final message = (choices.first as Map<String, dynamic>)['message'];
+    if (message is! Map<String, dynamic>) {
+      throw const FormatException('Chat completion returned no message.');
+    }
+    final content = message['content'];
+    if (content is String) {
+      return content;
+    }
+    if (content is List) {
+      final parts = content
+          .whereType<Map<String, dynamic>>()
+          .map((part) => part['text'])
+          .whereType<String>()
+          .toList(growable: false);
+      if (parts.isNotEmpty) {
+        return parts.join('\n');
+      }
+    }
+    throw const FormatException('Chat completion contained no text.');
+  }
+
+  String _extractGeminiText(Map<String, dynamic> body) {
+    final output = body['output'];
+    if (output is List) {
+      final parts = output
+          .whereType<Map<String, dynamic>>()
+          .where((item) => item['type'] == 'text')
+          .map((item) => item['text'])
+          .whereType<String>()
+          .toList(growable: false);
+      if (parts.isNotEmpty) return parts.join('\n');
+    }
+    final outputText = body['output_text'];
+    if (outputText is String && outputText.isNotEmpty) {
+      return outputText;
+    }
+    throw const FormatException('Gemini Interactions response contained no text.');
+  }
+
+  void close() => _client.close();
+}
+).hasMatch(normalized)) {
+            code = normalized.toUpperCase();
+          }
+        }
+      }
+    } on FormatException {
+      // Never include raw response bodies in errors; they can echo secrets.
+    }
+
+    final rawRetryAfter = response.headers['retry-after']?.trim();
+    final retrySeconds = rawRetryAfter == null
+        ? null
+        : int.tryParse(rawRetryAfter);
+    final retryAfter = retrySeconds == null
+        ? null
+        : Duration(seconds: retrySeconds.clamp(0, 60).toInt());
+
+    return AiProviderRequestException(
+      provider: provider,
+      statusCode: response.statusCode,
+      code: code,
+      retryAfter: retryAfter,
+    );
+  }
+
+  Map<String, dynamic> _decodeResponse(
+    http.Response response,
+    AiProviderId provider,
+  ) {
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw _providerException(response, provider);
     }
     final decoded = jsonDecode(response.body);
     if (decoded is! Map<String, dynamic>) {

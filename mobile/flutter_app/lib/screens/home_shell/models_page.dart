@@ -604,7 +604,7 @@ class _ModelsPageState extends State<ModelsPage> {
       });
     } catch (error) {
       if (mounted) {
-        setState(() => _providerError = 'تعذّر جلب النماذج: $error');
+        setState(() => _providerError = 'تعذّر جلب النماذج: ${_providerRequestErrorText(error)}');
       }
     } finally {
       if (mounted) {
@@ -691,7 +691,7 @@ class _ModelsPageState extends State<ModelsPage> {
       if (mounted) {
         setState(() {
           _remoteModelTestPassed = false;
-          _providerError = 'فشل اختبار النموذج: $error';
+          _providerError = 'فشل اختبار النموذج: ${_providerRequestErrorText(error)}';
         });
       }
     } finally {
@@ -703,21 +703,7 @@ class _ModelsPageState extends State<ModelsPage> {
 
   String _providerRequestErrorText(Object error) {
     if (error is AiProviderRequestException) {
-      if (error.statusCode == 401 || error.statusCode == 403) {
-        return 'رفض المزوّد الطلب. تحقق من صحة المفتاح وصلاحياته وإمكانية الوصول إلى النموذج.';
-      }
-      if (error.statusCode == 404 && _provider == AiProviderId.huggingFace) {
-        return 'تعذّر العثور على مستودع بهذا المعرّف في Hugging Face Hub. تأكد من كتابة المعرّف ومن أن المستودع عام أو أن الرمز يملك صلاحية الوصول إليه.';
-      }
-      if (error.statusCode == 404) {
-        return 'لم يعثر المزوّد على هذا النموذج ضمن النماذج المتاحة لمفتاحك أو مشروعك.';
-      }
-      if (error.statusCode == 429) {
-        return 'تجاوزت حد الطلبات أو الحصة المتاحة لدى المزوّد. راجع حدود الاستخدام ثم أعد المحاولة.';
-      }
-      if (error.statusCode >= 500) {
-        return 'خدمة المزوّد غير متاحة مؤقتاً. حاول مجدداً بعد قليل.';
-      }
+      return error.userMessage;
     }
     if (error is TimeoutException) {
       return 'انتهت مهلة البحث عن النموذج. تحقق من الاتصال ثم أعد المحاولة.';

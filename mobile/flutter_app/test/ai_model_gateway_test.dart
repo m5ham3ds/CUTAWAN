@@ -23,6 +23,132 @@ class MemorySecretStorage implements AiSecretStorage {
 }
 
 void main() {
+  test('safe model-list GET retries a rate limit once and honors Retry-After', () async {
+    final credentials = AiCredentialStore(storage: MemorySecretStorage());
+    await credentials.saveApiKey(AiProviderId.openAi, 'test-openai-key');
+    await credentials.saveCloudConsent(true);
+    var requests = 0;
+    final gateway = AiModelGateway(
+      credentials: credentials,
+      client: MockClient((request) async {
+        requests++;
+        if (requests == 1) {
+          return http.Response(
+            jsonEncode({
+              'error': {
+                'code': 'rate_limit_exceeded',
+                'message': 'sensitive response body must not be surfaced',
+              },
+            }),
+            429,
+            headers: {'retry-after': '0'},
+          );
+        }
+        return http.Response(jsonEncode({
+          'data': [{'id': 'gpt-test'}],
+        }), 200);
+      }),
+    );
+
+    final models = await gateway.listModels(AiProviderId.openAi);
+    expect(models.single.id, 'gpt-test');
+    expect(requests, 2);
+    gateway.close();
+  });
+
+  test('safe model-list GET stops after bounded retries and classifies provider errors', () async {
+    final credentials = AiCredentialStore(storage: MemorySecretStorage());
+    await credentials.saveApiKey(AiProviderId.openAi, 'test-openai-key');
+    await credentials.saveCloudConsent(true);
+    var requests = 0;
+    final gateway = AiModelGateway(
+      credentials: credentials,
+      client: MockClient((request) async {
+        requests++;
+        return http.Response(jsonEncode({
+          'error': {
+            'code': 'server_busy',
+            'message': 'private prompt echo must never be exposed',
+          },
+        }), 503);
+      }),
+    );
+
+    AiProviderRequestException? failure;
+    try {
+      await gateway.listModels(AiProviderId.openAi);
+    } on AiProviderRequestException catch (error) {
+      failure = error;
+    }
+    expect(requests, 3);
+    expect(failure, isNotNull);
+    expect(failure!.failureKind, AiProviderFailureKind.serviceUnavailable);
+    expect(failure.provider, AiProviderId.openAi);
+    expect(failure.toString(), isNot(contains('private prompt echo')));
+    gateway.close();
+  });
+
+  test('Gemini quota responses use provider status and do not expose response text', () async {
+    final credentials = AiCredentialStore(storage: MemorySecretStorage());
+    await credentials.saveApiKey(AiProviderId.gemini, 'test-gemini-key');
+    await credentials.saveCloudConsent(true);
+    final gateway = AiModelGateway(
+      credentials: credentials,
+      client: MockClient((request) async => http.Response(jsonEncode({
+        'error': {
+          'code': 429,
+          'status': 'RESOURCE_EXHAUSTED',
+          'message': 'private provider details',
+        },
+      }), 429, headers: {'retry-after': '0'})),
+    );
+
+    AiProviderRequestException? failure;
+    try {
+      await gateway.listModels(AiProviderId.gemini);
+    } on AiProviderRequestException catch (error) {
+      failure = error;
+    }
+    expect(failure, isNotNull);
+    expect(failure!.code, 'RESOURCE_EXHAUSTED');
+    expect(failure.failureKind, AiProviderFailureKind.quotaExceeded);
+    expect(failure.userMessage, contains('الحصة'));
+    expect(failure.toString(), isNot(contains('private provider details')));
+    gateway.close();
+  });
+
+  test('completion POST is never automatically retried after a rate limit', () async {
+    final credentials = AiCredentialStore(storage: MemorySecretStorage());
+    await credentials.saveApiKey(AiProviderId.openAi, 'test-openai-key');
+    await credentials.saveCloudConsent(true);
+    var requests = 0;
+    final gateway = AiModelGateway(
+      credentials: credentials,
+      client: MockClient((request) async {
+        requests++;
+        return http.Response(jsonEncode({
+          'error': {'code': 'rate_limit_exceeded'},
+        }), 429, headers: {'retry-after': '0'});
+      }),
+    );
+
+    AiProviderRequestException? failure;
+    try {
+      await gateway.complete(
+        AiProviderId.openAi,
+        modelId: 'gpt-test',
+        prompt: 'test only',
+      );
+    } on AiProviderRequestException catch (error) {
+      failure = error;
+    }
+    expect(requests, 1);
+    expect(failure, isNotNull);
+    expect(failure!.failureKind, AiProviderFailureKind.rateLimited);
+    expect(failure.isRetryable, isTrue);
+    gateway.close();
+  });
+
   test('provider catalog includes local/cloud-compatible choices', () {
     expect(AiProviderCatalog.providers.map((p) => p.id), containsAll([
       AiProviderId.openAi,
