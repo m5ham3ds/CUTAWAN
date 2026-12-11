@@ -634,21 +634,18 @@ class AiProviderRequestException implements Exception {
 
   final AiProviderId provider;
   final int statusCode;
-
-  /// A short, sanitized provider error identifier. Response bodies are never
-  /// included because providers may echo prompt or credential material.
   final String? code;
   final Duration? retryAfter;
 
   AiProviderFailureKind get failureKind {
-    final normalizedCode = (code ?? '').toLowerCase();
+    final normalized = (code ?? '').toLowerCase();
     if (statusCode == 401) return AiProviderFailureKind.authentication;
     if (statusCode == 403) return AiProviderFailureKind.permissionDenied;
     if (statusCode == 404) return AiProviderFailureKind.modelNotFound;
     if (statusCode == 429 &&
-        (normalizedCode.contains('quota') ||
-            normalizedCode.contains('resource_exhausted') ||
-            normalizedCode.contains('billing'))) {
+        (normalized.contains('quota') ||
+            normalized.contains('resource_exhausted') ||
+            normalized.contains('billing'))) {
       return AiProviderFailureKind.quotaExceeded;
     }
     if (statusCode == 429) return AiProviderFailureKind.rateLimited;
@@ -659,8 +656,6 @@ class AiProviderRequestException implements Exception {
     return AiProviderFailureKind.unknown;
   }
 
-  /// Whether a response is transient. This does not mean every request is
-  /// automatically retried: automatic retries are restricted to GET requests.
   bool get isRetryable =>
       statusCode == 429 ||
       statusCode == 500 ||
@@ -671,35 +666,16 @@ class AiProviderRequestException implements Exception {
   String get userMessage {
     switch (failureKind) {
       case AiProviderFailureKind.authentication:
-        return switch (provider) {
-          AiProviderId.openAi =>
-            'رفض OpenAI بيانات الاعتماد. تحقق من مفتاح API وصلاحيات المشروع.',
-          AiProviderId.gemini =>
-            'رفض Gemini مفتاح API أو إعدادات المشروع. تحقق من المفتاح وإمكانية استخدام الواجهة.',
-          AiProviderId.huggingFace =>
-            'رفض Hugging Face الرمز. تحقق من صلاحيات الرمز وإمكانية الوصول إلى النموذج.',
-          AiProviderId.compatible =>
-            'رفض الخادم بيانات الاعتماد. تحقق من مفتاح API وإعدادات المصادقة.',
-        };
+        return 'رفض المزوّد بيانات الاعتماد. تحقق من المفتاح وصلاحيات المشروع.';
       case AiProviderFailureKind.permissionDenied:
-        return switch (provider) {
-          AiProviderId.openAi =>
-            'لا يملك مفتاح OpenAI صلاحية هذا النموذج أو المشروع.',
-          AiProviderId.gemini =>
-            'لا تسمح إعدادات مشروع Google باستخدام هذا النموذج أو الواجهة.',
-          AiProviderId.huggingFace =>
-            'لا يملك رمز Hugging Face صلاحية مستودع النموذج أو مزوّد الاستدلال.',
-          AiProviderId.compatible =>
-            'رفض الخادم الصلاحية المطلوبة لهذا النموذج أو المسار.',
-        };
+        return 'لا تملك بيانات الاعتماد صلاحية استخدام هذا النموذج أو الواجهة.';
       case AiProviderFailureKind.modelNotFound:
-        return provider == AiProviderId.huggingFace
-            ? 'تعذّر العثور على مستودع بهذا المعرّف في Hugging Face Hub. تحقق من صيغة owner/model ومن صلاحية الوصول.'
-            : 'لم يعثر المزوّد على هذا النموذج ضمن النماذج المتاحة لحسابك.';
+        if (provider == AiProviderId.huggingFace) {
+          return 'تعذّر العثور على مستودع Hugging Face. تحقق من صيغة owner/model وصلاحية الوصول.';
+        }
+        return 'لم يعثر المزوّد على هذا النموذج ضمن النماذج المتاحة لحسابك.';
       case AiProviderFailureKind.rateLimited:
-        return retryAfter != null && retryAfter! > Duration.zero
-            ? 'فرض المزوّد مهلة بين الطلبات. انتظر قليلاً قبل إعادة المحاولة.'
-            : 'تجاوزت حدّ الطلبات لدى المزوّد. انتظر قليلاً ثم أعد المحاولة.';
+        return 'تجاوزت حد الطلبات لدى المزوّد. انتظر قليلاً ثم أعد المحاولة.';
       case AiProviderFailureKind.quotaExceeded:
         return 'انتهت الحصة أو حدود الاستخدام لدى المزوّد. تحقق من الرصيد والحدود قبل إعادة المحاولة.';
       case AiProviderFailureKind.invalidRequest:
@@ -713,7 +689,9 @@ class AiProviderRequestException implements Exception {
 
   @override
   String toString() =>
-      'AI provider request failed: ${failureKind.name} (HTTP $statusCode).';
+      'AI provider request failed: HTTP ' +
+      statusCode.toString() +
+      ' (' + failureKind.name + ')';
 }
 
 class AiModelGateway {
@@ -1258,7 +1236,7 @@ class AiModelGateway {
           }),
         )
         .timeout(const Duration(seconds: 90));
-    final decoded = _decodeResponse(response, provider);
+    final decoded = _decodeResponse(response, AiProviderId.gemini);
     final candidates = decoded['candidates'];
     if (candidates is! List || candidates.isEmpty ||
         candidates.first is! Map<String, dynamic>) {
@@ -1347,9 +1325,7 @@ class AiModelGateway {
   }) async {
     for (var attempt = 0; attempt <= _maximumSafeGetRetries; attempt++) {
       try {
-        final response = await _client
-            .get(uri, headers: headers)
-            .timeout(timeout);
+        final response = await _client.get(uri, headers: headers).timeout(timeout);
         final retryableStatus = response.statusCode == 429 ||
             response.statusCode == 500 ||
             response.statusCode == 502 ||
@@ -1400,64 +1376,14 @@ class AiModelGateway {
         }
         if (rawCode is String) {
           final normalized = rawCode.trim();
-          if (normalized.length <= 64 &&
-              RegExp(r'^[A-Za-z0-9_.-]+
-    final decoded = jsonDecode(response.body);
-    if (decoded is! Map<String, dynamic>) {
-      throw const FormatException('AI provider returned invalid JSON.');
-    }
-    return decoded;
-  }
-
-  String _extractOpenAiText(Map<String, dynamic> body) {
-    final choices = body['choices'];
-    if (choices is! List || choices.isEmpty || choices.first is! Map<String, dynamic>) {
-      throw const FormatException('Chat completion returned no choices.');
-    }
-    final message = (choices.first as Map<String, dynamic>)['message'];
-    if (message is! Map<String, dynamic>) {
-      throw const FormatException('Chat completion returned no message.');
-    }
-    final content = message['content'];
-    if (content is String) {
-      return content;
-    }
-    if (content is List) {
-      final parts = content
-          .whereType<Map<String, dynamic>>()
-          .map((part) => part['text'])
-          .whereType<String>()
-          .toList(growable: false);
-      if (parts.isNotEmpty) {
-        return parts.join('\n');
-      }
-    }
-    throw const FormatException('Chat completion contained no text.');
-  }
-
-  String _extractGeminiText(Map<String, dynamic> body) {
-    final output = body['output'];
-    if (output is List) {
-      final parts = output
-          .whereType<Map<String, dynamic>>()
-          .where((item) => item['type'] == 'text')
-          .map((item) => item['text'])
-          .whereType<String>()
-          .toList(growable: false);
-      if (parts.isNotEmpty) return parts.join('\n');
-    }
-    final outputText = body['output_text'];
-    if (outputText is String && outputText.isNotEmpty) {
-      return outputText;
-    }
-    throw const FormatException('Gemini Interactions response contained no text.');
-  }
-
-  void close() => _client.close();
-}
-).hasMatch(normalized)) {
-            code = normalized.toUpperCase();
-          }
+          final safeCode = normalized.isNotEmpty &&
+              normalized.length <= 64 &&
+              normalized.codeUnits.every((unit) =>
+                  (unit >= 48 && unit <= 57) ||
+                  (unit >= 65 && unit <= 90) ||
+                  (unit >= 97 && unit <= 122) ||
+                  unit == 45 || unit == 46 || unit == 95);
+          if (safeCode) code = normalized.toUpperCase();
         }
       }
     } on FormatException {
@@ -1470,7 +1396,7 @@ class AiModelGateway {
         : int.tryParse(rawRetryAfter);
     final retryAfter = retrySeconds == null
         ? null
-        : Duration(seconds: retrySeconds.clamp(0, 60).toInt());
+        : Duration(seconds: retrySeconds.clamp(0, 2).toInt());
 
     return AiProviderRequestException(
       provider: provider,

@@ -148,7 +148,6 @@ void main() {
     expect(failure.isRetryable, isTrue);
     gateway.close();
   });
-
   test('provider catalog includes local/cloud-compatible choices', () {
     expect(AiProviderCatalog.providers.map((p) => p.id), containsAll([
       AiProviderId.openAi,
