@@ -66,6 +66,16 @@ if [[ "$EMULATOR_ABI" != "x86_64" ]]; then
 fi
 
 cd "$PROJECT_DIR"
+
+if timeout 5m flutter test integration_test/android_secure_storage_keystore_test.dart -d emulator-5554 --reporter expanded --dart-define=CUTAWAN_DISABLE_INTRO=true; then
+  echo "Android Keystore-backed credential storage integration test completed."
+else
+  test_status=$?
+  echo "Android secure-storage integration test failed; collecting plugin and Keystore diagnostics." >&2
+  adb -s emulator-5554 logcat -d -v threadtime | grep -E -i "flutter_secure_storage|EncryptedSharedPreferences|AndroidKeyStore|KeyStore|javax\.crypto|GeneralSecurityException|PlatformException|AndroidRuntime|FATAL EXCEPTION" | tail -n 240 || true
+  exit "$test_status"
+fi
+
 if timeout 20m flutter test integration_test/clip_preview_export_parity_test.dart -d emulator-5554 --reporter expanded --dart-define=CUTAWAN_DISABLE_INTRO=true; then
   echo "Flutter preview/export pixel parity integration test command completed."
 else
