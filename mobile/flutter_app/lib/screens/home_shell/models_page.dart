@@ -604,7 +604,7 @@ class _ModelsPageState extends State<ModelsPage> {
       });
     } catch (error) {
       if (mounted) {
-        setState(() => _providerError = 'تعذّر جلب النماذج: ' + _providerRequestErrorText(error));
+        setState(() => _providerError = 'تعذّر جلب النماذج: ${_providerRequestErrorText(error)}');
       }
     } finally {
       if (mounted) {
@@ -691,7 +691,7 @@ class _ModelsPageState extends State<ModelsPage> {
       if (mounted) {
         setState(() {
           _remoteModelTestPassed = false;
-          _providerError = 'فشل اختبار النموذج: ' + _providerRequestErrorText(error);
+          _providerError = 'فشل اختبار النموذج: ${_providerRequestErrorText(error)}';
         });
       }
     } finally {

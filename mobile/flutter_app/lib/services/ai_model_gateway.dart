@@ -689,9 +689,7 @@ class AiProviderRequestException implements Exception {
 
   @override
   String toString() =>
-      'AI provider request failed: HTTP ' +
-      statusCode.toString() +
-      ' (' + failureKind.name + ')';
+      'AI provider request failed: HTTP $statusCode (${failureKind.name})';
 }
 
 class AiModelGateway {
