@@ -155,15 +155,8 @@ def verify_apk(apk: Path, policy: dict, expected_fingerprint: str) -> None:
         )
     validate_version(version_name, version_code, policy)
 
-    signer_tool = find_android_tool("apksigner")
-    signer_output = run_text([signer_tool, "verify", "--print-certs", str(apk)])
-    matches = re.findall(
-        r"certificate SHA-256 digest:\s*([0-9a-fA-F: ]+)", signer_output, re.IGNORECASE
-    )
-    if not matches:
-        raise VerificationError("apksigner did not report a signer SHA-256 certificate fingerprint")
     approved = normalize_fingerprint(expected_fingerprint)
-    actual = {normalize_fingerprint(item) for item in matches}
+    actual = inspect_signer_fingerprints(apk)
     if actual != {approved}:
         raise VerificationError(
             f"APK signer fingerprint mismatch: expected {approved}, found {sorted(actual)}"
@@ -182,10 +175,98 @@ def verify_apk(apk: Path, policy: dict, expected_fingerprint: str) -> None:
     )
 
 
+def inspect_signer_fingerprints(apk: Path) -> set[str]:
+    if not apk.is_file():
+        raise VerificationError(f"APK does not exist: {apk}")
+    signer_tool = find_android_tool("apksigner")
+    signer_output = run_text([signer_tool, "verify", "--print-certs", str(apk)])
+    matches = re.findall(
+        r"certificate SHA-256 digest:\\s*([0-9a-fA-F: ]+)", signer_output, re.IGNORECASE
+    )
+    if not matches:
+        raise VerificationError("apksigner did not report a signer SHA-256 certificate fingerprint")
+    return {normalize_fingerprint(item) for item in matches}
+
+
+def validate_upgrade_pair(
+    baseline_app_id: str,
+    baseline_version_code: int,
+    baseline_signers: Iterable[str],
+    candidate_app_id: str,
+    candidate_version_code: int,
+    candidate_signers: Iterable[str],
+    policy: dict,
+    expected_fingerprint: str,
+) -> None:
+    """Fail closed unless the baseline can be updated by this candidate."""
+    expected_app_id = str(policy["applicationId"])
+    if baseline_app_id != expected_app_id:
+        raise VerificationError(
+            f"Baseline applicationId {baseline_app_id!r} does not match {expected_app_id!r}"
+        )
+    if candidate_app_id != expected_app_id:
+        raise VerificationError(
+            f"Candidate applicationId {candidate_app_id!r} does not match {expected_app_id!r}"
+        )
+    if baseline_version_code <= 0:
+        raise VerificationError("Baseline APK has an invalid non-positive versionCode")
+    if candidate_version_code <= baseline_version_code:
+        raise VerificationError(
+            f"Candidate versionCode {candidate_version_code} must be greater than baseline versionCode {baseline_version_code}"
+        )
+
+    approved = normalize_fingerprint(expected_fingerprint)
+    baseline_fingerprint_set = {normalize_fingerprint(value) for value in baseline_signers}
+    candidate_fingerprint_set = {normalize_fingerprint(value) for value in candidate_signers}
+    if baseline_fingerprint_set != {approved}:
+        raise VerificationError(
+            "Baseline APK signer does not match the approved production certificate: "
+            f"expected {approved}, found {sorted(baseline_fingerprint_set)}"
+        )
+    if candidate_fingerprint_set != {approved}:
+        raise VerificationError(
+            "Candidate APK signer does not match the approved production certificate: "
+            f"expected {approved}, found {sorted(candidate_fingerprint_set)}"
+        )
+
+
+def verify_upgrade_pair(
+    baseline_apk: Path,
+    candidate_apk: Path,
+    policy: dict,
+    expected_fingerprint: str,
+) -> None:
+    if not baseline_apk.is_file():
+        raise VerificationError(f"Baseline APK does not exist: {baseline_apk}")
+    if not candidate_apk.is_file():
+        raise VerificationError(f"Candidate APK does not exist: {candidate_apk}")
+    baseline_app_id, baseline_name, baseline_code = inspect_manifest(baseline_apk)
+    candidate_app_id, candidate_name, candidate_code = inspect_manifest(candidate_apk)
+    validate_upgrade_pair(
+        baseline_app_id=baseline_app_id,
+        baseline_version_code=baseline_code,
+        baseline_signers=inspect_signer_fingerprints(baseline_apk),
+        candidate_app_id=candidate_app_id,
+        candidate_version_code=candidate_code,
+        candidate_signers=inspect_signer_fingerprints(candidate_apk),
+        policy=policy,
+        expected_fingerprint=expected_fingerprint,
+    )
+    print(
+        "Verified Android upgrade pair preflight: "
+        f"{baseline_name}+{baseline_code} -> {candidate_name}+{candidate_code}; "
+        f"applicationId={candidate_app_id}"
+    )
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source-only", action="store_true", help="validate pubspec version and policy only")
     parser.add_argument("--apk", type=Path, help="release APK to inspect")
+    parser.add_argument(
+        "--baseline-apk",
+        type=Path,
+        help="last accepted production APK; preflight-checks package, signer and increasing version code",
+    )
     parser.add_argument(
         "--expected-cert-sha256",
         default=os.environ.get("CUTAWAN_ANDROID_SIGNING_CERT_SHA256", ""),
@@ -200,14 +281,21 @@ def main() -> int:
         validate_version(version_name, version_code, policy)
         print(f"Verified source version policy: {version_name}+{version_code}")
         if args.source_only:
-            if args.apk:
-                raise VerificationError("--source-only cannot be combined with --apk")
+            if args.apk or args.baseline_apk:
+                raise VerificationError("--source-only cannot be combined with APK arguments")
             return 0
         if not args.apk:
             raise VerificationError("Pass --apk for signed APK verification, or --source-only")
         if not args.expected_cert_sha256:
             raise VerificationError("Approved CUTAWAN_ANDROID_SIGNING_CERT_SHA256 is required")
         verify_apk(args.apk, policy, args.expected_cert_sha256)
+        if args.baseline_apk:
+            verify_upgrade_pair(
+                args.baseline_apk,
+                args.apk,
+                policy,
+                args.expected_cert_sha256,
+            )
         return 0
     except (OSError, VerificationError) as exc:
         print(f"Android release verification failed: {exc}", file=sys.stderr)

@@ -16,6 +16,59 @@ POLICY = {
 }
 
 
+class AndroidUpgradePairTests(unittest.TestCase):
+    APPROVED = "a1" * 32
+
+    def validate_pair(self, **overrides):
+        values = {
+            "baseline_app_id": "com.m5ham3ds.cutawan_mobile",
+            "baseline_version_code": 2,
+            "baseline_signers": {self.APPROVED},
+            "candidate_app_id": "com.m5ham3ds.cutawan_mobile",
+            "candidate_version_code": 3,
+            "candidate_signers": {self.APPROVED},
+            "policy": POLICY,
+            "expected_fingerprint": self.APPROVED,
+        }
+        values.update(overrides)
+        verifier.validate_upgrade_pair(**values)
+
+    def test_matching_package_signer_and_higher_version_pass(self):
+        self.validate_pair()
+
+    def test_baseline_application_id_must_match_product_identity(self):
+        with self.assertRaisesRegex(verifier.VerificationError, "Baseline applicationId"):
+            self.validate_pair(baseline_app_id="com.example.other")
+
+    def test_candidate_application_id_must_match_product_identity(self):
+        with self.assertRaisesRegex(verifier.VerificationError, "Candidate applicationId"):
+            self.validate_pair(candidate_app_id="com.example.other")
+
+    def test_candidate_version_code_must_be_strictly_higher(self):
+        for candidate_code in (2, 1):
+            with self.subTest(candidate_code=candidate_code):
+                with self.assertRaisesRegex(verifier.VerificationError, "greater than baseline"):
+                    self.validate_pair(candidate_version_code=candidate_code)
+
+    def test_baseline_signer_must_match_approved_production_certificate(self):
+        with self.assertRaisesRegex(verifier.VerificationError, "Baseline APK signer"):
+            self.validate_pair(baseline_signers={"b2" * 32})
+
+    def test_candidate_signer_must_match_approved_production_certificate(self):
+        with self.assertRaisesRegex(verifier.VerificationError, "Candidate APK signer"):
+            self.validate_pair(candidate_signers={"b2" * 32})
+
+    def test_multiple_signers_are_rejected_without_explicit_rotation_support(self):
+        with self.assertRaisesRegex(verifier.VerificationError, "Baseline APK signer"):
+            self.validate_pair(baseline_signers={self.APPROVED, "b2" * 32})
+
+    def test_fingerprint_set_normalization_applies_to_both_apks(self):
+        colon_fingerprint = ":".join(["A1"] * 32)
+        self.validate_pair(
+            baseline_signers={colon_fingerprint},
+            candidate_signers={colon_fingerprint},
+        )
+
 class AndroidReleasePolicyTests(unittest.TestCase):
     def test_parse_pubspec_version(self):
         self.assertEqual(

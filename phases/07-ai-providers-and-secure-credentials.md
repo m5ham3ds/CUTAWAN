@@ -226,3 +226,14 @@ During this slice, two successive Android runs exposed issues which were correct
 - Android #667's current-source debug artifact passed ARM64 packaging and emulator checks; this is still **not** a production-signed release. The separate signing-continuity blocker remains open.
 
 See [the durable model-library and task-capability implementation record](PHASE-07-MODEL-LIBRARY-AND-TASK-CAPABILITIES-2026-12-03.md).
+
+
+## Provider failure classification and safe catalog retry — 2026-12-12
+
+The Model Center gateway now maps provider failures into distinct authentication, permission, model-not-found, rate-limit, quota, invalid-request, service-unavailable and unknown categories. Only sanitized error identifiers are retained for classification; raw provider response bodies are not surfaced in exception text.
+
+Model discovery and exact lookup use bounded retries for safe GET requests only, with at most two retries and a bounded `Retry-After` delay. Billable completion POST requests are deliberately not retried automatically, avoiding duplicate provider usage or charges. Four new tests cover GET retry success, bounded service retries, Gemini quota classification and no automatic retry of completion POST.
+
+Android #738 on SHA `d7462d0` passed the full **379/379 Flutter test suite**, including the provider gateway tests, plus the Android Keystore integration. This accepts the automated provider-error handling slice only.
+
+Still open: real provider-account/billing/quota validation, Arabic transcription quality, and physical-device Keystore backup/restore/key rotation/revocation and consent lifecycle evidence. Provider metadata remains neither proof of entitlement nor proof of free inference.

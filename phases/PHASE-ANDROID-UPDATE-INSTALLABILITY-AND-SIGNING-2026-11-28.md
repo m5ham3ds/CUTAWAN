@@ -138,3 +138,26 @@ The test must use a baseline artifact signed with the same production key as the
 - **Production update release gate: BLOCKED.**
 
 This issue remains open until the mandatory remediation and tests above are implemented, reviewed, and evidenced. This documentation commit records and prioritizes the issue only; it does not modify the Android build configuration or claim the update problem is fixed.
+
+
+## Upgrade-pair metadata and signer preflight — 2026-12-12
+
+The release verifier now accepts an optional `--baseline-apk` alongside `--apk`. It reads both manifests and both APK signer certificates, then rejects an update pair unless:
+
+- Both packages retain the approved application ID `com.m5ham3ds.cutawan_mobile`.
+- The baseline and candidate both use exactly the owner-approved production SHA-256 certificate.
+- The candidate version code is strictly greater than the baseline version code.
+- Multiple or mismatched signer fingerprints are rejected. Key rotation is not implicitly accepted.
+
+Eight new unit tests cover compatible pairs, changed package IDs, equal/decreasing version codes, wrong baseline/candidate signers, multiple signers and fingerprint normalization.
+
+This is a **pre-install metadata/signature guard**, not the complete update acceptance test.
+
+### Still blocked / not claimed
+
+- The owner must supply the persistent keystore, passwords and approved certificate fingerprint.
+- The APK that matches the app currently installed/distributed must be supplied as the baseline. The installed handset's signer is not inferred from a CI debug APK.
+- The emulator `adb install -r` test with an app-owned persisted marker/project fixture has **not yet been implemented or run**.
+- Physical handset update-over-install and local-data retention remain **NOT RUN**.
+
+Do not upload a signed release or represent update continuity as accepted until the pair preflight and install/data-retention test run against the approved baseline.
