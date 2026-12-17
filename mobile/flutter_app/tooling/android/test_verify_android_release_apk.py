@@ -1,6 +1,9 @@
 from __future__ import annotations
 
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest import mock
 
 import verify_android_release_apk as verifier
 
@@ -14,6 +17,54 @@ POLICY = {
     "expectedNativeLibraryCount": 6,
     "requiredNativeLibraries": ["libwhisper_flutter.so", "libggml-base.so"],
 }
+
+
+class AndroidSignerInspectionTests(unittest.TestCase):
+    FINGERPRINT_ONE = ":".join(["01", "23", "45", "67"] * 16)
+    FINGERPRINT_TWO = ":".join(["89", "ab", "cd", "ef"] * 16)
+
+    def inspect_output(self, output: str) -> set[str]:
+        with TemporaryDirectory() as temp_dir:
+            apk = Path(temp_dir) / "candidate.apk"
+            apk.write_bytes(b"test apk")
+            with (
+                mock.patch.object(verifier, "find_android_tool", return_value="apksigner"),
+                mock.patch.object(verifier, "run_text", return_value=output) as run_text,
+            ):
+                result = verifier.inspect_signer_fingerprints(apk)
+            run_text.assert_called_once_with(
+                ["apksigner", "verify", "--print-certs", str(apk)]
+            )
+            return result
+
+    def test_parses_real_apksigner_sha256_digest_format(self):
+        output = (
+            "Verifies\\n"
+            "Verified using v1 scheme (JAR signing): true\\n"
+            "Verified using v2 scheme (APK Signature Scheme v2): true\\n"
+            "Signer #1 certificate SHA-256 digest: " + self.FINGERPRINT_ONE + "\\n"
+        )
+        self.assertEqual(
+            self.inspect_output(output),
+            {"01234567" * 8},
+        )
+
+    def test_parses_each_signer_reported_by_apksigner(self):
+        output = (
+            "Signer #1 certificate SHA-256 digest: " + self.FINGERPRINT_ONE + "\\n"
+            "Signer #2 certificate SHA-256 digest: " + self.FINGERPRINT_TWO + "\\n"
+        )
+        self.assertEqual(
+            self.inspect_output(output),
+            {"01234567" * 8, "89abcdef" * 8},
+        )
+
+    def test_rejects_apksigner_output_without_sha256_digest(self):
+        with self.assertRaisesRegex(
+            verifier.VerificationError,
+            "did not report a signer SHA-256",
+        ):
+            self.inspect_output("Verifies\\nVerified using v2 scheme: true\\n")
 
 
 class AndroidUpgradePairTests(unittest.TestCase):

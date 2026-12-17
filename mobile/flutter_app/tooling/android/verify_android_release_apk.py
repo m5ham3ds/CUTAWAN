@@ -181,7 +181,7 @@ def inspect_signer_fingerprints(apk: Path) -> set[str]:
     signer_tool = find_android_tool("apksigner")
     signer_output = run_text([signer_tool, "verify", "--print-certs", str(apk)])
     matches = re.findall(
-        r"certificate SHA-256 digest:\\s*([0-9a-fA-F: ]+)", signer_output, re.IGNORECASE
+        r"certificate SHA-256 digest:\s*([0-9a-fA-F: ]+)", signer_output, re.IGNORECASE
     )
     if not matches:
         raise VerificationError("apksigner did not report a signer SHA-256 certificate fingerprint")
