@@ -20,8 +20,8 @@ POLICY = {
 
 
 class AndroidSignerInspectionTests(unittest.TestCase):
-    FINGERPRINT_ONE = ":".join(["01", "23", "45", "67"] * 16)
-    FINGERPRINT_TWO = ":".join(["89", "ab", "cd", "ef"] * 16)
+    FINGERPRINT_ONE = ":".join(["01", "23", "45", "67"] * 8)
+    FINGERPRINT_TWO = ":".join(["89", "ab", "cd", "ef"] * 8)
 
     def inspect_output(self, output: str) -> set[str]:
         with TemporaryDirectory() as temp_dir:
